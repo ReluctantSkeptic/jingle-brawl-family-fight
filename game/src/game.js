@@ -99,6 +99,20 @@ export class Game {
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
   }
 
+  normalImpact(f, target, attack, fallbackY) {
+    const meta = fightAtlas(f.char)?.meta;
+    const frames = meta?.rows[attack.move]?.frames;
+    const strike = meta?.strike[attack.move];
+    const tip = frames && strike && frames[attackFrame(frames.length, strike, attack.m, attack.t)]?.tip;
+    if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
+
+    const [px, py] = meta.pivot;
+    return {
+      x: clamp(f.x + f.face * (tip[0] - px) * FIGHT_SCALE, target.x - 48, target.x + 48),
+      y: clamp(f.y + (tip[1] - py) * FIGHT_SCALE, target.y - 230, target.y),
+    };
+  }
+
   spawn(e) { e.t = 0; e.hit = e.hit || new Set(); this.ents.push(e); return e; }
 
   // --- Specials -----------------------------------------------------------
@@ -278,7 +292,7 @@ export class Game {
             const hy = m.kind === "kick" ? f.y - 75 : f.y - 145;
             if (dx > -30 && dx < m.range + 45 && Math.abs((o.y - 100) - (hy)) < 150) {
               a.hit.add(o.pid);
-              this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, { x: o.x - f.face * 40, y: hy });
+              this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, this.normalImpact(f, o, a, hy));
             }
           }
           void reachX;
