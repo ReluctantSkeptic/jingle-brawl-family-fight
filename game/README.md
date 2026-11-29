@@ -21,6 +21,7 @@ npm run build        # esbuild -> public/app.js, public/app.css
 npx wrangler dev     # local, http://127.0.0.1:8787
 npm test             # room and round logic
 python tests/e2e_controller.py http://127.0.0.1:8787  # shared phone, reconnect, rematch
+python tests/e2e_regular_contacts.py http://127.0.0.1:8787  # all 19 fighters, both directions, contact and miss
 python3 tests/e2e.py [BASE_URL] [SHOTS_DIR]          # Playwright: families + fight
 python3 tests/e2e_select.py [BASE_URL] [SHOTS_DIR]   # Playwright: SF select + 2 phones
 ```

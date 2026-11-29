@@ -68,7 +68,19 @@ export function boot(ctx, x, y, face, s = 1, heavy = false) {
   ctx.restore();
 }
 
-export function hitSpark(ctx, x, y, t, big) {
+export function hitSpark(ctx, x, y, t, big, direction = 0) {
+  if (direction) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(direction, 1);
+    ctx.globalAlpha = 1 - t;
+    const size = (big ? 35 : 21) * (1 - t * 0.55);
+    star(ctx, 0, 0, size, size * 0.32, 6, "#fff6af", Math.PI / 6);
+    ctx.lineCap = "round"; ctx.lineWidth = big ? 5 : 3; ctx.strokeStyle = "#ffbd49"; ctx.beginPath();
+    for (const slope of [-0.65, 0, 0.65]) {
+      const start = size * (0.7 + 2 * t), end = start + size * (1 - t);
+      ctx.moveTo(start, start * slope); ctx.lineTo(end, end * slope);
+    }
+    ctx.stroke(); ctx.restore(); return;
+  }
   const k = 1 - t; // t: 0..1
   const r = (big ? 90 : 60) * (0.6 + t * 0.6);
   ctx.save();

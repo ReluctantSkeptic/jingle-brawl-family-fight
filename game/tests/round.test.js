@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "../src/game.js";
+import { attackFrame } from "../src/fightAtlas.js";
 
 const players = [{ pid: "a", name: "Alex", char: "nora", team: 0 }, { pid: "b", name: "Sam", char: "ares", team: 1 }];
 
@@ -10,6 +11,33 @@ function fight() {
   game.phase = "fight";
   return game;
 }
+
+test("an authored extension can arrive earlier or later inside the same active window", () => {
+  const move = { startup: 0.1, active: 0.1, recover: 0.2 };
+  const frame = (t, ms) => attackFrame(5, [1, 2], move, t, ms);
+  assert.equal(frame(0.14, [100, 35, 65, 100, 100]), 2);
+  assert.equal(frame(0.16, [100, 65, 35, 100, 100]), 1);
+  assert.equal(frame(0.2, [100, 65, 35, 100, 100]), 3);
+});
+
+test("a heavy contact holds its two fighters while a teammate keeps moving", () => {
+  const g = fight();
+  g.startRound([...players, { pid: "c", name: "Lee", char: "bella", team: 0 }]);
+  g.phase = "fight";
+  const a = g.get("a"), b = g.get("b"), c = g.get("c");
+  a.x = 800; b.x = 915; c.x = 250;
+  g.setInput("c", { r: true });
+  g.attack("a", "hp");
+  while (b.hp === 100 && a.atk) g.step(1 / 60);
+  assert.equal(b.hp, 91);
+  const contactTime = a.atk.t, contactX = b.x, otherX = c.x;
+  for (let i = 0; i < 3; i++) g.step(1 / 60);
+  assert.equal(a.atk.t, contactTime);
+  assert.equal(b.x, contactX);
+  assert.ok(c.x > otherX);
+  g.step(1 / 60);
+  assert.ok(a.atk.t > contactTime && b.x > contactX);
+});
 
 test("delayed snowballs follow the fight clock and expire when a new round starts", () => {
   const g = fight();

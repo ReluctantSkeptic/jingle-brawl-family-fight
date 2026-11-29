@@ -38,7 +38,7 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, input: { l: false, r: false }, atk: null, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, input: { l: false, r: false }, atk: null, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
     this.timer = ROUND_TIME; this.phase = "intro"; this.introT = 2.2; this.banner = { text: `ROUND ${this.round}`, sub: "FIGHT!", t: 0 };
@@ -81,7 +81,7 @@ export class Game {
     return best;
   }
 
-  hurt(target, dmg, kbx, kbUp, stun, src, heavy, at) {
+  hurt(target, dmg, kbx, kbUp, stun, src, heavy, at, direction = 0) {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
@@ -90,8 +90,17 @@ export class Game {
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
     const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
-    this.parts.push({ type: "spark", x: px, y: py, t: 0, life: heavy ? 0.3 : 0.2, big: heavy });
-    for (let i = 0; i < (heavy ? 12 : 6); i++) this.parts.push({ type: "flake", x: px, y: py, vx: rand(-500, 500), vy: rand(-600, 100), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
+    if (direction) {
+      const until = this.time + (heavy ? 0.065 : 0.032);
+      src.hitStopUntil = Math.max(src.hitStopUntil, until);
+      target.hitStopUntil = Math.max(target.hitStopUntil, until);
+    }
+    this.parts.push({ type: "spark", x: px, y: py, t: 0, life: direction ? (heavy ? 0.19 : 0.12) : (heavy ? 0.3 : 0.2), big: heavy, direction });
+    const count = direction ? (heavy ? 7 : 3) : (heavy ? 12 : 6);
+    for (let i = 0; i < count; i++) {
+      this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 520) : rand(-500, 500),
+        vy: rand(-600, 100), t: 0, life: direction ? rand(0.16, 0.34) : rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
+    }
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     sfx.hit(heavy || dmg >= 9);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
@@ -109,18 +118,19 @@ export class Game {
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
   }
 
-  normalImpact(f, target, attack, fallbackY) {
+  strikeTip(f, attack) {
     const meta = fightAtlas(f.char)?.meta;
-    const frames = meta?.rows[attack.move]?.frames;
-    const strike = meta?.strike[attack.move];
-    const tip = frames && strike && frames[attackFrame(frames.length, strike, attack.m, attack.t)]?.tip;
-    if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
+    const row = meta?.rows[attack.move], strike = meta?.strike[attack.move];
+    if (!row || !strike) return null;
+    const tip = row.frames[attackFrame(row.frames.length, strike, attack.m, attack.t, row.ms)]?.tip;
+    return tip && { x: f.x + f.face * (tip[0] - meta.pivot[0]) * FIGHT_SCALE, y: f.y + (tip[1] - meta.pivot[1]) * FIGHT_SCALE };
+  }
 
-    const [px, py] = meta.pivot;
-    return {
-      x: clamp(f.x + f.face * (tip[0] - px) * FIGHT_SCALE, target.x - 48, target.x + 48),
-      y: clamp(f.y + (tip[1] - py) * FIGHT_SCALE, target.y - 230, target.y),
-    };
+  normalImpact(f, target, attack, fallbackY, tip = this.strikeTip(f, attack)) {
+    if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
+    // The extended limb also connects at close range. Allow eight stage pixels at its leading edge.
+    if ((target.x - tip.x) * f.face > 48 + 8 || tip.y < target.y - 230 - 8 || tip.y > target.y + 8) return null;
+    return { x: clamp(tip.x, target.x - 48, target.x + 48), y: clamp(tip.y, target.y - 230, target.y) };
   }
 
   spawn(e) { e.t = 0; e.hit = e.hit || new Set(); this.ents.push(e); return e; }
@@ -262,6 +272,7 @@ export class Game {
 
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
+      if (this.time < f.hitStopUntil) continue;
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.ko) { f.koT += dt; }
@@ -294,18 +305,16 @@ export class Game {
       // attacks
       if (f.atk && !frozenInputs) {
         const a = f.atk; a.t += dt; const m = a.m;
-        if (a.t >= m.startup && a.t <= m.startup + m.active) {
-          const reachX = f.x + f.face * m.range * 0.6;
+        if (a.t >= m.startup && a.t < m.startup + m.active) {
+          const tip = this.strikeTip(f, a);
+          const hy = f.y - (m.kind === "kick" ? 75 : 145);
           for (const o of this.fighters) {
             if (o.team === f.team || o.ko || a.hit.has(o.pid)) continue;
             const dx = (o.x - f.x) * f.face;
-            const hy = m.kind === "kick" ? f.y - 75 : f.y - 145;
-            if (dx > -30 && dx < m.range + 45 && Math.abs((o.y - 100) - (hy)) < 150) {
-              a.hit.add(o.pid);
-              this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, this.normalImpact(f, o, a, hy));
-            }
+            if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
+            const at = this.normalImpact(f, o, a, hy, tip);
+            if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
           }
-          void reachX;
         }
         if (a.t > m.startup + m.active + m.recover) {
           f.atk = null;
@@ -479,7 +488,7 @@ export class Game {
     }
     if (f.atk) {
       const a = f.atk, r = rows[a.move];
-      if (r) return [a.move, attackFrame(r.frames.length, at.meta.strike[a.move], a.m, a.t)];
+      if (r) return [a.move, attackFrame(r.frames.length, at.meta.strike[a.move], a.m, a.t, r.ms)];
     }
     if (f.y < GROUND - 2) return ["jump", f.vy < -650 ? 1 : f.vy < -120 ? 2 : f.vy < 450 ? 3 : 4];
     if (Math.abs(f.vx) > 60) return [f.vx > 0 ? "runR" : "runL", Math.floor(f.animT * 12) % rows.runR.frames.length];
@@ -497,16 +506,6 @@ export class Game {
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200, 0.9);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
-    // light strike accent only (the art already has fists/boots): tiny starburst at the tip on the first strike frame
-    if (f.atk && row === f.atk.move) {
-      const r = at.meta.rows[row], fr = r.frames[Math.min(idx, r.frames.length - 1)], st = at.meta.strike[row];
-      if (fr.tip && idx >= st[0] && idx <= st[1]) {
-        const tx = f.x + f.face * (fr.tip[0] - at.meta.pivot[0]) * FIGHT_SCALE, ty = f.y + (fr.tip[1] - at.meta.pivot[1]) * FIGHT_SCALE;
-        c.save(); c.globalAlpha = 0.55; c.fillStyle = "#fff6b0"; c.translate(tx + f.face * 8, ty);
-        for (let k = 0; k < 6; k++) { c.rotate(Math.PI / 3); c.fillRect(8, -2, f.atk.m.heavy ? 22 : 14, 4); }
-        c.restore();
-      }
-    }
     this.drawTag(f, f.y + FIGHT_TAG_Y - (f.mode && f.mode.type === "rodeo" ? 100 : 0));
   }
 
@@ -568,7 +567,7 @@ export class Game {
     const c = this.ctx;
     for (const p of this.parts) {
       const k = p.t / p.life;
-      if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big);
+      if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big, p.direction);
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }

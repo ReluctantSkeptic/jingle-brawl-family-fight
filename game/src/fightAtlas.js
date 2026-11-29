@@ -34,10 +34,14 @@ export function fightAtlas(id) {
 }
 
 /** Map sim time inside an attack (startup / active / recover) onto the atlas row so the strike frames land on the active window. */
-export function attackFrame(n, strike, m, t) {
+export function attackFrame(n, strike, m, t, ms) {
   const [s0, s1] = strike;
   if (t < m.startup) return Math.min(s0 - 1, Math.floor((t / m.startup) * s0));
-  if (t < m.startup + m.active) return s0 + Math.min(s1 - s0, Math.floor(((t - m.startup) / m.active) * (s1 - s0 + 1)));
+  if (t < m.startup + m.active) {
+    const progress = (t - m.startup) / m.active;
+    if (ms && s1 === s0 + 1) return progress < ms[s0] / (ms[s0] + ms[s1]) ? s0 : s1;
+    return s0 + Math.min(s1 - s0, Math.floor(progress * (s1 - s0 + 1)));
+  }
   const rem = n - 1 - s1;
   if (rem <= 0) return s1;
   const r = Math.min(0.999, (t - m.startup - m.active) / m.recover);
