@@ -1,0 +1,98 @@
+// One config per person. Family labels, art refs, and specials are easy to
+// change later (hobbies will replace placeholder specials when Yuriy sends them).
+
+export const FAMILIES = {
+  stasyuk: { id: "stasyuk", name: "Stasyuk Family", short: "Stasyuk", kicker: "First party" },
+  kibitskiy: { id: "kibitskiy", name: "Kibitskiy Family", short: "Kibitskiy", kicker: "Second party" },
+};
+export const FAMILY_IDS = /** @type {const} */ (["stasyuk", "kibitskiy"]);
+
+const FULL = "full";
+const PORTRAIT = "portrait";
+const PLACEHOLDER = "placeholder";
+
+function C(id, name, opts) {
+  return {
+    id,
+    name,
+    title: opts.title || "",
+    special: opts.special,
+    desc: opts.desc,
+    specialFx: opts.specialFx || id,
+    hobby: opts.hobby ?? null,
+    families: opts.families,
+    art: opts.art || FULL,
+  };
+}
+
+const SHARED = ["stasyuk", "kibitskiy"];
+
+// Existing specials are kept. Placeholders and portrait-only fighters use a
+// generic funny present toss until hobbies arrive.
+export const CHARACTERS = {
+  yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Naughty List Audit", desc: "Unrolls a mile-long naughty list. Every rival gets stamped NAUGHTY and zapped by holiday justice.", families: SHARED }),
+  inna: C("inna", "Inna", { title: "Party Captain", special: "Beanie Bundle Bump", desc: "A giant cozy beanie drops over the nearest rivals and bunches them up like a holiday hug.", specialFx: "present", families: SHARED }),
+  ares: C("ares", "Ares", { title: "Fruitcake Comet", special: "Fruitcake Comet", desc: "Calls down Great-Aunt's 1987 fruitcake from orbit. It is heavier than a planet and twice as chewy.", families: SHARED }),
+  mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Rocket Reindeer Rodeo", desc: "Saddles up a rocket-powered reindeer and stampedes through everyone in the way. Yee-haw!", families: SHARED }),
+
+  // Stasyuk-only
+  grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Gingerbread Brigade", desc: "Sends a marching band of gingerbread soldiers that crumble into crunchy explosions.", families: ["stasyuk"] }),
+  ally_b: C("ally_b", "Ally B", { title: "Coming Soon", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
+  abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
+  gracy: C("gracy", "Gracie", { title: "Giggle Gust", special: "Jingle Bell Giggle Gust", desc: "Laughs so hard a jingle-bell hurricane blasts everyone clear off their feet. Hee hee!", families: ["stasyuk"] }),
+  esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Tangled Tinsel Zap", desc: "A ball of tangled tinsel sparks up and chain-zaps up to three rivals in a row.", families: ["stasyuk"] }),
+  roman: C("roman", "Roman", { title: "Coming Soon", special: "Ribbon Rodeo", desc: "Lasso made of curling ribbon yanks rivals into a bow. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hoodie Havoc", desc: "The hoodie strings whip around like a festive flail, then a gift box pops out of the pocket.", specialFx: "present", families: ["stasyuk"] }),
+  alla_s: C("alla_s", "Alla S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  harper: C("harper", "Harper", { title: "Firecracker Captain", special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", families: ["stasyuk"] }),
+  nora: C("nora", "Nora", { title: "Snow-Day Strategist", special: "Snow Fort Snowball Storm", desc: "Builds a snow fort in one second flat and buries the other team in a snowball storm.", families: ["stasyuk"] }),
+  shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", special: "Naughty Coal Eclipse", desc: "The sky goes dark and a moon-sized lump of coal drops on the naughtiest rival.", families: ["stasyuk"] }),
+
+  // Kibitskiy-only (existing Grandpa art lives here)
+  faya: C("faya", "Faya", { title: "Coming Soon", special: "Gift Wrap Whirl", desc: "Spins into a tornado of wrapping paper and tape. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["kibitskiy"] }),
+  matt: C("matt", "Matt", { title: "Coming Soon", special: "Candy Cane Cyclone", desc: "A spinning candy cane whisks rivals off their feet. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["kibitskiy"] }),
+  em: C("em", "Em", { title: "Silent Sidekick", special: "Sneaky Stocking Stuffer", desc: "Vanishes in a puff of smoke, pops up behind a rival and stuffs them into a giant stocking.", families: ["kibitskiy"] }),
+  phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Surprise Christmas Tree", desc: "A fully decorated Christmas tree bursts out of the ground under rivals and launches them sky-high.", families: ["kibitskiy"] }),
+  remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
+  grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Ho-Ho-Ho Belly Flop", desc: "Puts on the Santa hat, leaps to the rooftops and belly-flops down with a HO HO HO shockwave.", families: ["kibitskiy"] }),
+  grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Cookie Cannon", desc: "A tin of still-warm cookies launches like cannonballs, then the tin itself bonks someone.", specialFx: "present", art: PLACEHOLDER, families: ["kibitskiy"] }),
+  bella: C("bella", "Bella", { title: "Garden Giggle", special: "Mistletoe Mayhem", desc: "Mistletoe sprouts over every nearby rival. They freeze in a smooch panic while hearts rain down.", families: ["kibitskiy"] }),
+  elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Royal Eggnog Tsunami", desc: "Summons a royal wave of eggnog that sweeps the whole floor. Nutmeg sold separately.", families: ["kibitskiy"] }),
+  paul: C("paul", "Paul", { title: "Coming Soon", special: "Stocking Stomp", desc: "A giant stocking slams down like a boot. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["kibitskiy"] }),
+  liliya: C("liliya", "Liliya", { title: "Coming Soon", special: "Jingle Bell Bounce", desc: "Bounces in on a giant jingle bell that rings rivals silly. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["kibitskiy"] }),
+};
+
+// Display order for each family party (do not alphabetize).
+export const FAMILY_ROSTERS = {
+  stasyuk: ["yuriy", "inna", "ares", "mars", "grandpa_st", "grandma_st", "vasily", "ally_b", "esther", "abby", "gracy", "esty", "roman", "slavic", "alla_s", "harper", "nora", "shiloh"],
+  kibitskiy: ["yuriy", "inna", "ares", "mars", "faya", "matt", "em", "phoebe", "remi", "grandpa", "grandma_kb", "bella", "elizabeth", "paul", "liliya"],
+};
+
+export const BY_ID = CHARACTERS;
+
+export function isFamily(id) {
+  return !!FAMILIES[id];
+}
+
+export function rosterFor(family) {
+  return (FAMILY_ROSTERS[family] || []).map((id) => CHARACTERS[id]).filter(Boolean);
+}
+
+export function inFamily(charId, family) {
+  return (FAMILY_ROSTERS[family] || []).includes(charId);
+}
+
+export const TEAMS = [
+  { id: 0, name: "Team Candy Cane", short: "Candy Cane", color: "#e8364a", dark: "#8f1022", light: "#ffd3d9" },
+  { id: 1, name: "Team Evergreen", short: "Evergreen", color: "#22a35a", dark: "#0b5a2c", light: "#cff5dd" },
+];
+
+export const MOVES = {
+  lp: { label: "Jab", startup: 0.05, active: 0.08, recover: 0.16, dmg: 4, range: 130, kb: 200, up: 80, kind: "punch" },
+  hp: { label: "Big Punch", startup: 0.14, active: 0.10, recover: 0.22, dmg: 9, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
+  lk: { label: "Kick", startup: 0.06, active: 0.10, recover: 0.16, dmg: 5, range: 165, kb: 260, up: 60, kind: "kick" },
+  hk: { label: "Big Kick", startup: 0.16, active: 0.12, recover: 0.26, dmg: 11, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
+};

@@ -1,0 +1,52 @@
+# ---- dependencies / build / local state ----
+node_modules/
+.wrangler/
+deploy-work/
+dist/
+.cache/
+__pycache__/
+*.pyc
+venv/
+.venv/
+tools/venv/
+
+# ---- secrets / tokens (never commit) ----
+.dev.vars*
+.env
+.env.*
+*.token
+*.pem
+*.key
+*.jwt
+**/deploy-work/
+game/scripts/deploy_prep.py
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# ---- PRIVATE: family photos, portraits, raw generations, screenshots (kept on Yuriy's PC only) ----
+screenshots/
+print/*.pdf
+print/*.png
+game/refs/
+game/gen/
+game/prototype/
+
+# sprite-lab: keep only scripts, per-character json descriptions and the (Apache-2.0) hatch-pet skill
+sprite-lab/*
+!sprite-lab/bin/
+!sprite-lab/palette.json
+!sprite-lab/poses.json
+!sprite-lab/chars/
+sprite-lab/chars/*/*
+!sprite-lab/chars/*/desc.json
+!sprite-lab/chars/*/char.json
+!sprite-lab/chars/*/palette.json
+!sprite-lab/pack/
+sprite-lab/pack/*
+!sprite-lab/pack/hatch-pet-skill/
+sprite-lab/chars/*.png
+sprite-lab/chars/*.jpg

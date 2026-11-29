@@ -1,0 +1,47 @@
+{
+ "common": "Pixel-art fighting-game sprite of the exact same chibi boy Ares from the first reference image (spiky chestnut-brown hair, big warm brown eyes, light-gray short-sleeve t-shirt, charcoal-gray pants, dark shoes), drawn in the IDENTICAL chunky pixel-art style as the references: visible square pixel blocks about 8 to 12 pixels wide, thick 1-pixel black outline, flat cel shading, limited palette, no anti-aliasing, no gradients, no blur. He faces right (his chest and face turned toward the right, like the second reference). Whole body visible from hair to shoes with generous margin on all sides, the head drawn the same size as in the references and exactly the same face, hair, and clothing colors. Background is perfectly flat pure blue #0000FF everywhere. No text, no shadow, no motion lines, no speed lines, no sparks, no effects, no scenery, no other characters. POSE:",
+ "moves": {
+  "jab": {"fps_ms":[90,50,70,90,60,90],"poses":[
+   "JAB step 1 of 6, wind-up chamber: guard stance, knees bent, feet apart, both fists raised up close to his chin and chest with elbows tucked, shoulders slightly turned and weight on the back leg, focused eyes.",
+   "JAB step 2 of 6, extending: the right arm is halfway out, forearm pointing forward-right with a closed fist at chest height, the left fist still guarding the chin, torso starting to rotate forward, weight shifting forward.",
+   "JAB step 3 of 6, full extension: the right arm straight out horizontally at shoulder height with a clear closed fist, the left fist guarding the chin, feet planted wide, knees bent.",
+   "JAB step 4 of 6, impact hold: right arm still fully straight out horizontally at shoulder height, but his whole body is leaning clearly forward over a deeply bent front knee, head pushed forward, back leg straight and trailing, shoulders square, fierce determined grin.",
+   "JAB step 5 of 6, retracting: the right arm bent halfway back with the fist returning toward the chest, the left fist guarding the chin, body leaning slightly back to the guard stance.",
+   "JAB step 6 of 6, settle: relaxed ready guard stance, both fists held low and loose in front of the chest, knees slightly bent, friendly confident smile."]},
+  "big-punch": {"fps_ms":[110,110,60,80,120,100],"poses":[
+   "BIG PUNCH step 1 of 6, wind-up: deep crouch with knees bent low, body twisted back away from the target, right fist pulled all the way back beside his hip, left arm forward for balance, gritted teeth.",
+   "BIG PUNCH step 2 of 6, full coil: leaning back on the rear leg with the right fist cocked far behind him at shoulder height, left hand pointing forward, front foot lifting to step, teeth gritted, eyes narrowed.",
+   "BIG PUNCH step 3 of 6, lunge start: stepping hard forward with a long stride, right fist swinging forward from behind at chest height with the elbow bent, left fist pulled back, torso rotating toward the right.",
+   "BIG PUNCH step 4 of 6, full power strike: huge lunge with a wide stance and deeply bent front knee, body leaning far forward, right arm fully straight out forward at chest height with a big closed fist, left fist pulled back to the hip, rear leg straight, shouting open mouth.",
+   "BIG PUNCH step 5 of 6, follow-through hold: maximum forward lean, right arm still fully extended straight forward, rear heel lifted off the ground, hair swept back, eyes shut tight in effort, mouth open yelling.",
+   "BIG PUNCH step 6 of 6, recover: standing back up, right arm lowered and relaxed with the fist at his side, other hand on his hip, small proud smile, feet apart."]},
+  "kick": {"fps_ms":[90,70,60,90,70,90],"poses":[
+   "KICK step 1 of 6, ready: fighting stance with fists up near the chin, knees bent, weight on the left leg, eyes on target.",
+   "KICK step 2 of 6, knee lift: the right knee raised high in front of his hip with the lower leg hanging bent, standing on the left leg, fists up guarding, body leaning slightly back.",
+   "KICK step 3 of 6, kick extending: the right leg half extended forward-right with the shin angled upward, standing on the left leg, fists up guarding, torso leaning back slightly.",
+   "KICK step 4 of 6, full kick: the right leg fully straight, horizontal out to the right at hip height with the shoe pointing forward, balanced on the left leg, torso leaning back, fists guarding near the chin.",
+   "KICK step 5 of 6, retract: the right knee pulled back up bent in front of his hip, lower leg hanging, fists guarding, standing on the left leg.",
+   "KICK step 6 of 6, settle: both feet back on the ground in a relaxed ready stance, fists low, small smile."]},
+  "big-kick": {"fps_ms":[110,90,70,60,70,100,80,100],"poses":[
+   "BIG KICK step 1 of 8, crouch: deep low crouch with knees very bent, arms swinging back for momentum, eyes narrowed, preparing to jump.",
+   "BIG KICK step 2 of 8, chamber: leaning back with the right knee pulled up very high toward the chest, left leg bent supporting, both arms out for balance, gritted teeth.",
+   "BIG KICK step 3 of 8, spin lift: hopping slightly off the ground with both feet clearly lifted, body leaning back, right leg beginning to swing up diagonally, arms spread.",
+   "BIG KICK step 4 of 8, rising: body tilted back about 30 degrees in the air, right leg swinging up diagonally to the right at about 45 degrees, left leg tucked, arms out.",
+   "BIG KICK step 5 of 8, full high kick: body tilted back in the air, right leg fully straight stretched out diagonally up-right at head height with the shoe pointing out, left leg tucked beneath him, arms spread wide, shouting.",
+   "BIG KICK step 6 of 8, apex hold: same height in the air, right leg still fully straight and high, upper body leaning back even more, hair swept, eyes shut tight in effort, mouth open yelling.",
+   "BIG KICK step 7 of 8, coming down: right leg lowering and bent at the knee in front, left leg reaching down toward the ground, body upright again, arms out for balance.",
+   "BIG KICK step 8 of 8, landing: landing in a low crouch with both feet planted on the ground, knees bent, arms out for balance, a small determined smile."]},
+  "special": {"fps_ms":[130,110,90,160,160,110],"poses":[
+   "SPECIAL step 1 of 6, charge: low crouch with both fists clenched pulled back at his sides at the waist, shoulders hunched, eyes closed and teeth gritted, gathering energy.",
+   "SPECIAL step 2 of 6, gather: standing in a wide stance with both hands cupped together at the right side of his hip as if holding a ball of energy, leaning slightly back, eyes narrowed and focused.",
+   "SPECIAL step 3 of 6, release: leaning forward into a wide stance and thrusting both arms forward, palms open facing forward with the heels of his hands together, wide eyes, shouting open mouth.",
+   "SPECIAL step 4 of 6, hold: same wide forward stance with both arms fully extended straight forward, palms open and apart slightly, hair blown back, huge open-mouth battle cry, determined eyes.",
+   "SPECIAL step 5 of 6, victory: standing tall and punching one fist triumphantly up in the air with the other hand on his hip, big cheerful grin.",
+   "SPECIAL step 6 of 6, settle: relaxed friendly stance with hands on hips, proud grin."]},
+  "hit": {"fps_ms":[70,90,90,90],"poses":[
+   "HIT REACTION step 1 of 4, impact: head snapped back, eyes squeezed shut, mouth open in a grimace of pain, body recoiling back with arms flung outward, one foot slightly off the ground.",
+   "HIT REACTION step 2 of 4, knockback: leaning far back at an angle, arms flailing out, eyes squeezed shut, mouth open yelling, both feet sliding on the ground.",
+   "HIT REACTION step 3 of 4, stagger: hunched forward off balance with knees wobbly, one hand holding his cheek, dizzy squinting eyes, grimacing.",
+   "HIT REACTION step 4 of 4, shake it off: back in a guard stance with fists up, determined frown, knees bent."]}
+ }
+}
