@@ -6,7 +6,7 @@
 export const FIGHT_SCALE = 1.25;           // 198 px tall figure -> ~247 px on the 1920x1080 stage (same as the legacy art)
 export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
 
-const atlases = new Map();                 // id -> { img, meta, ready }
+const atlases = new Map();                 // Only decoded images are available to the renderer.
 let indexPromise = null;
 
 export function fightIndex() {
@@ -14,23 +14,23 @@ export function fightIndex() {
   return indexPromise;
 }
 
-export async function preloadFightAtlases(ids) {
-  const idx = await fightIndex();
-  const have = new Set(idx.chars || []);
-  await Promise.all(ids.filter((id) => have.has(id) && !atlases.has(id)).map(async (id) => {
-    const a = { img: new Image(), meta: null, ready: false };
-    atlases.set(id, a);
-    try {
-      a.meta = await fetch(`/img/fight/${id}.json`).then((r) => r.json());
-      await new Promise((res) => { a.img.onload = res; a.img.onerror = res; a.img.src = `/img/fight/${id}.webp`; });
-      a.ready = !!a.img.naturalWidth;
-    } catch { a.ready = false; }
-  }));
+export async function preloadFightAtlas(id) {
+  const index = await fightIndex();
+  if (!index?.chars?.includes(id)) return false;
+  try {
+    const res = await fetch(`/img/fight/${id}.json`);
+    if (!res.ok) return false;
+    const meta = await res.json();
+    const img = new Image();
+    img.src = `/img/fight/${id}.webp`;
+    await img.decode();
+    atlases.set(id, { img, meta });
+    return true;
+  } catch { return false; }
 }
 
 export function fightAtlas(id) {
-  const a = id && atlases.get(id);
-  return a && a.ready ? a : null;
+  return atlases.get(id);
 }
 
 /** Map sim time inside an attack (startup / active / recover) onto the atlas row so the strike frames land on the active window. */
