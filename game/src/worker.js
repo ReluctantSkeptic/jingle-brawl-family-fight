@@ -5,6 +5,8 @@
 
 const CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ";
 const FAMILIES = new Set(["stasyuk", "kibitskiy"]);
+const MAX_PLAYERS = 8;
+const PLAYER_MESSAGES = new Set(["focus", "join", "leave", "start", "in", "jump", "atk"]);
 
 function newCode() {
   let s = "";
@@ -21,10 +23,15 @@ export default {
       if (!FAMILIES.has(family)) {
         return Response.json({ error: "family required" }, { status: 400, headers: { "cache-control": "no-store" } });
       }
-      const code = newCode();
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      await stub.fetch(new Request(`https://room/init?family=${family}`, { method: "POST" }));
-      return Response.json({ code, family }, { headers: { "cache-control": "no-store" } });
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const code = newCode();
+        const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+        const reserved = await stub.fetch(new Request(`https://room/init?family=${family}`, { method: "POST" }));
+        if (reserved.status === 409) continue;
+        if (!reserved.ok) return reserved;
+        return Response.json({ code, family }, { headers: { "cache-control": "no-store" } });
+      }
+      return Response.json({ error: "Could not reserve a room code" }, { status: 503 });
     }
     const info = url.pathname.match(/^\/api\/room\/([A-Z]{4})$/i);
     if (info) {
@@ -47,7 +54,7 @@ export class Room {
   constructor(state, env) {
     this.state = state;
     this.host = null;
-    this.players = new Map(); // pid -> ws
+    this.players = new Map(); // pid -> connected socket and latest lobby selection
     this.lastState = null;
   }
 
@@ -59,7 +66,13 @@ export class Room {
     const url = new URL(request.url);
     if (url.pathname === "/init") {
       const family = (url.searchParams.get("family") || "").toLowerCase();
-      if (FAMILIES.has(family)) await this.state.storage.put("family", family);
+      if (!FAMILIES.has(family)) return new Response("Unknown family", { status: 400 });
+      const reserved = await this.state.storage.transaction(async (txn) => {
+        if (await txn.get("family")) return false;
+        await txn.put("family", family);
+        return true;
+      });
+      if (!reserved) return new Response("Code in use", { status: 409 });
       return Response.json({ ok: true, family });
     }
     if (url.pathname === "/info") {
@@ -76,22 +89,42 @@ export class Room {
     if (role === "host") {
       if (this.host) { try { this.host.close(4000, "replaced"); } catch {} }
       this.host = server;
-      server.addEventListener("message", (ev) => this.fromHost(ev.data));
-      server.addEventListener("close", () => { if (this.host === server) { this.host = null; this.broadcast(JSON.stringify({ t: "hostgone" })); } });
-      try { server.send(JSON.stringify({ t: "welcome", family })); } catch {}
-      for (const p of this.players.keys()) this.sendHost({ t: "hello", pid: p });
+      this.lastState = null;
+      server.addEventListener("message", (ev) => { if (this.host === server) this.fromHost(ev.data); });
+      const gone = () => {
+        if (this.host !== server) return;
+        this.host = null;
+        this.lastState = null;
+        this.broadcast(JSON.stringify({ t: "hostgone" }));
+      };
+      server.addEventListener("close", gone);
+      server.addEventListener("error", gone);
+      server.send(JSON.stringify({ t: "welcome", family, pids: [...this.players.keys()] }));
+      for (const [pid, player] of this.players) {
+        this.sendHost({ t: "hello", pid });
+        if (player.selection) this.sendHost(player.selection);
+      }
     } else {
       if (!pid) { server.close(4001, "pid required"); return new Response(null, { status: 101, webSocket: client }); }
       const old = this.players.get(pid);
-      if (old) { try { old.close(4000, "replaced"); } catch {} }
-      this.players.set(pid, server);
+      if (!old && this.players.size >= MAX_PLAYERS) {
+        server.close(4002, "room full");
+        return new Response(null, { status: 101, webSocket: client });
+      }
+      if (old) { try { old.ws.close(4000, "replaced"); } catch {} }
+      const player = { ws: server, selection: null };
+      this.players.set(pid, player);
       server.addEventListener("message", (ev) => {
+        if (this.players.get(pid) !== player) return;
         let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-        if (msg.t === "ping") { try { server.send(JSON.stringify({ t: "pong", n: msg.n })); } catch {} return; }
+        if (msg?.t === "ping") { try { server.send(JSON.stringify({ t: "pong", n: msg.n })); } catch {} return; }
+        if (!PLAYER_MESSAGES.has(msg?.t)) return;
         msg.pid = pid;
+        if (msg.t === "join" || msg.t === "focus") player.selection = msg;
+        else if (msg.t === "leave") player.selection = null;
         this.sendHost(msg);
       });
-      const gone = () => { if (this.players.get(pid) === server) { this.players.delete(pid); this.sendHost({ t: "bye", pid }); } };
+      const gone = () => { if (this.players.get(pid) === player) { this.players.delete(pid); this.sendHost({ t: "bye", pid }); } };
       server.addEventListener("close", gone);
       server.addEventListener("error", gone);
       server.send(JSON.stringify({ t: "welcome", host: !!this.host, family }));
@@ -108,18 +141,18 @@ export class Room {
 
   fromHost(data) {
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg.t === "state") {
+    if (msg?.t === "state") {
       this.lastState = data;
       this.broadcast(data);
-    } else if (msg.t === "to" && msg.pid) {
-      const ws = this.players.get(msg.pid);
+    } else if (msg?.t === "to" && msg.pid) {
+      const ws = this.players.get(msg.pid)?.ws;
       if (ws) { try { ws.send(JSON.stringify(msg.msg)); } catch {} }
-    } else if (msg.t === "ping") {
+    } else if (msg?.t === "ping") {
       try { this.host.send(JSON.stringify({ t: "pong", n: msg.n })); } catch {}
     }
   }
 
   broadcast(data) {
-    for (const ws of this.players.values()) { try { ws.send(data); } catch {} }
+    for (const { ws } of this.players.values()) { try { ws.send(data); } catch {} }
   }
 }

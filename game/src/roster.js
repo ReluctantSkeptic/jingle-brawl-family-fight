@@ -74,7 +74,7 @@ export const FAMILY_ROSTERS = {
 export const BY_ID = CHARACTERS;
 
 export function isFamily(id) {
-  return !!FAMILIES[id];
+  return Object.hasOwn(FAMILIES, id);
 }
 
 export function rosterFor(family) {

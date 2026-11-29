@@ -2,17 +2,21 @@
 usage: python3 tests/e2e_fight_atlas.py BASE OUT PREFIX CHAR_A [CHAR_B] [--video]
 TV (1920x1080) + 2 phone contexts; CHAR_A (team 0) does jab / punch / kick / big kick / special on CHAR_B (team 1); screenshots of the TV
 canvas at each strike + hit reaction; optional webm clip of the TV."""
-import sys, json
+import argparse, os, tempfile
+from pathlib import Path
 from playwright.sync_api import sync_playwright
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
-BASE, OUT, PFX, A = args[0], args[1], args[2], args[3]
-B = args[4] if len(args) > 4 else 'nora'
-VIDEO = '--video' in sys.argv
-import os
+parser = argparse.ArgumentParser(description=__doc__)
+for name, default in [('base', 'http://127.0.0.1:8787'), ('out', None), ('prefix', 'fight'), ('fighter', 'ares'), ('opponent', 'nora')]:
+    parser.add_argument(name, nargs='?', default=default)
+parser.add_argument('--video', action='store_true')
+args = parser.parse_args()
+BASE, OUT, PFX, A, B, VIDEO = args.base, args.out or tempfile.mkdtemp(prefix='jingle-fight-'), args.prefix, args.fighter, args.opponent, args.video
+Path(OUT).mkdir(exist_ok=True, parents=True)
+print('Fight captures:', OUT)
 FAM = os.environ.get('FAM','stasyuk')
 errors = []
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    b = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"), args=["--autoplay-policy=no-user-gesture-required"])
     kw = dict(viewport={"width": 1920, "height": 1080})
     if VIDEO: kw.update(record_video_dir=f"{OUT}/_vid", record_video_size={"width": 1280, "height": 720})
     tvc = b.new_context(**kw); tv = tvc.new_page()

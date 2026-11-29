@@ -6,6 +6,7 @@ Christmas fork of Super Ares Smash. Live: https://xmas-family-brawl.ystasyuk.wor
 - **Phones**: scan the QR (or type the code on the home page) → optional name → tap a fighter (tiles animate, preview cycles their actions, the TV highlights live) → Choose → pick team → controller.
 - Press **Start the Brawl!** on the TV or any phone. Last team standing (or most team HP at 0:00) wins the round; after 6 s everyone returns to the lobby (new people can join / swap fighters) and anyone presses Start again.
 - Controls: ◀ ▶ move, ▲ jump, Jab / Big Punch / Kick / Big Kick, SPECIAL when the meter is full (fills over time, when hitting and when getting hit).
+- To hand a phone to someone else, tap **Switch player**, pick a fighter, and confirm a team. An active fighter keeps their health and meter. A team change takes effect next round.
 - An empty team gets a Training Snowman so you can play solo.
 
 ## Architecture
@@ -18,6 +19,8 @@ Christmas fork of Super Ares Smash. Live: https://xmas-family-brawl.ystasyuk.wor
 npm install
 npm run build        # esbuild -> public/app.js, public/app.css
 npx wrangler dev     # local, http://127.0.0.1:8787
+npm test             # room and round logic
+python tests/e2e_controller.py http://127.0.0.1:8787  # shared phone, reconnect, rematch
 python3 tests/e2e.py [BASE_URL] [SHOTS_DIR]          # Playwright: families + fight
 python3 tests/e2e_select.py [BASE_URL] [SHOTS_DIR]   # Playwright: SF select + 2 phones
 ```
