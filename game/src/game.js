@@ -46,6 +46,11 @@ export class Game {
 
   get(pid) { return this.fighters.find((f) => f.pid === pid); }
 
+  releaseInput(pid) {
+    const f = this.get(pid);
+    if (f) { f.input = { l: false, r: false }; f.nextAttack = null; }
+  }
+
   setInput(pid, k) { const f = this.get(pid); if (f) f.input = { l: !!k.l, r: !!k.r }; }
 
   jump(pid) {
@@ -56,7 +61,12 @@ export class Game {
 
   attack(pid, move) {
     const f = this.get(pid);
-    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.atk || f.mode) return;
+    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (f.atk) {
+      const { m, t } = f.atk;
+      if (Object.hasOwn(MOVES, move) && m.startup + m.active + m.recover - t <= 0.1) f.nextAttack = move;
+      return;
+    }
     if (move === "sp") { if (f.meter >= 100) this.special(f); return; }
     if (!Object.hasOwn(MOVES, move)) return;
     const m = MOVES[move];
@@ -75,7 +85,7 @@ export class Game {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
-    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.hitFlash = 0.15; target.hitT = 0;
+    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.hitFlash = 0.15; target.hitT = 0;
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
@@ -84,7 +94,7 @@ export class Game {
     for (let i = 0; i < (heavy ? 12 : 6); i++) this.parts.push({ type: "flake", x: px, y: py, vx: rand(-500, 500), vy: rand(-600, 100), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     sfx.hit(heavy || dmg >= 9);
-    this.hooks.onHit && this.hooks.onHit(target.pid, dmg);
+    this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
     if (target.hp <= 0) {
       target.ko = true; target.koT = 0; target.vy = -900; target.vx = Math.sign(kbx || 1) * 600; target.mode = null;
       if (src) src.kos++;
@@ -297,7 +307,14 @@ export class Game {
           }
           void reachX;
         }
-        if (a.t > m.startup + m.active + m.recover) f.atk = null;
+        if (a.t > m.startup + m.active + m.recover) {
+          f.atk = null;
+          if (f.nextAttack) {
+            const move = f.nextAttack;
+            f.nextAttack = null;
+            this.attack(f.pid, move);
+          }
+        }
       }
       // animation state
       if (f.ko) f.anim = "sad";

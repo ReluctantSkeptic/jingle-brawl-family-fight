@@ -69,10 +69,6 @@ export function prefetchAtlas(id) {
   return p;
 }
 
-export function prefetchFamilyAtlases(ids) {
-  for (const id of ids) prefetchAtlas(id);
-}
-
 function sprStyle(action, scale, url) {
   const a = action || IDLE;
   return [

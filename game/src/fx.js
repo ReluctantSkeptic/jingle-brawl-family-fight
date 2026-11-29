@@ -78,14 +78,19 @@ export function hitSpark(ctx, x, y, t, big) {
   ctx.restore();
 }
 
+let flakePath;
 export function snowflake(ctx, x, y, r, rot = 0, color = "#fff") {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, r / 5); ctx.lineCap = "round";
-  for (let i = 0; i < 6; i++) {
-    ctx.rotate(Math.PI / 3);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
-    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.25, -r * 0.8); ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.25, -r * 0.8); ctx.stroke();
+  if (!flakePath) {
+    flakePath = new Path2D();
+    const arm = new Path2D();
+    arm.moveTo(0, 0); arm.lineTo(0, -1);
+    arm.moveTo(0, -0.55); arm.lineTo(-0.25, -0.8);
+    arm.moveTo(0, -0.55); arm.lineTo(0.25, -0.8);
+    for (let i = 0; i < 6; i++) flakePath.addPath(arm, new DOMMatrix().rotate(i * 60));
   }
-  ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(r, r);
+  ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5 / r, 0.2); ctx.lineCap = "round";
+  ctx.stroke(flakePath); ctx.restore();
 }
 
 export function snowball(ctx, x, y, r) {

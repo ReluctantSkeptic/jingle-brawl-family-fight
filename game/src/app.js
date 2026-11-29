@@ -3,10 +3,10 @@ import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamil
 import { POSE_META } from "./poseMeta.js";
 import { Game, W, H } from "./game.js";
 import { connect } from "./net.js";
-import { preloadFightAtlases } from "./fightAtlas.js";
+import { preloadFightAtlas } from "./fightAtlas.js";
 import { unlockAudio } from "./audio.js";
 import {
-  hasAtlas, idleSprHtml, prefetchFamilyAtlases, wireLazyTiles,
+  hasAtlas, idleSprHtml, wireLazyTiles,
   startActionCycle, stopActionCycle, PLAYER_COLORS,
 } from "./hatch.js";
 
@@ -14,6 +14,8 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const app = document.getElementById("app");
 const face = (id) => `/img/faces/${id}.webp`;
+
+function setText(el, value) { if (el.textContent !== value) el.textContent = value; }
 
 function wakeLock() { try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {} }
 
@@ -124,19 +126,21 @@ async function loadFamily(code) {
   return null;
 }
 
-function preloadFamily(familyId, images) {
-  const list = rosterFor(familyId);
-  for (const c of list) {
-    const i = new Image(); i.src = `/img/sprites/${c.id}.webp`; images.sprites[c.id] = i;
-    const fimg = new Image(); fimg.src = face(c.id); images.faces[c.id] = fimg;
-    images.poses[c.id] = {};
-    for (const name of Object.keys(POSE_META[c.id]?.frames || {})) {
-      const pose = new Image(); pose.src = `/img/poses/${c.id}/${name}.webp`; images.poses[c.id][name] = pose;
-    }
+function loadImage(url) {
+  const image = new Image();
+  image.src = url;
+  return image;
+}
+
+async function preloadFighter(id, images) {
+  if (images.sprites[id]) return;
+  images.sprites[id] = loadImage(`/img/sprites/${id}.webp`);
+  images.faces[id] = loadImage(face(id));
+  if (await preloadFightAtlas(id)) return;
+  images.poses[id] = {};
+  for (const name of Object.keys(POSE_META[id]?.frames || {})) {
+    images.poses[id][name] = loadImage(`/img/poses/${id}/${name}.webp`);
   }
-  prefetchFamilyAtlases(list.map((c) => c.id));
-  preloadFightAtlases(list.map((c) => c.id));
-  return list;
 }
 
 function tileHtml(c, { eager = false, scale = 1, extraClass = "" } = {}) {
@@ -258,16 +262,19 @@ async function host(code) {
 
   const images = { sprites: {}, faces: {}, poses: {}, stage: new Image() };
   images.stage.src = "/img/stage.webp";
-  preloadFamily(familyId, images);
+
 
   const cv = $("#cv");
   const game = new Game(cv, images, {
-    onHit: (pid) => net.send({ t: "to", pid, msg: { t: "buzz" } }),
+    onHit: (victim, _damage, attacker, heavy) => {
+      if (victim) net.send({ t: "to", pid: victim, msg: { t: "buzz", heavy } });
+      if (attacker) net.send({ t: "to", pid: attacker, msg: { t: "landed", heavy } });
+    },
     onRoundEnd: (win) => { lastWinner = win; setTimeout(() => backToLobby(), 6000); broadcast(); },
   });
   const net = connect(`/ws/${code}?role=host`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
-    if (!ok) for (const p of players.values()) game.setInput(p.pid, {});
+    if (!ok) for (const p of players.values()) game.releaseInput(p.pid);
   });
   window.__game = game; window.__players = players;
 
@@ -288,9 +295,9 @@ async function host(code) {
       if (m.pids) for (const id of players.keys()) if (!m.pids.includes(id)) players.delete(id);
       renderLobby(); broadcast(); return;
     }
-    if (m.t === "hello") { ensurePlayer(pid); game.setInput(pid, {}); renderLobby(); broadcast(); return; }
+    if (m.t === "hello") { ensurePlayer(pid); game.releaseInput(pid); renderLobby(); broadcast(); return; }
     if (m.t === "bye" || m.t === "leave") {
-      players.delete(pid); game.setInput(pid, {}); renderLobby(); broadcast(); return;
+      players.delete(pid); game.releaseInput(pid); renderLobby(); broadcast(); return;
     }
     if (m.t === "focus") {
       const p = ensurePlayer(pid);
@@ -298,13 +305,14 @@ async function host(code) {
       p.char = inFamily(m.char, familyId) ? m.char : null;
       p.team = null;
       p.ready = false;
-      game.setInput(pid, {});
+      game.releaseInput(pid);
       renderLobby(); broadcast();
       return;
     }
     if (m.t === "join") {
       if (!inFamily(m.char, familyId) || (m.team !== 0 && m.team !== 1)) return;
       const { char, team } = m;
+      preloadFighter(char, images);
       const name = String(m.name || "").trim().slice(0, 14) || BY_ID[char].name;
       const p = ensurePlayer(pid);
       Object.assign(p, { name, char, team, online: true, ready: true });
@@ -369,13 +377,16 @@ async function host(code) {
     }
   }
 
-  function broadcast() {
+  let lastLive;
+  function broadcast(onlyChanges = false) {
     const live = phase === "fight" ? game.snapshot() : [];
+    const signature = JSON.stringify([game.phase, live]);
+    if (onlyChanges && signature === lastLive) return;
+    lastLive = signature;
     net.send({ t: "state", phase, gphase: game.phase, round: game.round, score: game.score, winner: lastWinner, family: familyId, live,
       players: [...players.values()].map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team, online: p.online, ready: !!p.ready, slot: p.slot })) });
   }
-  setInterval(() => { if (phase === "fight") broadcast(); }, 150);
-  setInterval(broadcast, 3000);
+  let frame, stateTimer, last, acc;
 
   function startFight() {
     if (phase === "fight") return;
@@ -384,10 +395,14 @@ async function host(code) {
     unlockAudio();
     phase = "fight"; lastWinner = null;
     $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden");
+    last = performance.now(); acc = 0;
+    frame = requestAnimationFrame(loop);
+    stateTimer = setInterval(() => broadcast(true), 150);
     game.startRound(list.map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team })));
     broadcast();
   }
   function backToLobby() {
+    cancelAnimationFrame(frame); clearInterval(stateTimer);
     phase = "lobby"; game.phase = "idle";
     $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
     renderLobby(); broadcast();
@@ -402,15 +417,13 @@ async function host(code) {
   }
   addEventListener("resize", fit); fit();
 
-  let last = performance.now(), acc = 0;
   function loop(now) {
     acc += Math.min(0.1, (now - last) / 1000); last = now;
     const step = 1 / 60;
-    while (acc >= step) { if (phase === "fight") game.step(step); acc -= step; }
-    if (phase === "fight") game.render();
-    requestAnimationFrame(loop);
+    while (acc >= step) { game.step(step); acc -= step; }
+    game.render();
+    frame = requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
   renderLobby();
 }
 
@@ -441,7 +454,7 @@ async function phone(code) {
   }
   const char = inFamily(saved?.char, familyId) ? saved.char : null;
   const me = { name: String(saved?.name || "").slice(0, 14), char, team: char && [0, 1, "0", "1"].includes(saved?.team) ? Number(saved.team) : null };
-  let state = null, view = "pick";
+  let state = null, view = "pick", impactFeedback;
   const keys = { l: false, r: false };
   const net = connect(`/ws/${code}?role=player&pid=${encodeURIComponent(pid)}`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
@@ -471,7 +484,17 @@ async function phone(code) {
   function onMsg(m) {
     if (m.t === "state") receiveState(m);
     else if (m.t === "welcome") syncSelection();
-    else if (m.t === "buzz") { try { navigator.vibrate && navigator.vibrate(40); } catch {} const el = $(".pad"); if (el) { el.classList.remove("ouch"); void el.offsetWidth; el.classList.add("ouch"); } }
+    else if (m.t === "buzz" || m.t === "landed") {
+      if (view !== "pad") return;
+      const landed = m.t === "landed";
+      const el = landed ? $(".pad-top img") : $(".pad");
+      const color = landed ? "#ffcf33" : "#ff5568";
+      impactFeedback?.cancel();
+      const inset = landed ? "" : "inset ";
+      impactFeedback = el.animate([{ boxShadow: `${inset}0 0 0 ${m.heavy ? 6 : 3}px ${color}` }, { boxShadow: "none" }],
+        { duration: m.heavy ? 210 : 130 });
+      navigator.vibrate?.(landed ? (m.heavy ? 28 : 12) : (m.heavy ? 50 : 30));
+    }
     else if (m.t === "hostgone") { releaseKeys(); receiveState(null); }
   }
 
@@ -604,25 +627,27 @@ async function phone(code) {
     const name = meLive?.name || me.name.trim() || fighter.name;
     const img = $(".pad-top img");
     if (img.getAttribute("src") !== face(fighter.id)) img.src = face(fighter.id);
-    $(".who b").textContent = name === fighter.name ? name : `${name} as ${fighter.name}`;
-    $(".who span").textContent = TEAMS[team].name + (team !== me.team ? ` · ${TEAMS[me.team].short} next round` : "");
+    setText($(".who b"), name === fighter.name ? name : `${name} as ${fighter.name}`);
+    setText($(".who span"), TEAMS[team].name + (team !== me.team ? ` · ${TEAMS[me.team].short} next round` : ""));
     $(".pad").classList.toggle("team-0", team === 0);
     $(".pad").classList.toggle("team-1", team === 1);
-    $("#sp small").textContent = fighter.special;
+    setText($("#sp small"), fighter.special);
     const ready = (state?.players || []).filter((p) => p.online && p.ready);
     startBtn.classList.toggle("hidden", state?.phase !== "lobby" || !ready.some((p) => p.pid === pid));
-    if (!state) s.textContent = "Waiting for the TV…";
+    let status;
+    if (!state) status = "Waiting for the TV…";
     else if (state.phase === "lobby") {
-      s.textContent = state.winner !== null && state.winner !== undefined && state.round > 0
+      status = state.winner !== null && state.winner !== undefined && state.round > 0
         ? (state.winner < 0 ? "Draw! Ready for another round?" : `${TEAMS[state.winner].name} won round ${state.round}! Again?`)
         : `${ready.length} brawler${ready.length === 1 ? "" : "s"} ready. Start when everyone's in!`;
     } else {
-      if (!meLive) s.textContent = "You'll jump in next round! Cheer them on 🎉";
-      else if (state.gphase === "over") s.textContent = state.winner < 0 ? "Draw!" : state.winner === team ? "YOUR TEAM WINS! 🎄" : "So close! Next round!";
-      else if (meLive.ko) s.textContent = "K.O.! Cheer for your team! ❄️";
-      else if (state.gphase === "intro") s.textContent = "Get ready…";
-      else s.textContent = "FIGHT!";
+      if (!meLive) status = "You'll jump in next round! Cheer them on 🎉";
+      else if (state.gphase === "over") status = state.winner < 0 ? "Draw!" : state.winner === team ? "YOUR TEAM WINS! 🎄" : "So close! Next round!";
+      else if (meLive.ko) status = "K.O.! Cheer for your team! ❄️";
+      else if (state.gphase === "intro") status = "Get ready…";
+      else status = "FIGHT!";
     }
+    setText(s, status);
     const meter = meLive?.meter ?? 30;
     $("#hp").style.width = `${meLive?.hp ?? 100}%`;
     $("#mt").style.width = `${meter}%`;
