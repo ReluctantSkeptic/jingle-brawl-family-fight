@@ -118,13 +118,14 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 
 /* --- phone: controller --- */
 .page-phone:has(.pad) { overflow: hidden; touch-action: none; }
-.pad { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.pad { position: fixed; inset: 0; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .pad.team-0 { background: radial-gradient(circle at 50% 120%, rgba(232,54,74,.55), transparent 60%), linear-gradient(180deg, var(--night2), var(--night)); }
 .pad.team-1 { background: radial-gradient(circle at 50% 120%, rgba(34,163,90,.55), transparent 60%), linear-gradient(180deg, var(--night2), var(--night)); }
 .pad.ouch { animation: ouch .25s; } @keyframes ouch { 30% { background-color: rgba(255,0,0,.4); transform: translateX(-6px); } 60% { transform: translateX(6px); } }
 .pad-top { display: flex; gap: 10px; align-items: center; }
 .pad-top img { width: 48px; height: 60px; object-fit: cover; border-radius: 10px; border: 3px solid var(--gold); background: #dff0ff; }
-.who { flex: 1; text-align: left; } .who b { font-family: var(--display); font-size: 20px; display: block; } .who span { font-size: 12px; font-weight: 800; opacity: .8; }
+.pad-top #change { flex: none; min-height: 44px; }
+.who { flex: 1; min-width: 0; text-align: left; } .who b { font-family: var(--display); font-size: 20px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .who span { font-size: 12px; font-weight: 800; opacity: .8; }
 .bars { display: grid; gap: 3px; margin-top: 4px; } .bars i { display: block; height: 10px; background: rgba(0,0,0,.45); border-radius: 6px; overflow: hidden; } .bars .mt { height: 6px; }
 .bars em { display: block; height: 100%; transition: width .15s; } .hp em { background: linear-gradient(90deg, #4ade80, #a3f7bf); } .mt em { background: linear-gradient(90deg, #7cc8ff, var(--gold)); }
 .status { text-align: center; font-family: var(--display); font-size: 20px; margin: 8px 0; color: var(--gold); min-height: 24px; letter-spacing: .5px; }
@@ -148,9 +149,12 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 @keyframes ready { to { transform: scale(1.03); box-shadow: 0 6px 0 var(--gold-d), 0 0 30px var(--gold); } }
 .on { transform: translateY(5px); box-shadow: none !important; filter: brightness(1.2); }
 @media (orientation: landscape) and (max-height: 560px) {
-  .controls { grid-template-columns: 1fr .7fr 1fr; grid-template-rows: 1fr; grid-template-areas: "dpad sp atk"; align-items: end; }
+  .controls { min-height: 0; grid-template-columns: 1fr .7fr 1fr; grid-template-rows: minmax(0, 1fr); grid-template-areas: "dpad sp atk"; align-items: end; }
+  .dpad, .atk { height: 100%; max-height: 230px; grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .special { height: 100%; max-height: 230px; align-self: center; }
-  .k, .a { height: min(110px, 28vh); }
+  .k, .a { height: auto; min-height: 0; }
+  .a svg { height: min(36px, 45%); }
+  .start.btn.big { font-size: 22px; padding: 8px 20px; }
   .status { margin: 4px 0; }
 }
 

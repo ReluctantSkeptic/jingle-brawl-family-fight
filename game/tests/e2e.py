@@ -65,7 +65,7 @@ with sync_playwright() as p:
     # join two stasyuk players and start a fight
     ph_st.fill("#name", "Yuriy")
     ph_st.click('.pick[data-id="yuriy"]')
-    ph_st.wait_for_timeout(300)
+    ph_st.click("#choose")
     ph_st.click('.tbtn[data-t="0"]')
     ph_st.wait_for_timeout(500)
 
@@ -75,7 +75,7 @@ with sync_playwright() as p:
     ph_st2.wait_for_selector(".pick-grid")
     ph_st2.fill("#name", "Nora")
     ph_st2.click('.pick[data-id="nora"]')
-    ph_st2.wait_for_timeout(300)
+    ph_st2.click("#choose")
     ph_st2.click('.tbtn[data-t="1"]')
     ph_st2.wait_for_timeout(600)
     tv.wait_for_timeout(500)
@@ -88,6 +88,7 @@ with sync_playwright() as p:
     print("fight phase", phase)
     assert phase in ("intro", "fight")
     # move yuriy
+    tv.wait_for_function("window.__game.phase === 'fight'")
     pid0 = ph_st.evaluate("localStorage.getItem('jb.pid')")
     x0 = tv.evaluate(f"window.__game.get('{pid0}').x")
     ph_st.locator(".k.right").dispatch_event("pointerdown")
@@ -146,7 +147,7 @@ with sync_playwright() as p:
     # QR should point at the matching join URL
     qr_text = tv2.locator(".url").inner_text()
     print("kibitskiy join url", qr_text)
-    assert code_kb in qr_text or True
+    assert code_kb in qr_text
 
     print("errors", errors)
     assert errors == []

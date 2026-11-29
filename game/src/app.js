@@ -1,10 +1,10 @@
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
-import { POSE_NAMES } from "./poseMeta.js";
+import { POSE_META } from "./poseMeta.js";
 import { Game, W, H } from "./game.js";
 import { connect } from "./net.js";
 import { preloadFightAtlases } from "./fightAtlas.js";
-import { unlockAudio, sfx } from "./audio.js";
+import { unlockAudio } from "./audio.js";
 import {
   hasAtlas, idleSprHtml, prefetchFamilyAtlases, wireLazyTiles,
   startActionCycle, stopActionCycle, PLAYER_COLORS,
@@ -16,6 +16,19 @@ const app = document.getElementById("app");
 const face = (id) => `/img/faces/${id}.webp`;
 
 function wakeLock() { try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {} }
+
+function connectionStatus(connected, code) {
+  const replaced = code === 4000, full = code === 4002;
+  document.body.classList.toggle("offline", !connected && !replaced && !full);
+  if (!replaced && !full) return;
+  const dialog = document.createElement("dialog");
+  dialog.innerHTML = `<p>${full ? "All eight controller spots are taken." : "This game is open in another tab."}</p>
+    <button class="btn btn-gold">${full ? "Try again" : "Use this tab"}</button>`;
+  document.body.append(dialog);
+  dialog.oncancel = (event) => event.preventDefault();
+  dialog.querySelector("button").onclick = () => location.reload();
+  dialog.showModal();
+}
 
 const LIGHTS = `<div class="lights" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</div>`;
 const SNOW = `<div class="snow" aria-hidden="true">${Array.from({ length: 40 }, (_, i) => `<b style="--x:${(i * 37) % 100};--d:${6 + (i % 7)};--s:${4 + (i % 5) * 2};--delay:${-(i * 0.7)}"></b>`).join("")}</div>`;
@@ -30,9 +43,15 @@ function card(c) {
 }
 
 async function startHost(familyId) {
-  const r = await fetch(`/api/new?family=${encodeURIComponent(familyId)}`).then((res) => res.json());
-  if (!r.code) { alert("Could not open a room. Please try again."); return; }
-  location.href = `/host/${r.code}`;
+  const buttons = app.querySelectorAll(".family-btn");
+  for (const button of buttons) button.disabled = true;
+  try {
+    const res = await fetch(`/api/new?family=${encodeURIComponent(familyId)}`);
+    const room = await res.json();
+    if (res.ok && room.code) { location.href = `/host/${room.code}`; return; }
+  } catch {}
+  for (const button of buttons) button.disabled = false;
+  alert("Could not open a room. Please try again.");
 }
 
 // --------------------------------------------------------------------------- landing
@@ -64,7 +83,7 @@ function landing() {
       <div class="family-cta">${familyBtns}</div>
       <form class="join-code" id="joinForm">
         <span>Already have a code?</span>
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Room code" />
+        <input id="code" required pattern="[A-Za-z]{4}" title="Enter the four-letter room code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Room code" />
         <button class="btn btn-green">Join</button>
       </form>
     </header>
@@ -86,10 +105,22 @@ function landing() {
 }
 
 async function loadFamily(code) {
+  let message = `Room ${code} wasn't found. Check the four letters on the TV.`;
+  let retry = false;
   try {
-    const r = await fetch(`/api/room/${code}`).then((res) => res.json());
-    if (isFamily(r.family)) return r.family;
-  } catch {}
+    const response = await fetch(`/api/room/${code}`);
+    if (!response.ok) throw new Error("Room lookup failed");
+    const { family } = await response.json();
+    if (isFamily(family)) return family;
+  } catch {
+    message = `Couldn't reach room ${code}. Check your connection and try again.`;
+    retry = true;
+  }
+  app.innerHTML = `${SNOW}<main class="phone-pick"><h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1>
+    <p class="room">${esc(message)}</p>
+    ${retry ? '<button class="btn btn-gold" id="retry">Try again</button>' : ""}
+    <a class="btn btn-ghost" href="/">Home</a></main>`;
+  if (retry) $("#retry").onclick = () => location.reload();
   return null;
 }
 
@@ -99,24 +130,13 @@ function preloadFamily(familyId, images) {
     const i = new Image(); i.src = `/img/sprites/${c.id}.webp`; images.sprites[c.id] = i;
     const fimg = new Image(); fimg.src = face(c.id); images.faces[c.id] = fimg;
     images.poses[c.id] = {};
-    if (c.art === "full") {
-      for (const name of POSE_NAMES) { const pimg = new Image(); pimg.src = `/img/poses/${c.id}/${name}.webp`; images.poses[c.id][name] = pimg; }
+    for (const name of Object.keys(POSE_META[c.id]?.frames || {})) {
+      const pose = new Image(); pose.src = `/img/poses/${c.id}/${name}.webp`; images.poses[c.id][name] = pose;
     }
   }
   prefetchFamilyAtlases(list.map((c) => c.id));
   preloadFightAtlases(list.map((c) => c.id));
   return list;
-}
-
-function assignSlot(slots, pid) {
-  if (slots.has(pid)) return slots.get(pid);
-  const used = new Set(slots.values());
-  for (let i = 0; i < PLAYER_COLORS.length; i++) {
-    if (!used.has(i)) { slots.set(pid, i); return i; }
-  }
-  const i = slots.size % PLAYER_COLORS.length;
-  slots.set(pid, i);
-  return i;
 }
 
 function tileHtml(c, { eager = false, scale = 1, extraClass = "" } = {}) {
@@ -185,12 +205,7 @@ async function host(code) {
   wakeLock();
   app.innerHTML = `${LIGHTS}${SNOW}<main class="landing"><p class="tag">Opening the family lobby…</p></main>`;
   const familyId = await loadFamily(code);
-  if (!familyId) {
-    app.innerHTML = `${LIGHTS}${SNOW}<main class="landing"><h1 class="logo small"><span>Jingle</span><span>Brawl</span></h1>
-      <p class="tag">This room isn't tied to a family. Go back and tap a family button to start a new lobby.</p>
-      <p style="text-align:center"><a class="btn btn-gold big" href="/">← Back</a></p></main>`;
-    return;
-  }
+  if (!familyId) return;
   const family = FAMILIES[familyId];
   const ROSTER = rosterFor(familyId);
   window.__family = familyId;
@@ -200,7 +215,6 @@ async function host(code) {
   const qr = qrcode(0, "M"); qr.addData(joinUrl); qr.make();
   const qrSvg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
   const players = new Map();
-  const slots = new Map();
   let phase = "lobby";
   let lastWinner = null;
 
@@ -251,13 +265,18 @@ async function host(code) {
     onHit: (pid) => net.send({ t: "to", pid, msg: { t: "buzz" } }),
     onRoundEnd: (win) => { lastWinner = win; setTimeout(() => backToLobby(), 6000); broadcast(); },
   });
-  const net = connect(`/ws/${code}?role=host`, onMsg, (ok) => document.body.classList.toggle("offline", !ok));
+  const net = connect(`/ws/${code}?role=host`, onMsg, (ok, reason) => {
+    connectionStatus(ok, reason);
+    if (!ok) for (const p of players.values()) game.setInput(p.pid, {});
+  });
   window.__game = game; window.__players = players;
 
   function ensurePlayer(pid) {
     let p = players.get(pid);
     if (!p) {
-      p = { pid, name: "", char: null, team: null, online: true, ready: false, slot: assignSlot(slots, pid) };
+      const used = new Set([...players.values()].map((player) => player.slot));
+      const slot = PLAYER_COLORS.findIndex((_, i) => !used.has(i));
+      p = { pid, name: "", char: null, team: null, online: true, ready: false, slot };
       players.set(pid, p);
     }
     return p;
@@ -265,29 +284,38 @@ async function host(code) {
 
   function onMsg(m) {
     const pid = m.pid;
-    if (m.t === "welcome") return;
-    if (m.t === "hello") { const p = ensurePlayer(pid); p.online = true; renderLobby(); broadcast(); return; }
-    if (m.t === "bye") { const p = players.get(pid); if (p) { p.online = false; p.ready = false; game.setInput(pid, {}); renderLobby(); broadcast(); } return; }
+    if (m.t === "welcome") {
+      if (m.pids) for (const id of players.keys()) if (!m.pids.includes(id)) players.delete(id);
+      renderLobby(); broadcast(); return;
+    }
+    if (m.t === "hello") { ensurePlayer(pid); game.setInput(pid, {}); renderLobby(); broadcast(); return; }
+    if (m.t === "bye" || m.t === "leave") {
+      players.delete(pid); game.setInput(pid, {}); renderLobby(); broadcast(); return;
+    }
     if (m.t === "focus") {
       const p = ensurePlayer(pid);
-      p.online = true;
-      const name = String(m.name || "").trim().slice(0, 14);
-      if (name) p.name = name;
-      if (m.char && inFamily(m.char, familyId)) p.char = m.char;
-      if (m.ready === false) { p.ready = false; }
+      p.name = String(m.name || "").trim().slice(0, 14);
+      p.char = inFamily(m.char, familyId) ? m.char : null;
+      p.team = null;
+      p.ready = false;
+      game.setInput(pid, {});
       renderLobby(); broadcast();
       return;
     }
     if (m.t === "join") {
-      const char = inFamily(m.char, familyId) ? m.char : ROSTER[0].id;
-      const team = m.team === 1 ? 1 : 0;
+      if (!inFamily(m.char, familyId) || (m.team !== 0 && m.team !== 1)) return;
+      const { char, team } = m;
       const name = String(m.name || "").trim().slice(0, 14) || BY_ID[char].name;
       const p = ensurePlayer(pid);
       Object.assign(p, { name, char, team, online: true, ready: true });
-      if (phase === "fight") { const f = game.get(pid); if (f && game.phase === "intro") { f.char = char; f.name = name; } }
+      const fighter = game.get(pid);
+      if (fighter && (game.phase === "intro" || game.phase === "fight")) {
+        // A shared phone keeps its place in the round. Teams are set at round start.
+        fighter.char = char; fighter.name = name;
+      }
       renderLobby(); broadcast(); return;
     }
-    if (m.t === "leave") { players.delete(pid); slots.delete(pid); renderLobby(); broadcast(); return; }
+    if (!players.get(pid)?.ready) return;
     if (m.t === "start") { startFight(); return; }
     if (phase !== "fight") return;
     if (m.t === "in") game.setInput(pid, m);
@@ -343,7 +371,7 @@ async function host(code) {
 
   function broadcast() {
     const live = phase === "fight" ? game.snapshot() : [];
-    net.send({ t: "state", phase, gphase: game.phase, round: game.round, score: game.score, winner: lastWinner, family: familyId,
+    net.send({ t: "state", phase, gphase: game.phase, round: game.round, score: game.score, winner: lastWinner, family: familyId, live,
       players: [...players.values()].map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team, online: p.online, ready: !!p.ready, slot: p.slot })) });
   }
   setInterval(() => { if (phase === "fight") broadcast(); }, 150);
@@ -396,35 +424,56 @@ ICON.hk = ICON.lk.replace(/#22a35a/g, "#0f8f45").replace("<svg", '<svg class="gl
 
 async function phone(code) {
   document.body.className = "page-phone";
-  const store = (k, v) => (v === undefined ? localStorage.getItem(`jb.${k}`) : localStorage.setItem(`jb.${k}`, v));
-  let pid = store("pid"); if (!pid) { pid = Math.random().toString(36).slice(2, 10); store("pid", pid); }
-  const me = { name: store("name") || "", char: store("char") || null, team: store("team") === null || store("team") === "" ? null : Number(store("team")) };
-  let state = null, view = "pick", joined = false;
-
   app.innerHTML = `${SNOW}<main class="phone-pick"><h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1><p class="room">Opening room <b>${code}</b>…</p></main>`;
   const familyId = await loadFamily(code);
-  if (!familyId) {
-    app.innerHTML = `${SNOW}<main class="phone-pick"><h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1>
-      <p class="room">This room isn't tied to a family.</p>
-      <p style="text-align:center;font-weight:800">Ask the host to open their family lobby again, then rescan the QR.</p>
-      <p style="text-align:center"><a class="btn btn-gold" href="/">← Home</a></p></main>`;
-    return;
-  }
+  if (!familyId) return;
   const family = FAMILIES[familyId];
   const ROSTER = rosterFor(familyId);
   window.__family = familyId;
   window.__roster = ROSTER;
-  if (me.char && !inFamily(me.char, familyId)) { me.char = null; me.team = null; }
+  let pid = localStorage.getItem("jb.pid");
+  if (!pid) { pid = Math.random().toString(36).slice(2, 10); localStorage.setItem("jb.pid", pid); }
+  const profileKey = `jb.player.${code}`;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(profileKey)); } catch {}
+  if (!saved && localStorage.getItem("jb.room") === code) {
+    saved = { name: localStorage.getItem("jb.name"), char: localStorage.getItem("jb.char"), team: localStorage.getItem("jb.team") };
+  }
+  const char = inFamily(saved?.char, familyId) ? saved.char : null;
+  const me = { name: String(saved?.name || "").slice(0, 14), char, team: char && [0, 1, "0", "1"].includes(saved?.team) ? Number(saved.team) : null };
+  let state = null, view = "pick";
+  const keys = { l: false, r: false };
+  const net = connect(`/ws/${code}?role=player&pid=${encodeURIComponent(pid)}`, onMsg, (ok, reason) => {
+    connectionStatus(ok, reason);
+    if (!ok) { releaseKeys(); receiveState(null); }
+  });
 
-  const net = connect(`/ws/${code}?role=player&pid=${pid}`, onMsg, (ok) => { document.body.classList.toggle("offline", !ok); if (ok && joined) sendJoin(); });
+  function syncSelection() {
+    net.send({ t: me.team === null ? "focus" : "join", ...me, ready: me.team !== null });
+  }
+  function saveSelection() {
+    localStorage.setItem(profileKey, JSON.stringify(me));
+    syncSelection();
+  }
+  function receiveState(next) {
+    state = next;
+    if (view === "pad") updatePad();
+    if (view === "team") updateTeams();
+  }
+  function sendKeys() { net.send({ t: "in", ...keys }); }
+  function releaseKeys() {
+    if (keys.l || keys.r) { keys.l = keys.r = false; sendKeys(); }
+    for (const button of app.querySelectorAll(".controls .on")) button.classList.remove("on");
+  }
+  addEventListener("blur", releaseKeys);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseKeys(); });
 
   function onMsg(m) {
-    if (m.t === "state") { state = m; if (view === "pad") updatePad(); if (view === "team") renderTeam(); }
+    if (m.t === "state") receiveState(m);
+    else if (m.t === "welcome") syncSelection();
     else if (m.t === "buzz") { try { navigator.vibrate && navigator.vibrate(40); } catch {} const el = $(".pad"); if (el) { el.classList.remove("ouch"); void el.offsetWidth; el.classList.add("ouch"); } }
-    else if (m.t === "hostgone") { const s = $("#status"); if (s) s.textContent = "TV disconnected — waiting for it to come back…"; }
+    else if (m.t === "hostgone") { releaseKeys(); receiveState(null); }
   }
-  function sendJoin() { net.send({ t: "join", name: me.name, char: me.char, team: me.team }); joined = true; }
-  function sendFocus(ready = false) { net.send({ t: "focus", name: me.name, char: me.char, ready }); }
 
   function paintPhoneFeat(root, charId) {
     const box = $("#phone-feat", root);
@@ -441,9 +490,8 @@ async function phone(code) {
   }
 
   function renderPick() {
+    stopActionCycle($("#phone-feat"));
     view = "pick";
-    joined = false;
-    sendFocus(false);
     app.innerHTML = `${SNOW}<main class="phone-pick">
       <h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1>
       <p class="room"><span class="family-tag family-${familyId}">${esc(family.name)}</span> · Room <b>${code}</b></p>
@@ -457,38 +505,52 @@ async function phone(code) {
     </main>`;
     wireLazyTiles(app);
     if (me.char) paintPhoneFeat(app, me.char);
-    $("#name").oninput = (e) => { me.name = e.target.value; store("name", me.name); if (me.char) sendFocus(false); };
+    $("#name").oninput = (e) => { me.name = e.target.value; saveSelection(); };
     app.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
       me.char = b.dataset.id;
-      store("char", me.char);
       app.querySelectorAll(".pick").forEach((x) => x.classList.toggle("sel", x === b));
       const btn = $("#choose");
       btn.disabled = false;
       btn.textContent = `Choose ${BY_ID[me.char].name}`;
       paintPhoneFeat(app, me.char);
-      sendFocus(false);
+      saveSelection();
     }));
     $("#choose").onclick = () => { if (me.char) renderTeam(); };
   }
 
   function renderTeam() {
+    stopActionCycle($("#phone-feat"));
     view = "team";
-    const counts = [0, 1].map((t) => (state?.players || []).filter((p) => p.team === t && p.pid !== pid).length);
     const c = BY_ID[me.char];
     app.innerHTML = `${SNOW}<main class="phone-team">
       <div class="phone-feat" id="phone-feat"></div>
-      <h2>${esc(me.name || c.name)} as ${esc(c.name)}</h2>
+      <h2>${me.name.trim() && me.name.trim() !== c.name ? `${esc(me.name.trim())} as ` : ""}${esc(c.name)}</h2>
       <p class="spname">Special: <b>${esc(c.special)}</b></p><p class="spdesc">${esc(c.desc)}</p>
       <h2>Choose your team</h2>
-      <div class="team-pick">${TEAMS.map((t) => `<button class="tbtn team-${t.id}" data-t="${t.id}"><b>${t.name}</b><small>${counts[t.id]} player${counts[t.id] === 1 ? "" : "s"}</small></button>`).join("")}</div>
+      <p id="team-note" hidden></p>
+      <div class="team-pick">${TEAMS.map((t) => `<button class="tbtn team-${t.id}" data-t="${t.id}"><b>${t.name}</b><small></small></button>`).join("")}</div>
       <button class="btn btn-ghost" id="back">← Different fighter</button>
     </main>`;
     paintPhoneFeat(app, me.char);
-    app.querySelectorAll(".tbtn").forEach((b) => (b.onclick = () => { me.team = Number(b.dataset.t); store("team", me.team); sendJoin(); renderPad(); }));
+    updateTeams();
+    app.querySelectorAll(".tbtn").forEach((b) => (b.onclick = () => { me.team = Number(b.dataset.t); saveSelection(); renderPad(); }));
     $("#back").onclick = renderPick;
   }
 
+  function updateTeams() {
+    const live = state?.live?.find((p) => p.pid === pid);
+    const note = $("#team-note");
+    note.hidden = !TEAMS[live?.team];
+    if (!note.hidden) note.textContent = `You're on ${TEAMS[live.team].name} this round. A team change starts next round.`;
+    for (const button of app.querySelectorAll(".tbtn")) {
+      const count = (state?.players || []).filter((p) => p.pid !== pid && p.ready && p.online && p.team === Number(button.dataset.t)).length;
+      const label = `${count} player${count === 1 ? "" : "s"}`;
+      if (button.lastElementChild.textContent !== label) button.lastElementChild.textContent = label;
+    }
+  }
+
   function renderPad() {
+    stopActionCycle($("#phone-feat"));
     view = "pad"; wakeLock();
     const c = BY_ID[me.char]; const t = TEAMS[me.team];
     app.innerHTML = `<main class="pad team-${me.team}">
@@ -496,7 +558,7 @@ async function phone(code) {
         <img src="${face(c.id)}" alt="" />
         <div class="who"><b>${esc(me.name || c.name)}</b><span>${t.name}</span>
           <div class="bars"><i class="hp"><em id="hp" style="width:100%"></em></i><i class="mt"><em id="mt" style="width:30%"></em></i></div></div>
-        <button class="btn btn-ghost sm" id="change">Change</button>
+        <button class="btn btn-ghost sm" id="change">Switch player</button>
       </header>
       <div class="status" id="status">Connecting…</div>
       <button class="btn btn-gold big start hidden" id="startBtn">▶ Start the Brawl!</button>
@@ -512,8 +574,6 @@ async function phone(code) {
         </div>
       </div>
     </main>`;
-    const keys = { l: false, r: false };
-    const sendKeys = () => net.send({ t: "in", l: keys.l, r: keys.r });
     const press = (el, down) => {
       el.classList.toggle("on", down);
       if (el.dataset.k) { keys[el.dataset.k] = down; sendKeys(); }
@@ -526,7 +586,11 @@ async function phone(code) {
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("lostpointercapture", up);
       el.addEventListener("contextmenu", (e) => e.preventDefault());
     });
-    $("#change").onclick = () => { keys.l = keys.r = false; sendKeys(); me.team = null; store("team", ""); joined = false; sendFocus(false); renderPick(); };
+    $("#change").onclick = () => {
+      releaseKeys();
+      Object.assign(me, { name: "", char: null, team: null });
+      saveSelection(); renderPick(); scrollTo(0, 0);
+    };
     $("#startBtn").onclick = () => net.send({ t: "start" });
     updatePad();
   }
@@ -534,33 +598,40 @@ async function phone(code) {
   function updatePad() {
     const s = $("#status"); if (!s) return;
     const startBtn = $("#startBtn");
-    if (!state) { s.textContent = "Waiting for the TV…"; return; }
-    const meLive = (state.live || []).find((p) => p.pid === pid);
-    const readyN = (state.players || []).filter((p) => p.online && (p.ready || p.team === 0 || p.team === 1)).length;
-    if (state.phase === "lobby") {
-      startBtn.classList.remove("hidden");
+    const meLive = state?.live?.find((p) => p.pid === pid);
+    const team = meLive?.team ?? me.team;
+    const fighter = BY_ID[meLive?.char || me.char];
+    const name = meLive?.name || me.name.trim() || fighter.name;
+    const img = $(".pad-top img");
+    if (img.getAttribute("src") !== face(fighter.id)) img.src = face(fighter.id);
+    $(".who b").textContent = name === fighter.name ? name : `${name} as ${fighter.name}`;
+    $(".who span").textContent = TEAMS[team].name + (team !== me.team ? ` · ${TEAMS[me.team].short} next round` : "");
+    $(".pad").classList.toggle("team-0", team === 0);
+    $(".pad").classList.toggle("team-1", team === 1);
+    $("#sp small").textContent = fighter.special;
+    const ready = (state?.players || []).filter((p) => p.online && p.ready);
+    startBtn.classList.toggle("hidden", state?.phase !== "lobby" || !ready.some((p) => p.pid === pid));
+    if (!state) s.textContent = "Waiting for the TV…";
+    else if (state.phase === "lobby") {
       s.textContent = state.winner !== null && state.winner !== undefined && state.round > 0
         ? (state.winner < 0 ? "Draw! Ready for another round?" : `${TEAMS[state.winner].name} won round ${state.round}! Again?`)
-        : `${readyN} brawler${readyN === 1 ? "" : "s"} ready. Start when everyone's in!`;
+        : `${ready.length} brawler${ready.length === 1 ? "" : "s"} ready. Start when everyone's in!`;
     } else {
-      startBtn.classList.add("hidden");
       if (!meLive) s.textContent = "You'll jump in next round! Cheer them on 🎉";
+      else if (state.gphase === "over") s.textContent = state.winner < 0 ? "Draw!" : state.winner === team ? "YOUR TEAM WINS! 🎄" : "So close! Next round!";
       else if (meLive.ko) s.textContent = "K.O.! Cheer for your team! ❄️";
       else if (state.gphase === "intro") s.textContent = "Get ready…";
-      else if (state.gphase === "over") s.textContent = state.winner < 0 ? "Draw!" : state.winner === me.team ? "YOUR TEAM WINS! 🎄" : "So close! Next round!";
       else s.textContent = "FIGHT!";
     }
-    if (meLive) {
-      $("#hp").style.width = `${meLive.hp}%`;
-      $("#mt").style.width = `${meLive.meter}%`;
-      $("#spfill").style.height = `${meLive.meter}%`;
-      $("#sp").classList.toggle("ready", meLive.meter >= 100);
-    }
+    const meter = meLive?.meter ?? 30;
+    $("#hp").style.width = `${meLive?.hp ?? 100}%`;
+    $("#mt").style.width = `${meter}%`;
+    $("#spfill").style.height = `${meter}%`;
+    $("#sp").classList.toggle("ready", meter >= 100);
   }
 
-  if (me.char && inFamily(me.char, familyId) && (me.team === 0 || me.team === 1) && store("room") === code) { sendJoin(); renderPad(); }
+  if (me.team !== null) renderPad();
   else renderPick();
-  store("room", code);
 }
 
 // --------------------------------------------------------------------------- router

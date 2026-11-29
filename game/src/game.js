@@ -26,6 +26,7 @@ export class Game {
   // players: [{pid,name,char,team}]
   startRound(players) {
     this.round++;
+    this.pending = []; this.shake = 0; this.dark = 0;
     this.ents = []; this.parts = []; this.pops = []; this.flash = null; this.winner = null;
     const list = players.slice();
     for (const t of [0, 1]) if (!list.some((p) => p.team === t)) list.push({ pid: "dummy" + t, name: "Training Snowman", char: null, team: t, dummy: true });
@@ -49,15 +50,16 @@ export class Game {
 
   jump(pid) {
     const f = this.get(pid);
-    if (!f || f.ko || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.y >= GROUND - 1) { f.vy = -1250; sfx.jump(); }
   }
 
   attack(pid, move) {
     const f = this.get(pid);
-    if (!f || f.ko || this.phase !== "fight" || f.stun > 0 || f.atk || f.mode) return;
+    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.atk || f.mode) return;
     if (move === "sp") { if (f.meter >= 100) this.special(f); return; }
-    const m = MOVES[move]; if (!m) return;
+    if (!Object.hasOwn(MOVES, move)) return;
+    const m = MOVES[move];
     f.atk = { move, m, t: 0, hit: new Set() };
     sfx.whoosh();
   }
@@ -71,11 +73,12 @@ export class Game {
 
   hurt(target, dmg, kbx, kbUp, stun, src, heavy, at) {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
-    target.hp = Math.max(0, target.hp - dmg);
+    const dealt = Math.min(target.hp, dmg);
+    target.hp -= dealt;
     target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.hitFlash = 0.15; target.hitT = 0;
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
-    if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dmg; }
+    if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
     const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
     this.parts.push({ type: "spark", x: px, y: py, t: 0, life: heavy ? 0.3 : 0.2, big: heavy });
     for (let i = 0; i < (heavy ? 12 : 6); i++) this.parts.push({ type: "flake", x: px, y: py, vx: rand(-500, 500), vy: rand(-600, 100), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
@@ -101,13 +104,15 @@ export class Game {
   // --- Specials -----------------------------------------------------------
   special(f) {
     f.meter = 0;
-    this.flash = { f, t: 0, dur: 0.85 }; f.spPoseT = 2.2;
+    this.flash = { f, char: f.char, name: f.name, t: 0, dur: 0.85 }; f.spPoseT = 2.2;
     sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
-  doSpecial(f) {
-    const id = BY_ID[f.char]?.specialFx || f.char; const face = f.face; const team = f.team;
+  after(seconds, run) { this.pending.push({ remaining: seconds, run }); }
+
+  doSpecial(f, char = f.char) {
+    const id = BY_ID[char]?.specialFx || char; const face = f.face; const team = f.team;
     const target = this.nearestEnemy(f);
     const S = (o) => this.spawn(Object.assign({ team, owner: f }, o));
     switch (id) {
@@ -132,7 +137,7 @@ export class Game {
       case "esty": {
         const ts = this.enemies(f).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x)).slice(0, 3);
         const pts = [{ x: f.x, y: f.y - 130 }];
-        ts.forEach((o, i) => { pts.push({ x: o.x, y: o.y - 110 }); setTimeout(() => this.hurt(o, 14, Math.sign(o.x - f.x) * 300, 300, 0.7, f, true), i * 120); });
+        ts.forEach((o, i) => { pts.push({ x: o.x, y: o.y - 110 }); this.after(i * 0.12, () => this.hurt(o, 14, Math.sign(o.x - f.x) * 300, 300, 0.7, f, true)); });
         S({ kind: "tinsel", pts, life: 0.7, dmg: 0 });
       } break;
       case "gracy": S({ kind: "gust", x: f.x + face * 80, y: f.y - 120, face, vx: face * 900, life: 1.8, r: 150, dmg: 9, kb: 1300, up: 600, stun: 0.5, rot: 0, update: (e, dt) => { e.rot += dt * 10; if (Math.random() < 0.2) this.pops.push({ text: "hee hee!", x: e.x + rand(-80, 80), y: e.y - 160, t: 0, color: "#ff7ae0", small: true }); } }); break;
@@ -142,13 +147,13 @@ export class Game {
       case "mars": f.mode = { type: "rodeo", t: 0, dur: 0.9 }; f.inv = 1.0; f.vy = 0;
         S({ kind: "rodeoHit", owner: f, x: f.x, y: f.y - 100, life: 0.9, r: 120, dmg: 16, kb: 900, up: 700, stun: 0.6, invisible: true, update: (e) => { e.x = f.x + f.face * 60; e.y = f.y - 100; } }); break;
       case "nora": S({ kind: "fort", x: f.x + face * 40, y: GROUND, face, life: 3, dmg: 0 });
-        for (let i = 0; i < 12; i++) setTimeout(() => { if (this.phase !== "fight") return; S({ kind: "snowball", x: f.x + face * rand(250, 1000), y: -60, vx: rand(-60, 60), vy: rand(900, 1300), r: 30, life: 2, dmg: 6, kb: 200, up: 150, stun: 0.3, update: (e) => { if (e.y > GROUND - 20) { this.boom(e.x, GROUND - 20, ["#fff", "#cfe8ff"]); e.life = 0; } } }); }, 150 + i * 110);
+        for (let i = 0; i < 12; i++) this.after(0.15 + i * 0.11, () => { S({ kind: "snowball", x: f.x + face * rand(250, 1000), y: -60, vx: rand(-60, 60), vy: rand(900, 1300), r: 30, life: 2, dmg: 6, kb: 200, up: 150, stun: 0.3, update: (e) => { if (e.y > GROUND - 20) { this.boom(e.x, GROUND - 20, ["#fff", "#cfe8ff"]); e.life = 0; } } }); });
         break;
       case "phoebe": for (const o of this.enemies(f).filter((o) => Math.abs(o.x - f.x) < 1100).slice(0, 3)) {
         S({ kind: "tree", x: o.x, y: GROUND, life: 1.4, h: 0, delay: 0.35, dmg: 0, target: o, update: (e, dt) => { if (e.t > e.delay) { e.h = Math.min(330, e.h + dt * 2400); if (!e.done) { e.done = true; this.hurt(e.target, 15, 0, 1500, 0.9, f, true, { x: e.x, y: GROUND - 60 }); } } else if (Math.random() < 0.5) this.parts.push({ type: "flake", x: e.x + rand(-60, 60), y: GROUND - 10, vx: rand(-60, 60), vy: rand(-300, -100), t: 0, life: 0.5, r: 8, rot: 0, gold: true }); } });
       } break;
       case "remi": S({ kind: "mug", x: f.x + face * 90, y: f.y - 110, face, life: 1.4, dmg: 0, update: (e) => { e.x = f.x + face * 90; e.y = f.y - 110; } });
-        for (let i = 0; i < 9; i++) setTimeout(() => { if (this.phase !== "fight") return; S({ kind: "marsh", x: f.x + face * 140, y: f.y - 150 + rand(-20, 20), vx: face * rand(1100, 1400), vy: rand(-120, 60), grav: 200, r: 24, life: 1.4, dmg: 4, kb: 380, up: 120, stun: 0.25, rot: rand(0, 3) }); }, 120 + i * 90);
+        for (let i = 0; i < 9; i++) this.after(0.12 + i * 0.09, () => { S({ kind: "marsh", x: f.x + face * 140, y: f.y - 150 + rand(-20, 20), vx: face * rand(1100, 1400), vy: rand(-120, 60), grav: 200, r: 24, life: 1.4, dmg: 4, kb: 380, up: 120, stun: 0.25, rot: rand(0, 3) }); });
         break;
       case "shiloh": {
         const tx = target ? target.x : f.x + face * 500;
@@ -157,7 +162,7 @@ export class Game {
       } break;
       case "vasily": for (let i = 0; i < 3; i++) S({ kind: "ginger", x: f.x - face * i * 110, y: GROUND, face, vx: face * 480, r: 70, life: 4, delay: i * 0.25, dmg: 9, kb: 400, up: 450, stun: 0.4, single: true, onHitSelf: (e) => { e.life = 0; this.boom(e.x, GROUND - 80, ["#b8692f", "#fff", "#e8364a"]); } }); break;
       case "yuriy": S({ kind: "scroll", x: W / 2, y: 230, life: 2.0, w: 0, dmg: 0, update: (e, dt) => { e.w = Math.min(1100, e.w + dt * 3000); } });
-        this.enemies(f).forEach((o, i) => setTimeout(() => { if (this.phase !== "fight") return; this.hurt(o, 12, 0, 300, 0.9, f, true); this.parts.push({ type: "stamp", x: o.x, y: o.y - 240, t: 0, life: 1.3 }); this.parts.push({ type: "bolt", x1: W / 2 + rand(-400, 400), y1: 300, x2: o.x, y2: o.y - 120, t: 0, life: 0.35 }); }, 450 + i * 160));
+        this.enemies(f).forEach((o, i) => this.after(0.45 + i * 0.16, () => { this.hurt(o, 12, 0, 300, 0.9, f, true); this.parts.push({ type: "stamp", x: o.x, y: o.y - 240, t: 0, life: 1.3 }); this.parts.push({ type: "bolt", x1: W / 2 + rand(-400, 400), y1: 300, x2: o.x, y2: o.y - 120, t: 0, life: 0.35 }); }));
         break;
       default: {
         S({ kind: "present", x: f.x + face * 50, y: f.y - 150, face, vx: face * 820, vy: -620, grav: 1800, r: 38, rot: 0, life: 2.4, dmg: 14, kb: 520, up: 420, stun: 0.5,
@@ -190,14 +195,20 @@ export class Game {
 
     if (this.flash) {
       this.flash.t += dt;
-      if (this.flash.t >= this.flash.dur) { const f = this.flash.f; this.flash = null; if (!f.ko) this.doSpecial(f); }
+      if (this.flash.t >= this.flash.dur) { const { f, char } = this.flash; this.flash = null; if (!f.ko) this.doSpecial(f, char); }
       return;
     }
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.banner = null; sfx.bell(); } return; }
-    if (this.phase === "over") { this.overT -= dt; this.animOnly(dt); this.physics(dt, true); return; }
+    if (this.phase === "over") { this.overT -= dt; this.physics(dt, true); return; }
     if (this.phase !== "fight") { this.animOnly(dt); return; }
 
     this.timer -= dt;
+    this.pending = this.pending.filter(event => {
+      event.remaining -= dt;
+      if (event.remaining > 0) return true;
+      event.run();
+      return false;
+    });
     this.physics(dt, false);
     this.updateEnts(dt);
 
@@ -314,7 +325,7 @@ export class Game {
     const c = this.ctx;
     c.save();
     if (this.shake > 0) c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
-    if (this.img.stage) c.drawImage(this.img.stage, -20, -20, W + 40, H + 40); else { c.fillStyle = "#1a1446"; c.fillRect(0, 0, W, H); }
+    if (this.img.stage?.naturalWidth) c.drawImage(this.img.stage, -20, -20, W + 40, H + 40); else { c.fillStyle = "#1a1446"; c.fillRect(0, 0, W, H); }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
     for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree") this.drawEnt(e);
@@ -583,13 +594,13 @@ export class Game {
     const bx = f.team === 0 ? -700 + slide * 700 : W - slide * 700;
     c.fillStyle = t.color; c.beginPath(); c.moveTo(bx, 330); c.lineTo(bx + 900, 300); c.lineTo(bx + 820, 640); c.lineTo(bx - 80, 670); c.fill();
     c.globalAlpha = 0.25; c.fillStyle = "#fff"; for (let i = 0; i < 12; i++) c.fillRect(bx + i * 80, 300, 20, 380); c.globalAlpha = 1;
-    const face = f.char && this.img.faces[f.char];
-    if (face && face.complete) { const fx0 = bx + (f.team === 0 ? 420 : 60); c.save(); c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.fillStyle = "#dff0ff"; c.fill(); c.clip(); c.drawImage(face, fx0, 290, 300, 375); c.restore(); c.lineWidth = 10; c.strokeStyle = "#ffcf33"; c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.stroke(); }
+    const face = this.img.faces[fl.char];
+    if (face?.naturalWidth) { const fx0 = bx + (f.team === 0 ? 420 : 60); c.save(); c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.fillStyle = "#dff0ff"; c.fill(); c.clip(); c.drawImage(face, fx0, 290, 300, 375); c.restore(); c.lineWidth = 10; c.strokeStyle = "#ffcf33"; c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.stroke(); }
     c.font = "70px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineWidth = 14; c.strokeStyle = "#1a0b2e";
-    const name = BY_ID[f.char]?.special || "SPECIAL";
+    const name = BY_ID[fl.char]?.special || "SPECIAL";
     const tx = W / 2, ty = 780;
     c.strokeText(name.toUpperCase() + "!", tx, ty); c.fillStyle = "#ffe066"; c.fillText(name.toUpperCase() + "!", tx, ty);
-    c.font = "800 40px 'Trebuchet MS', sans-serif"; c.lineWidth = 8; c.strokeText(f.name, tx, ty + 70); c.fillStyle = "#fff"; c.fillText(f.name, tx, ty + 70);
+    c.font = "800 40px 'Trebuchet MS', sans-serif"; c.lineWidth = 8; c.strokeText(fl.name, tx, ty + 70); c.fillStyle = "#fff"; c.fillText(fl.name, tx, ty + 70);
     c.restore();
   }
 
@@ -604,6 +615,8 @@ export class Game {
   }
 
   snapshot() {
-    return this.fighters.filter((f) => !f.dummy).map((f) => ({ pid: f.pid, hp: Math.round(f.hp), meter: Math.floor(f.meter), ko: f.ko }));
+    return this.fighters.filter((f) => !f.dummy).map((f) => ({
+      pid: f.pid, name: f.name, char: f.char, team: f.team, hp: Math.round(100 * f.hp / f.maxHp), meter: Math.floor(f.meter), ko: f.ko,
+    }));
   }
 }
