@@ -2,6 +2,7 @@
 
 Christmas fork of Super Ares Smash. Live: https://xmas-family-brawl.ystasyuk.workers.dev
 
+- **1P Demo**: open `/solo` or choose **1P Demo** on the home page. Pick a fighter and play the CPU on one phone, without a room code.
 - **TV / laptop**: open the site → pick Stasyuk or Kibitskiy Family → Street Fighter-style select screen with a QR code + 4-letter room code. Featured panels cycle each joined fighter's hatch-pet actions (idle, running, jumping, waving, waiting, review, failed).
 - **Phones**: scan the QR (or type the code on the home page) → optional name → tap a fighter (tiles animate, preview cycles their actions, the TV highlights live) → Choose → pick team → controller.
 - Press **Start the Brawl!** on the TV or any phone. Last team standing (or most team HP at 0:00) wins the round; after 6 s everyone returns to the lobby (new people can join / swap fighters) and anyone presses Start again.
@@ -20,6 +21,7 @@ npm install
 npm run build        # esbuild -> public/app.js, public/app.css
 npx wrangler dev     # local, http://127.0.0.1:8787
 npm test             # room and round logic
+python tests/mobile_demo.py http://127.0.0.1:8787/solo  # single-phone demo
 python tests/e2e_controller.py http://127.0.0.1:8787  # shared phone, reconnect, rematch
 python3 tests/e2e.py [BASE_URL] [SHOTS_DIR]          # Playwright: families + fight
 python3 tests/e2e_select.py [BASE_URL] [SHOTS_DIR]   # Playwright: SF select + 2 phones

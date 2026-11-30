@@ -437,3 +437,5 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 }
 .pick-bar .btn { width: 100%; }
 .phone-team .phone-feat { margin-top: 8px; }
+
+.solo-link { display:inline-flex; align-items:center; margin:8px auto 0; text-decoration:none; }

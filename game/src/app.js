@@ -2,6 +2,7 @@ import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
 import { POSE_META } from "./poseMeta.js";
 import { Game, W, H } from "./game.js";
+import { mountSolo } from "./solo.js";
 import { connect } from "./net.js";
 import { preloadFightAtlas } from "./fightAtlas.js";
 import { unlockAudio } from "./audio.js";
@@ -83,6 +84,7 @@ function landing() {
       <h1 class="logo"><span>Jingle</span><span>Brawl</span></h1>
       <p class="tag">Two Christmas parties, two family rosters. Host on the TV, scan the QR, and mitten-punch your way to the top of the nice list.</p>
       <div class="family-cta">${familyBtns}</div>
+      <a class="btn btn-gold solo-link" href="/solo">1P Demo</a>
       <form class="join-code" id="joinForm">
         <span>Already have a code?</span>
         <input id="code" required pattern="[A-Za-z]{4}" title="Enter the four-letter room code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Room code" />
@@ -662,6 +664,7 @@ async function phone(code) {
 // --------------------------------------------------------------------------- router
 const path = location.pathname;
 let m;
-if ((m = path.match(/^\/host\/([A-Za-z]{4})\/?$/))) host(m[1].toUpperCase());
+if (path === "/solo" || path === "/solo/") mountSolo({ Game, loadFighter: preloadFighter, unlockAudio });
+else if ((m = path.match(/^\/host\/([A-Za-z]{4})\/?$/))) host(m[1].toUpperCase());
 else if ((m = path.match(/^\/join\/([A-Za-z]{4})\/?$/))) phone(m[1].toUpperCase());
 else landing();
