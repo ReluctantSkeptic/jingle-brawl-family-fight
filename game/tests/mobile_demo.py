@@ -81,9 +81,14 @@ def test(url):
                 assert page.locator('[data-control=r]').evaluate("e=>e.classList.contains('pressed')")
                 session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
                 page.wait_for_function("!document.querySelector('.solo-pad .pressed')")
+                # The airborne momentum carries the player across the approaching CPU.
+                # Ask for the turn; the fighter no longer auto-faces after crossing.
+                page.wait_for_timeout(720)
+                page.get_by_role('button',name='Move left').tap()
                 opponent=page.get_by_role('meter',name='CPU health')
                 for _ in range(18):
-                    page.get_by_role('button',name='Heavy punch').tap()
+                    # The CPU can stop 156 px away; a heavy punch only reaches 155 px.
+                    page.get_by_role('button',name='Heavy kick').tap()
                     page.wait_for_timeout(280)
                     if opponent.evaluate('e=>e.value')<100: break
                 assert opponent.evaluate('e=>e.value')<100, 'CPU was not damaged by real touch input'

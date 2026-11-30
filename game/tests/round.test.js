@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game } from "../src/game.js";
+import { attackFrame, drawFightFrame, fightAtlas, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
+import { readFile } from "node:fs/promises";
+import { BY_ID, MOVES } from "../src/roster.js";
 
 const players = [{ pid: "a", name: "Alex", char: "nora", team: 0 }, { pid: "b", name: "Sam", char: "ares", team: 1 }];
 
@@ -10,6 +13,57 @@ function fight() {
   game.phase = "fight";
   return game;
 }
+
+test("an authored extension can arrive earlier or later inside the same active window", () => {
+  const move = { startup: 0.1, active: 0.1, recover: 0.2 };
+  const frame = (t, ms) => attackFrame(5, [1, 2], move, t, ms);
+  assert.equal(frame(0.14, [100, 35, 65, 100, 100]), 2);
+  assert.equal(frame(0.16, [100, 65, 35, 100, 100]), 1);
+  assert.equal(frame(0.2, [100, 65, 35, 100, 100]), 3);
+});
+
+test("light attacks hit faster and for less than their heavy counterparts at 60 Hz", () => {
+  function exchange(move) {
+    const g = fight(), a = g.get("a"), b = g.get("b");
+    a.x = 800; b.x = 910;
+    g.attack("a", move);
+    let hitFrame = 0;
+    for (let frame = 1; frame <= 60; frame++) {
+      g.step(1 / 60);
+      if (!hitFrame && b.hp !== 100) hitFrame = frame;
+      if (!a.atk) return { hitFrame, frames: frame, damage: 100 - b.hp };
+    }
+    assert.fail(move + " did not recover");
+  }
+  for (const [light, heavy, lightDamage, heavyDamage] of [
+    ["lp", "hp", 3, 11], ["lk", "hk", 4, 13],
+  ]) {
+    const fast = exchange(light), slow = exchange(heavy);
+    assert.equal(fast.damage, lightDamage);
+    assert.equal(slow.damage, heavyDamage);
+    assert.ok(fast.hitFrame > 0 && fast.hitFrame < slow.hitFrame);
+    assert.ok(fast.frames < slow.frames);
+  }
+});
+
+test("a heavy contact holds its two fighters while a teammate keeps moving", () => {
+  const g = fight();
+  g.startRound([...players, { pid: "c", name: "Lee", char: "bella", team: 0 }]);
+  g.phase = "fight";
+  const a = g.get("a"), b = g.get("b"), c = g.get("c");
+  a.x = 800; b.x = 915; c.x = 250;
+  g.setInput("c", { r: true });
+  g.attack("a", "hp");
+  while (b.hp === 100 && a.atk) g.step(1 / 60);
+  assert.equal(b.hp, 89);
+  const contactTime = a.atk.t, contactX = b.x, otherX = c.x;
+  for (let i = 0; i < 3; i++) g.step(1 / 60);
+  assert.equal(a.atk.t, contactTime);
+  assert.equal(b.x, contactX);
+  assert.ok(c.x > otherX);
+  g.step(1 / 60);
+  assert.ok(a.atk.t > contactTime && b.x > contactX);
+});
 
 test("delayed snowballs follow the fight clock and expire when a new round starts", () => {
   const g = fight();
@@ -50,5 +104,127 @@ test("only a late normal tap chains after recovery, and releasing the controller
     for (let i = 0; i < 4; i++) g.step(1 / 60);
     assert.equal(a.atk?.move, cancel ? undefined : "hp");
     for (let i = 0; i < 30; i++) g.step(1 / 60);
+  }
+});
+
+test("turn and strike in the same host tick, hold through contact, then turn into a queued strike", () => {
+  for (const side of [-1, 1]) {
+    const g = fight(), a = g.get("a"), b = g.get("b");
+    a.x = 900; b.x = 900 + 100 * side; a.face = -side;
+    g.setInput("a", { l: side < 0, r: side > 0 }); g.attack("a", "lp");
+    assert.equal(a.face, side);
+    g.setInput("a", { l: side > 0, r: side < 0 });
+    while (a.atk.t < 0.21) { g.step(1 / 60); assert.equal(a.face, side); }
+    assert.equal(b.hp, 97);
+    g.attack("a", "hp"); g.setInput("a", {});
+    while (a.atk.move === "lp") g.step(1 / 60);
+    assert.equal(a.atk.move, "hp"); assert.equal(a.face, -side);
+  }
+});
+
+test("tapped aim persists at rest and in flight; auto-facing resumes when a rival crosses", () => {
+  const g = fight(), a = g.get("a"), b = g.get("b");
+  a.x = 900; b.x = 1200;
+  g.setInput("a", { l: true }); g.setInput("a", {});
+  for (let i = 0; i < 30; i++) g.step(1 / 60);
+  assert.equal(a.face, -1);
+  g.jump("a"); g.step(1 / 60);
+  assert.ok(a.y < 985); assert.equal(a.face, -1);
+  for (let i = 0; i < 60; i++) g.step(1 / 60);
+  b.x = 700; g.step(1 / 60); b.x = a.x; g.step(1 / 60);
+  assert.equal(a.face, -1);
+  b.x = 1200; g.step(1 / 60); assert.equal(a.face, 1);
+});
+
+test("a late picker, decoded duel sheet or live handoff cannot replace a body mid-action", async (t) => {
+  const g = fight(), f = g.get("a");
+  let body, tag;
+  g.ctx = new Proxy({ drawImage(image) { body = image; } }, { get: (c, k) => c[k] || (() => {}) });
+  g.drawSnowmanDummy = () => { body = null; };
+  g.drawTag = (fighter, _y, name = fighter.name) => { tag = name; };
+  const expect = (image, name) => {
+    body = tag = undefined; g.drawFighter(f);
+    assert.equal(body, image); assert.equal(tag, name);
+  };
+  g.img.sprites = {};
+  f.char = "mars"; f.name = "Mars";
+  g.attack(f.pid, "hk");
+  const picker = { complete: true, naturalWidth: 768, naturalHeight: 1248 };
+  g.img.sprites.mars = picker;
+  expect(null, "Mars"); // picker arrived during a normal that started as the dummy
+  for (let i = 0; i < 60; i++) g.step(1 / 60);
+  assert.equal(f.atk, null); expect(picker, "Mars");
+
+  g.special(f);
+  t.mock.method(globalThis, "fetch", async url => ({ ok: true,
+    json: async () => JSON.parse(await readFile(new URL("../public" + url, import.meta.url), "utf8")) }));
+  const originalImage = globalThis.Image;
+  globalThis.Image = class { async decode() {} };
+  t.after(() => { if (originalImage) globalThis.Image = originalImage; else delete globalThis.Image; });
+  await Promise.all(["mars", "ares"].map(preloadFightAtlas));
+  expect(picker, "Mars"); // duel arrived during the cut-in
+  f.char = "ares"; f.name = "Ares";
+  expect(picker, "Mars"); // even the handoff does not change the onstage caster
+  g.step(0.86);
+  assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
+  for (let i = 0; i < 35; i++) g.step(1 / 60);
+  assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
+  for (let i = 0; i < 26; i++) g.step(1 / 60);
+  assert.equal(f.mode, null); expect(fightAtlas("ares").img, "Ares");
+
+  g.special(f); f.char = "mars"; f.name = "Mars";
+  expect(fightAtlas("ares").img, "Ares"); // already decoded at the start
+  g.step(0.86); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
+  for (let i = 0; i < 35; i++) g.step(1 / 60);
+  expect(fightAtlas("mars").img, "Mars");
+});
+
+test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => {
+  const read = async (url) => JSON.parse(await readFile(new URL("../public" + url, import.meta.url), "utf8"));
+  const index = await read("/img/duel/index.json");
+  assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).filter(id=>id!=="ally_b").sort());
+  assert.ok((await readFile(new URL("../public/img/atlas/ally_b.webp",import.meta.url))).length>1000,"unchanged-generation Ally B legacy art is retained as fallback");
+  t.mock.method(globalThis, "fetch", async (url) => ({ ok: true, json: () => read(url) }));
+  const originalImage = globalThis.Image;
+  globalThis.Image = class { async decode() {} };
+  t.after(() => { if (originalImage) globalThis.Image = originalImage; else delete globalThis.Image; });
+  const g = fight(), f = g.get("a");
+  for (const id of index.chars) {
+    f.char = id;
+    assert.equal(await preloadFightAtlas(id), true, id);
+    const meta = await read(`/img/duel/${index.aliases?.[id] || id}.json`);
+    const atlas = { meta, img: {} };
+    for (const face of [-1, 1]) {
+      f.face = face;
+      const rows = meta.directions[face < 0 ? "left" : "right"];
+      for (const [move, m] of Object.entries(MOVES)) {
+        for (const t of [0, m.startup, m.startup + m.active * 0.85, m.startup + m.active + m.recover * 0.99]) {
+          f.atk = { move, m, t, atlas: fightAtlas(id) };
+          const [row, i] = g.atlasPick(f, atlas);
+          assert.equal(row, move);
+          const frame = rows[row].frames[i];
+          let draw;
+          // No scale/flip method: a second horizontal flip on a baked left cell is a bug.
+          const ctx = { save() {}, restore() {}, drawImage(...args) { draw = args; } };
+          assert.equal(drawFightFrame(ctx, atlas, row, i, face), frame);
+          assert.deepEqual(draw.slice(1, 5), [frame.x, frame.y, frame.w, frame.h]);
+          if (t >= m.startup && t < m.startup + m.active) {
+            const tip = g.strikeTip(f, f.atk);
+            assert.deepEqual(tip, { x: f.x + (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE,
+              y: f.y + (frame.tip[1] - meta.pivot[1]) * FIGHT_SCALE });
+            assert.ok((tip.x - f.x) * face > 0, id + "/" + row);
+          }
+        }
+      }
+      f.atk = null;
+      assert.equal(g.atlasPick(f, atlas)[0], "idle");
+      f.vx = -face * 200; assert.equal(g.atlasPick(f, atlas)[0], "run"); f.vx = 0;
+      g.special(f);
+      assert.deepEqual(g.atlasPick(f, atlas), ["sp", 0]);
+      g.flash.t = g.flash.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0] - 1);
+      g.flash = null; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
+      f.spPoseT = 0.001; assert.equal(g.atlasPick(f, atlas)[1], rows.sp.frames.length - 1);
+      f.spPoseT = 0;
+    }
   }
 });

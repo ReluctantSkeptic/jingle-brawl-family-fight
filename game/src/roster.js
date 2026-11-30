@@ -2,8 +2,8 @@
 // change later (hobbies will replace placeholder specials when Yuriy sends them).
 
 export const FAMILIES = {
-  stasyuk: { id: "stasyuk", name: "Stasyuk Family", short: "Stasyuk", kicker: "First party" },
-  kibitskiy: { id: "kibitskiy", name: "Kibitskiy Family", short: "Kibitskiy", kicker: "Second party" },
+  stasyuk: { id: "stasyuk", name: "Stasyuk Family", short: "Stasyuk" },
+  kibitskiy: { id: "kibitskiy", name: "Kibitskiy Family", short: "Kibitskiy" },
 };
 export const FAMILY_IDS = /** @type {const} */ (["stasyuk", "kibitskiy"]);
 
@@ -39,14 +39,14 @@ export const CHARACTERS = {
   grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
   grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
   vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Gingerbread Brigade", desc: "Sends a marching band of gingerbread soldiers that crumble into crunchy explosions.", families: ["stasyuk"] }),
-  ally_b: C("ally_b", "Ally B", { title: "Coming Soon", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
   esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
   abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
   gracy: C("gracy", "Gracie", { title: "Giggle Gust", special: "Jingle Bell Giggle Gust", desc: "Laughs so hard a jingle-bell hurricane blasts everyone clear off their feet. Hee hee!", families: ["stasyuk"] }),
   esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Tangled Tinsel Zap", desc: "A ball of tangled tinsel sparks up and chain-zaps up to three rivals in a row.", families: ["stasyuk"] }),
   roman: C("roman", "Roman", { title: "Coming Soon", special: "Ribbon Rodeo", desc: "Lasso made of curling ribbon yanks rivals into a bow. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
   slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hoodie Havoc", desc: "The hoodie strings whip around like a festive flail, then a gift box pops out of the pocket.", specialFx: "present", families: ["stasyuk"] }),
-  alla_s: C("alla_s", "Alla S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
+  alla_s: C("alla_s", "Ally S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach. Photo coming later!", specialFx: "present", art: PLACEHOLDER, families: ["stasyuk"] }),
   harper: C("harper", "Harper", { title: "Firecracker Captain", special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", families: ["stasyuk"] }),
   nora: C("nora", "Nora", { title: "Snow-Day Strategist", special: "Snow Fort Snowball Storm", desc: "Builds a snow fort in one second flat and buries the other team in a snowball storm.", families: ["stasyuk"] }),
   shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", special: "Naughty Coal Eclipse", desc: "The sky goes dark and a moon-sized lump of coal drops on the naughtiest rival.", families: ["stasyuk"] }),
@@ -91,8 +91,8 @@ export const TEAMS = [
 ];
 
 export const MOVES = {
-  lp: { label: "Jab", startup: 0.05, active: 0.08, recover: 0.16, dmg: 4, range: 130, kb: 200, up: 80, kind: "punch" },
-  hp: { label: "Big Punch", startup: 0.14, active: 0.10, recover: 0.22, dmg: 9, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
-  lk: { label: "Kick", startup: 0.06, active: 0.10, recover: 0.16, dmg: 5, range: 165, kb: 260, up: 60, kind: "kick" },
-  hk: { label: "Big Kick", startup: 0.16, active: 0.12, recover: 0.26, dmg: 11, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
+  lp: { label: "Jab", startup: 0.033, active: 0.08, recover: 0.14, dmg: 3, range: 130, kb: 200, up: 80, kind: "punch" },
+  hp: { label: "Big Punch", startup: 0.17, active: 0.10, recover: 0.24, dmg: 11, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
+  lk: { label: "Kick", startup: 0.049, active: 0.10, recover: 0.14, dmg: 4, range: 165, kb: 260, up: 60, kind: "kick" },
+  hk: { label: "Big Kick", startup: 0.19, active: 0.12, recover: 0.28, dmg: 13, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
 };

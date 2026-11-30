@@ -1,0 +1,220 @@
+/* Phone fighter select only. Flat marquee + roster, then a single control rail. */
+.page-phone:has(:is(.retro-picker,.phone-team:not(.seat-bench))) {
+  background: linear-gradient(133deg,#36265f 0%,#212b5c 43%,#172642 72%,#174655);
+  --select-ink: #151223;
+  --select-night: #171e3b;
+  --select-panel: #25213a;
+  --select-text: #fff6dd;
+  --select-muted: #d6cad9;
+  --select-line: #69779a;
+  --select-gold: #ffdd88;
+  --select-green: #6cd39d;
+}
+.page-phone:has(.retro-picker) .snow { display: none; }
+.retro-picker .lights { position: absolute; inset: 0 0 auto; height: 12px; opacity: .82; }
+.retro-picker .lights::before { top: 3px; left: 0; right: 0; height: 0; border: 0; border-top: 1px solid #54755f; border-radius: 0; }
+.retro-picker .lights i {
+  margin-top: 3px; width: 4px; height: 6px; border-radius: 2px;
+  background: #e7808d; box-shadow: 0 0 4px #ec809088; animation: none;
+}
+.retro-picker .lights i:nth-child(3n + 2) { background: #f7d490; box-shadow: 0 0 4px #fbc38088; }
+.retro-picker .lights i:nth-child(3n) { background: #79dca8; box-shadow: 0 0 4px #79dca888; }
+.retro-picker .lights i::before { display: none; }
+.retro-picker {
+  max-width: 620px;
+  padding: max(17px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-areas: "mode room" "title title" "help help" "roster roster" "footer footer";
+  align-items: start;
+  column-gap: 6px;
+  text-align: left;
+  color: var(--select-text);
+}
+.retro-picker .mode-badge {
+  grid-area: mode;
+  margin: 0;
+  justify-self: start;
+  align-self: center;
+  padding: 4px 6px;
+  min-height: 21px;
+  border: 1px solid var(--select-line);
+  border-radius: 3px;
+  background: var(--select-ink);
+  color: var(--select-text);
+  gap: 5px;
+  font: 900 clamp(9px,2.6vw,11px)/1 var(--body);
+  letter-spacing: .035em;
+}
+.retro-picker .mode-badge i { width: 6px; height: 6px; background: var(--select-green); }
+.retro-picker .seat-label:not(:empty) { padding-left: 5px; color: var(--select-gold); }
+.retro-picker .room {
+  grid-area: room;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  column-gap: .35em;
+  margin: 0;
+  font: 800 clamp(9px,2.75vw,12px)/1.25 var(--body);
+  letter-spacing: .02em;
+  color: var(--select-muted);
+}
+.retro-picker .room b { color: var(--select-gold); font: 900 1.1em/1 var(--body); letter-spacing: .12em; }
+.retro-picker .room .family-tag {
+  padding: 0; display: inline; width: auto;
+  color: var(--select-muted); background: none; border: 0; box-shadow: none;
+  font-family: var(--body); font-size: inherit; font-weight: 900; line-height: inherit;
+  text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+}
+.retro-picker h2 {
+  grid-area: title;
+  margin: 12px 0 5px; color: var(--select-gold);
+  font-size: clamp(24px,7.6vw,38px); line-height: 1; letter-spacing: .01em; font-style: italic;
+  -webkit-text-stroke: .5px #7e3d32; text-shadow: 0 2px #a4533e, 0 4px #291e44;
+  text-transform: uppercase;
+}
+.retro-picker #pickHelp {
+  grid-area: help; margin: 0; color: var(--select-muted);
+  font-size: 12px; line-height: 1.25;
+}
+.retro-picker .pick-grid {
+  grid-area: roster; display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 0; margin: 0; padding: 0;
+  border-block-start: 1px solid #716783; border-inline-start: 1px solid #716783;
+}
+.retro-picker .char-tile.pick {
+  min-width: 0; min-height: 44px; aspect-ratio: 1;
+  display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 0; align-items: stretch;
+  padding: 0; border: 0; border-inline-end: 1px solid #716783; border-block-end: 1px solid #716783; border-radius: 0;
+  background: var(--portrait-shade,#273554); overflow: hidden; color: var(--select-text); box-shadow: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.retro-picker .pick .tile-art {
+  width: 100%; height: 100%; min-height: 0;
+  border-radius: 0;
+}
+.retro-picker .pick .tile-portrait {
+  display: block; width: 100%; height: 100%; min-height: 0;
+  padding: 0; aspect-ratio: auto;
+}
+.retro-picker .pick .soon-tag {
+  top: 1px; left: 1px; max-width: calc(100% - 2px); overflow: hidden;
+  padding: 1px 2px; border-radius: 1px; background: #191323;
+  color: #fff1df; font: 900 clamp(7px,1.9vw,9px)/1 var(--body);
+  white-space: nowrap; text-transform: uppercase;
+}
+.retro-picker .pick b {
+  max-width: 100%; min-width: 0; margin: 0; padding: 3px 1px 2px;
+  border-top: 1px solid #fff3; background: #10182f; color: var(--select-text);
+  font: 900 clamp(9px,2.55vw,12px)/1 var(--body); letter-spacing: .015em;
+  text-align: center; text-transform: uppercase; text-shadow: none;
+}
+.retro-picker .char-tile.pick.sel {
+  border-color: var(--select-gold); outline: 2px solid var(--select-gold); outline-offset: -2px; z-index: 1;
+  box-shadow: none;
+}
+.retro-picker .pick.sel b { background: var(--select-gold); color: #291c1c; border-color: #fff4cf; }
+.retro-picker .pick.sel::after {
+  content: ""; position: absolute; right: 2px; top: 2px;
+  border-top: 9px solid var(--select-gold); border-left: 9px solid transparent;
+}
+.retro-picker :is(button, input):focus-visible {
+  outline: 2px solid #fff6cf; outline-offset: 2px; z-index: 1;
+}
+.retro-picker .pick:focus-visible { outline-offset: -4px; }
+
+/* In-flow on the last row, pinned to the thumb edge as the grid scrolls. */
+.retro-picker .pick-bar {
+  grid-area: footer; position: sticky; bottom: 0; z-index: 4;
+  display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px; align-items: start;
+  border-block-start: 1px solid #645979; margin-top: 8px; padding: 5px 0 max(8px,env(safe-area-inset-bottom));
+  background: var(--select-night);
+}
+.retro-picker .pick-bar .phone-feat {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: 88px minmax(0,1fr); align-items: center;
+  width: 100%; max-width: none; margin: 0;
+  min-height: 76px; border: 0; border-radius: 0;
+  background: #212d50;
+}
+.retro-picker .pick-bar .phone-feat.empty { display: none; }
+.retro-picker .pick-bar .feat-stage { min-height: 76px; background: #29375d; border-inline-end: 1px solid var(--select-line); }
+.retro-picker .pick-bar .feat-spr-slot { min-height: 0; }
+.retro-picker .pick-bar .hatch-spr { --s: .72 !important; }
+.retro-picker .pick-bar .action-name { display: none; }
+.retro-picker .pick-bar .phone-feat-meta {
+  min-width: 0; padding: 4px 8px;
+  color: var(--select-text); text-align: left; overflow-wrap: anywhere;
+}
+.retro-picker .pick-bar .phone-feat-meta b { font-size: 17px; line-height: 1.05; }
+.retro-picker .pick-bar .phone-feat-meta span { font-size: 11px; line-height: 1; color: var(--select-gold); }
+.retro-picker .pick-bar #choose,
+.retro-picker .pick-bar #pickSit {
+  min-height: 44px; border: 1px solid var(--select-line); border-radius: 3px; padding: 5px 8px;
+  font: 900 clamp(12px,3.4vw,15px)/1.2 var(--body); letter-spacing: .035em;
+  text-transform: uppercase; box-shadow: none;
+}
+.retro-picker .pick-bar #choose {
+  grid-column: 2; border-color: #ffe5a4;
+  color: #251a22; background: var(--select-gold);
+}
+.retro-picker .pick-bar #pickSit { grid-column: 1; color: var(--select-muted); background: var(--select-panel); }
+.retro-picker .pick-bar #pickSit[hidden] + #choose { grid-column: 1 / -1; }
+.retro-picker .pick-bar #choose:disabled {
+  cursor: default; color: #e4d9ed; border-color: #574c6b; background: #332b45;
+}
+.retro-picker .pick-bar #choose:active:not(:disabled),
+.retro-picker .pick-bar #pickSit:active { transform: translateY(1px); }
+
+@media (orientation: portrait) and (min-height: 700px) {
+  .retro-picker .pick-bar .phone-feat {
+    min-height: 100px; grid-template-columns: 118px minmax(0,1fr);
+    background: linear-gradient(90deg,#30314970,transparent 90%);
+  }
+  .retro-picker .pick-bar .feat-stage { min-height: 100px; background: none; border: 0; }
+  .retro-picker .pick-bar .hatch-spr { --s: .96 !important; }
+  .retro-picker .pick-bar .phone-feat-meta b { font-size: 21px; }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .retro-picker {
+    max-width: 890px; grid-template-columns: minmax(150px,.4fr) minmax(0,1fr); gap: 3px 12px;
+    grid-template-areas: "mode room" "title roster" "help roster" "footer roster";
+    grid-template-rows: auto auto auto minmax(0,1fr);
+    padding-bottom: max(6px,env(safe-area-inset-bottom));
+  }
+  .retro-picker h2 { font-size: clamp(16px,3vw,26px); margin-top: 4px; white-space: nowrap; }
+  .retro-picker .pick-bar { align-self: start; top: 3px; bottom: auto; grid-template-columns: 1fr; margin-top: 3px; }
+  .retro-picker .pick-bar #choose { grid-area: 2 / 1; }
+  .retro-picker .pick-bar #pickSit { grid-area: 3 / 1; }
+  .retro-picker .pick-bar .phone-feat { grid-template-columns: 60px minmax(0,1fr); min-height: 56px; }
+  .retro-picker .pick-bar .feat-stage { min-height: 56px; }
+  .retro-picker .pick-bar .hatch-spr { --s: .53 !important; }
+  .retro-picker .pick-bar .phone-feat-meta b { font-size: 12px; }
+  .retro-picker .pick-bar .phone-feat-meta span { font-size: 10px; }
+  .retro-picker .pick-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .retro-picker .pick b { font-size: clamp(8px,1.55vw,11px); }
+  .retro-picker .pick .soon-tag { font-size: clamp(7px,1.25vw,9px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-picker .pick-bar .hatch-spr { animation: none; }
+}
+
+/* Team confirmation shares the TV cabinet palette without a full-screen redesign. */
+.page-phone .phone-team:not(.seat-bench) h2 {
+  color: var(--select-gold); font-style: italic;
+  text-shadow: 0 2px #a4533e,0 4px #231a40;
+}
+.page-phone .phone-team:not(.seat-bench) .phone-feat {
+  border: 1px solid #9eb2df8c; border-radius: 2px;
+  background: #131c37;
+}
+.page-phone .phone-team:not(.seat-bench) .tbtn {
+  border: 1px solid var(--team-line); border-radius: 2px;
+  background: repeating-linear-gradient(-45deg,#ffffff0b 0 10px,transparent 10px 20px),var(--team-panel);
+  box-shadow: 0 3px #0f1532;
+}
+.page-phone .phone-team:not(.seat-bench) .tbtn.team-0 { --team-panel:#682840; --team-line:#ba6a7a; }
+.page-phone .phone-team:not(.seat-bench) .tbtn.team-1 { --team-panel:#205447; --team-line:#62a98e; }
+.page-phone .phone-team:not(.seat-bench) .action-name { display:none; }

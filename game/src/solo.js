@@ -1,3 +1,5 @@
+import { directionInput } from "./directionInput.js";
+
 const FIGHTERS = [['esther','Esther'],['slavic','Slavic'],['ares','Ares']];
 const fighterName = (id) => FIGHTERS.find(([key])=>key===id)[1];
 const opponentFor = (id) => id==='slavic' ? 'esther' : 'slavic';
@@ -6,13 +8,29 @@ const ROUND_STEP = 1 / 60;
 const attacks = new Set(['lp','hp','lk','hk','sp']);
 const release = (game) => game?.releaseInput('human');
 
-export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
+export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   const root = document.getElementById('app');
   document.body.className = 'page-solo';
-  const stylesheet = document.createElement('link');
-  stylesheet.rel = 'stylesheet';
-  stylesheet.href = '/solo.css';
-  document.head.append(stylesheet);
+  let styleAttempt = 0;
+  for (;;) {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    const attempt = styleAttempt++;
+    stylesheet.href = '/solo.css' + (attempt ? '?retry=' + attempt : '');
+    const ready = new Promise(resolve => {
+      let timer;
+      function finish(ok) { clearTimeout(timer); resolve(ok); }
+      stylesheet.onload = () => finish(true);
+      stylesheet.onerror = () => finish(false);
+      timer = setTimeout(() => finish(false), 8000);
+    });
+    document.head.append(stylesheet);
+    if (await ready) break;
+    stylesheet.remove();
+    root.innerHTML = '<main style="padding:1rem"><p>Could not load the 1P screen.</p><button type="button">Retry</button> <a href="/">Home</a></main>';
+    await new Promise(resolve => root.querySelector('button').addEventListener('click', resolve, {once:true}));
+    root.replaceChildren();
+  }
   root.innerHTML = `<main class="solo-shell">
     <header class="solo-header">
       <a href="/" aria-label="Back to Jingle Brawl"><i aria-hidden="true"></i> Home</a>
@@ -58,6 +76,7 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   class SoloGame extends Game {
     drawHud() {}
     drawTag() {}
+    drawResult() {}
   }
   function syncHud() {
     const remaining=String(Math.max(0,Math.ceil(game.timer)));
@@ -87,12 +106,21 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
   select.addEventListener('change',showMatchup);
   showMatchup();
-  const arrows = new Map(), keys = new Set();
-  const drawStage = new Image();
-  drawStage.src = '/img/stage.webp';
-  const art = { sprites:{}, poses:{}, faces:{}, stage:drawStage };
+  const arrows = directionInput(input => game?.setInput("human", input));
+  let stageImage, stageAttempt = 0;
+  async function loadStage() {
+    if (stageImage) return stageImage;
+    const image = new Image();
+    const attempt = stageAttempt++;
+    image.src = '/img/stage.webp' + (attempt ? '?retry=' + attempt : '');
+    await image.decode();
+    stageImage = image;
+    return image;
+  }
+  const art = { sprites:{}, poses:{}, faces:{}, stage:null };
   let game, previous, aiWait = 0, aiStep = 0, version = 0, alive = true, raf = 0, accumulator = 0;
   let running = false;
+  let stagedBackdrop = loadStage().catch(() => null);
   const buttons = [...root.querySelectorAll('[data-control]')];
   function setRunning(value) {
     running=value;
@@ -101,12 +129,8 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
   setRunning(false);
   const moves = ['lp','lk','hp','hk','lk'];
-  function movement() {
-    const held = new Set([...arrows.values(), ...keys]);
-    game?.setInput('human',{l:held.has('l'),r:held.has('r')});
-  }
   function clearControls() {
-    arrows.clear(); keys.clear(); release(game);
+    arrows.clear(); release(game);
     root.querySelectorAll('.solo-pad .pressed').forEach(b=>b.classList.remove('pressed'));
   }
   function action(move) {
@@ -117,28 +141,31 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   for (const button of root.querySelectorAll('[data-control]')) {
     const move = button.dataset.control;
     const stop = (ev) => {
-      arrows.delete(ev.pointerId);
-      button.classList.remove('pressed');
-      movement();
+      if (move === 'l' || move === 'r') arrows.release(`pointer:${ev.pointerId}`);
+      button.classList.toggle('pressed', (move === 'l' || move === 'r') && arrows.has(move));
     };
     button.addEventListener('pointerdown',(ev)=>{
       if (ev.button !== 0 || !running) return;
       ev.preventDefault(); button.setPointerCapture(ev.pointerId); button.classList.add('pressed');
-      if (move === 'l' || move === 'r') { arrows.set(ev.pointerId,move); movement(); }
+      if (move === 'l' || move === 'r') arrows.press(`pointer:${ev.pointerId}`,move);
       else action(move);
     });
     for (const e of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(e,stop);
     button.addEventListener('click',(ev)=>{if (ev.detail===0) action(move);});
   }
   function key(ev) {
-    if (!running || /^(INPUT|BUTTON)$/.test(ev.target?.tagName)) return;
     const move = KEYS[ev.key.toLowerCase()] || KEYS[ev.key];
     if (!move) return;
+    const direction = move==='l' || move==='r';
+    const source = 'key:' + (ev.code || ev.key);
+    // A focus change must not orphan a held arrow. Releasing an unowned
+    // source is a no-op and never disturbs simultaneous touch movement.
+    if (ev.type==='keyup' && direction) { arrows.release(source); return; }
+    if (!running || /^(INPUT|BUTTON)$/.test(ev.target?.tagName)) return;
     ev.preventDefault();
-    if (move==='l' || move==='r') {
-      if (ev.type==='keydown') keys.add(move); else keys.delete(move);
-      movement();
-    } else if (ev.type === 'keydown' && !ev.repeat) action(move);
+    if (ev.type !== 'keydown' || ev.repeat) return;
+    if (direction) arrows.press(source,move);
+    else action(move);
   }
   window.addEventListener('keydown',key);
   window.addEventListener('keyup',key);
@@ -158,6 +185,8 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     game.setInput('cpu',{l:go && dx<0,r:go && dx>0});
     aiWait -= dt;
     if (go || aiWait>0 || cpu.atk || cpu.stun>0) return;
+    game.releaseInput('cpu');
+    game.aim(cpu,Math.sign(dx)||cpu.face);
     game.attack('cpu',moves[aiStep++ % moves.length]);
     aiWait = .85;
   }
@@ -182,13 +211,17 @@ export function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     raf=requestAnimationFrame(frame);
   }
   raf=requestAnimationFrame(frame);
-  start.addEventListener('click',async ()=>{
+  start.addEventListener('click',async (event)=>{
     const stagedVersion=++version;
-    unlockAudio();
+    unlockAudio(event);
     start.disabled=true; select.disabled=true; message.textContent='Loading fighters…';
     const id=selected(), cpu=opponentFor(id);
     try {
-      await Promise.all([loadFighter(id,art),loadFighter(cpu,art),drawStage.decode()]);
+      const backdrop = stagedBackdrop ?? loadStage();
+      stagedBackdrop = null;
+      const [,,stage] = await Promise.all([loadFighter(id,art),loadFighter(cpu,art),backdrop]);
+      if (!stage) throw new Error("Backdrop not loaded");
+      art.stage = stage;
       if (!alive || version!==stagedVersion) return;
       clearControls();
       aiStep=0; aiWait=.45; accumulator=0; previous=undefined;

@@ -2,13 +2,23 @@
 import { BY_ID, TEAMS, MOVES } from "./roster.js";
 import * as fx from "./fx.js";
 import { sfx } from "./audio.js";
-import { POSE_META } from "./poseMeta.js";
-import { fightAtlas, attackFrame, drawFightFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import { fightAtlas, facingRows, attackFrame, drawFightFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+
+import { HouseBackdrop } from "./stages.js";
 
 export const W = 1920, H = 1080, GROUND = 985, LEFT = 90, RIGHT = 1830;
-const CELL_W = 144, CELL_H = 156, SCALE = 1.65;
-const ANIM = { idle: [0, 6, 6], runR: [1, 8, 12], runL: [2, 8, 12], wave: [3, 4, 6], jump: [4, 5, 10], sad: [5, 8, 7] };
+const CELL_W = 96, CELL_H = 104, SCALE = FIGHT_SCALE * 2;
+const ANIM = { idle: [0, 6, 6], runR: [1, 8, 12], runL: [1, 8, 12], wave: [2, 4, 6], jump: [3, 5, 10], sad: [4, 8, 7] };
 const ROUND_TIME = 99;
+const ROUND_INTRO = 2.2;
+const SPECIAL_RELEASE = 0.54;
+const axis = (input) => Number(input.r) - Number(input.l);
+// The jump row is planted → lift → tuck → unfold → planted. The world
+// supplies vertical travel; only show the planted cels close to the floor.
+function jumpCel(f) {
+  if (GROUND - f.y <= 48) return f.vy < 0 ? 0 : 4;
+  return f.vy < -320 ? 1 : f.vy > 320 ? 3 : 2;
+}
 const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -19,7 +29,9 @@ export class Game {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
     this.fighters = []; this.ents = []; this.parts = []; this.pops = [];
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
-    this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null; this.banner = null;
+    this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop();
+    this.reduceStageMotion = () => false;
+    this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0;
   }
 
@@ -38,10 +50,11 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, input: { l: false, r: false }, atk: null, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, input: { l: false, r: false }, atk: null, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
-    this.timer = ROUND_TIME; this.phase = "intro"; this.introT = 2.2; this.banner = { text: `ROUND ${this.round}`, sub: "FIGHT!", t: 0 };
+    this.finishReason = null;
+    this.timer = this.hooks.demo ? 12 : ROUND_TIME; this.phase = "intro"; this.introT = ROUND_INTRO;
   }
 
   get(pid) { return this.fighters.find((f) => f.pid === pid); }
@@ -51,47 +64,92 @@ export class Game {
     if (f) { f.input = { l: false, r: false }; f.nextAttack = null; }
   }
 
-  setInput(pid, k) { const f = this.get(pid); if (f) f.input = { l: !!k.l, r: !!k.r }; }
+  setInput(pid, k) {
+    const f = this.get(pid); if (!f) return;
+    f.input = { l: !!k.l, r: !!k.r };
+    // The phone can deliver turn and attack between two host simulation ticks.
+    // Record the requested facing immediately, but never turn an ongoing action.
+    const dir = k.aim === -1 || k.aim === 1 ? k.aim : axis(f.input);
+    if (dir && this.phase === "fight" && !this.flash && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
+      this.aim(f, dir);
+      f.spPoseT = 0;
+    }
+  }
+
+  aim(f, dir) {
+    f.face = dir;
+    // A tapped direction sticks through neutral instead of snapping back as soon
+    // as the thumb lifts. Resume idle auto-facing when a rival crosses the fighter.
+    const target = this.nearestEnemy(f);
+    f.aimSide = target ? Math.sign(target.x - f.x) : 0;
+  }
 
   jump(pid) {
     const f = this.get(pid);
     if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
-    if (f.y >= GROUND - 1) { f.vy = -1250; sfx.jump(); }
+    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; sfx.jump(); }
   }
 
-  attack(pid, move) {
+  // Hold the body actually available on the first cel, including the no-art dummy.
+  // A late download or an in-round controller handoff takes effect between moves.
+  captureArt(f) {
+    const fallback = this.img.sprites?.[f.char];
+    return { name: f.name, atlas: fightAtlas(f.char) || null,
+      fallback: fallback?.complete && fallback.naturalWidth ? fallback : null };
+  }
+
+  attack(pid, move, queuedFace = 0) {
     const f = this.get(pid);
     if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.atk) {
       const { m, t } = f.atk;
-      if (Object.hasOwn(MOVES, move) && m.startup + m.active + m.recover - t <= 0.1) f.nextAttack = move;
+      if (Object.hasOwn(MOVES, move) && m.startup + m.active + m.recover - t <= 0.1) {
+        f.nextAttack = { move, face: axis(f.input) || f.face };
+      }
       return;
     }
-    if (move === "sp") { if (f.meter >= 100) this.special(f); return; }
-    if (!Object.hasOwn(MOVES, move)) return;
+    if (move === "sp" ? f.meter < 100 : !Object.hasOwn(MOVES, move)) return;
+    const dir = queuedFace || axis(f.input);
+    if (dir) this.aim(f, dir);
+    if (move === "sp") { this.special(f); return; }
     const m = MOVES[move];
-    f.atk = { move, m, t: 0, hit: new Set() };
+    f.spPoseT = 0;
+    // If a missing/slow sheet arrives during this move, switch only after recovery:
+    // the visible startup, strike envelope and recovery must use one set of art.
+    f.atk = { move, m, t: 0, hit: new Set(), ...this.captureArt(f) };
     sfx.whoosh();
   }
 
   enemies(f) { return this.fighters.filter((o) => o.team !== f.team && !o.ko); }
   nearestEnemy(f) {
     let best = null, bd = 1e9;
-    for (const o of this.enemies(f)) { const d = Math.abs(o.x - f.x); if (d < bd) { bd = d; best = o; } }
+    for (const o of this.fighters) {
+      if (o.team === f.team || o.ko) continue;
+      const d = Math.abs(o.x - f.x); if (d < bd) { bd = d; best = o; }
+    }
     return best;
   }
 
-  hurt(target, dmg, kbx, kbUp, stun, src, heavy, at) {
+  hurt(target, dmg, kbx, kbUp, stun, src, heavy, at, direction = 0) {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
-    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.hitFlash = 0.15; target.hitT = 0;
+    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0;
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
     const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
-    this.parts.push({ type: "spark", x: px, y: py, t: 0, life: heavy ? 0.3 : 0.2, big: heavy });
-    for (let i = 0; i < (heavy ? 12 : 6); i++) this.parts.push({ type: "flake", x: px, y: py, vx: rand(-500, 500), vy: rand(-600, 100), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
+    if (direction) {
+      const until = this.time + (heavy ? 0.065 : 0.032);
+      src.hitStopUntil = Math.max(src.hitStopUntil, until);
+      target.hitStopUntil = Math.max(target.hitStopUntil, until);
+    }
+    this.parts.push({ type: "spark", x: px, y: py, t: 0, life: direction ? (heavy ? 0.19 : 0.12) : (heavy ? 0.3 : 0.2), big: heavy, direction });
+    const count = direction ? (heavy ? 7 : 3) : (heavy ? 12 : 6);
+    for (let i = 0; i < count; i++) {
+      this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 520) : rand(-500, 500),
+        vy: rand(-600, 100), t: 0, life: direction ? rand(0.16, 0.34) : rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
+    }
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     sfx.hit(heavy || dmg >= 9);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
@@ -109,18 +167,19 @@ export class Game {
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
   }
 
-  normalImpact(f, target, attack, fallbackY) {
-    const meta = fightAtlas(f.char)?.meta;
-    const frames = meta?.rows[attack.move]?.frames;
-    const strike = meta?.strike[attack.move];
-    const tip = frames && strike && frames[attackFrame(frames.length, strike, attack.m, attack.t)]?.tip;
-    if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
+  strikeTip(f, attack) {
+    const atlas = attack.atlas; if (!atlas) return null;
+    const meta = atlas.meta, row = facingRows(atlas, f.face)[attack.move], strike = meta.strike[attack.move];
+    if (!row || !strike) return null;
+    const tip = row.frames[attackFrame(row.frames.length, strike, attack.m, attack.t, row.ms)]?.tip;
+    return tip && { x: f.x + (tip[0] - meta.pivot[0]) * FIGHT_SCALE, y: f.y + (tip[1] - meta.pivot[1]) * FIGHT_SCALE };
+  }
 
-    const [px, py] = meta.pivot;
-    return {
-      x: clamp(f.x + f.face * (tip[0] - px) * FIGHT_SCALE, target.x - 48, target.x + 48),
-      y: clamp(f.y + (tip[1] - py) * FIGHT_SCALE, target.y - 230, target.y),
-    };
+  normalImpact(f, target, attack, fallbackY, tip = this.strikeTip(f, attack)) {
+    if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
+    // The extended limb also connects at close range. Allow eight stage pixels at its leading edge.
+    if ((target.x - tip.x) * f.face > 48 + 8 || tip.y < target.y - 230 - 8 || tip.y > target.y + 8) return null;
+    return { x: clamp(tip.x, target.x - 48, target.x + 48), y: clamp(tip.y, target.y - 230, target.y) };
   }
 
   spawn(e) { e.t = 0; e.hit = e.hit || new Set(); this.ents.push(e); return e; }
@@ -128,7 +187,8 @@ export class Game {
   // --- Specials -----------------------------------------------------------
   special(f) {
     f.meter = 0;
-    this.flash = { f, char: f.char, name: f.name, t: 0, dur: 0.85 }; f.spPoseT = 2.2;
+    f.specialArt = this.captureArt(f);
+    this.flash = { f, char: f.char, name: f.name, t: 0, dur: 0.85 }; f.spPoseT = SPECIAL_RELEASE;
     sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
@@ -153,7 +213,8 @@ export class Game {
       case "elizabeth": S({ kind: "eggnog", x: f.x, y: GROUND, face, vx: face * 950, life: 2.2, h: 210, dmg: 16, kb: 750, up: 500, stun: 0.6, hits: (e, o) => Math.abs(o.x - e.x) < 120 && o.y > GROUND - 260 }); break;
       case "em": if (target) {
         this.parts.push({ type: "smoke", x: f.x, y: f.y - 100, t: 0, life: 0.6 });
-        f.x = clamp(target.x + target.face * -1 * 0 + (target.x > f.x ? 110 : -110), LEFT, RIGHT); f.face = target.x > f.x ? 1 : -1;
+        f.x = clamp(target.x + (target.x > f.x ? 110 : -110), LEFT, RIGHT);
+        this.aim(f, Math.sign(target.x - f.x) || -face);
         this.parts.push({ type: "smoke", x: f.x, y: f.y - 100, t: 0, life: 0.6 });
         if (!target.ko && target.inv <= 0) { target.mode = { type: "stocking", t: 0, dur: 1.6, by: f }; target.stun = 1.7; target.vx = 0; }
       } break;
@@ -208,21 +269,20 @@ export class Game {
   // --- Simulation ---------------------------------------------------------
   step(dt) {
     this.time += dt;
-    for (const s of this.flakes) { s.y += s.v * dt; s.x += Math.sin(this.time + s.s) * 20 * dt; if (s.y > H) { s.y = -10; s.x = rand(0, W); } }
+    if (this.stageId !== "holiday-house") for (const s of this.flakes) { s.y += s.v * dt; s.x += Math.sin(this.time + s.s) * 20 * dt; if (s.y > H) { s.y = -10; s.x = rand(0, W); } }
     this.shake = Math.max(0, this.shake - dt * 60);
     if (this.dark) this.dark = Math.max(0, this.dark - dt);
     for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 1600 * dt; } }
     this.parts = this.parts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
-    if (this.banner) this.banner.t += dt;
 
     if (this.flash) {
       this.flash.t += dt;
       if (this.flash.t >= this.flash.dur) { const { f, char } = this.flash; this.flash = null; if (!f.ko) this.doSpecial(f, char); }
       return;
     }
-    if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.banner = null; sfx.bell(); } return; }
+    if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; sfx.bell(); } return; }
     if (this.phase === "over") { this.overT -= dt; this.physics(dt, true); return; }
     if (this.phase !== "fight") { this.animOnly(dt); return; }
 
@@ -245,15 +305,15 @@ export class Game {
       const hp = [0, 1].map((t) => this.teamHp(t));
       win = hp[0] === hp[1] ? -1 : hp[0] > hp[1] ? 0 : 1;
     }
-    if (win !== null) this.endRound(win);
+    if (win !== null) this.endRound(win, alive.every(Boolean) ? "time" : "ko");
   }
 
   teamHp(t) { const fs = this.fighters.filter((f) => f.team === t); const max = fs.reduce((a, f) => a + f.maxHp, 0) || 1; return fs.reduce((a, f) => a + f.hp, 0) / max; }
 
-  endRound(win) {
-    this.phase = "over"; this.overT = 6; this.winner = win;
+  endRound(win, reason = null) {
+    if (this.phase !== "fight") return;
+    this.phase = "over"; this.overT = 6; this.winner = win; this.finishReason = reason;
     if (win >= 0) this.score[win]++;
-    this.banner = win < 0 ? { text: "DRAW!", sub: "Hot cocoa for everyone", t: 0 } : { text: `${TEAMS[win].short.toUpperCase()} WIN!`, sub: "Merry Christmas, champions!", t: 0, color: TEAMS[win].color };
     sfx.win();
     this.hooks.onRoundEnd && this.hooks.onRoundEnd(win);
   }
@@ -262,6 +322,7 @@ export class Game {
 
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
+      if (this.time < f.hitStopUntil) continue;
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.ko) { f.koT += dt; }
@@ -276,12 +337,21 @@ export class Game {
       const busy = f.ko || f.stun > 0 || f.mode || frozenInputs;
       const onGround = f.y >= GROUND - 1;
       if (!busy && !f.dummy) {
-        let dir = (f.input.r ? 1 : 0) - (f.input.l ? 1 : 0);
+        let dir = axis(f.input);
         if (f.atk && onGround) dir = 0;
         const speed = 540;
-        if (dir) { f.vx = dir * speed; if (!f.atk) f.face = dir; }
+        if (dir) {
+          f.vx = dir * speed;
+          if (!f.atk) { this.aim(f, dir); f.spPoseT = 0; }
+        }
         else if (onGround) f.vx *= Math.pow(0.0005, dt);
-        if (!dir && !f.atk) { const e = this.nearestEnemy(f); if (e) f.face = e.x > f.x ? 1 : -1; }
+        if (!dir && !f.atk && !f.spPoseT && onGround && Math.abs(f.vx) <= 60) {
+          const e = this.nearestEnemy(f), dx = e ? e.x - f.x : 0;
+          if (Math.abs(dx) > 8 && f.aimSide !== Math.sign(dx)) {
+            f.face = Math.sign(dx);
+            f.aimSide = 0;
+          }
+        }
       } else if (onGround && !f.mode) {
         f.vx *= Math.pow(0.02, dt);
       }
@@ -294,25 +364,23 @@ export class Game {
       // attacks
       if (f.atk && !frozenInputs) {
         const a = f.atk; a.t += dt; const m = a.m;
-        if (a.t >= m.startup && a.t <= m.startup + m.active) {
-          const reachX = f.x + f.face * m.range * 0.6;
+        if (a.t >= m.startup && a.t < m.startup + m.active) {
+          const tip = this.strikeTip(f, a);
+          const hy = f.y - (m.kind === "kick" ? 75 : 145);
           for (const o of this.fighters) {
             if (o.team === f.team || o.ko || a.hit.has(o.pid)) continue;
             const dx = (o.x - f.x) * f.face;
-            const hy = m.kind === "kick" ? f.y - 75 : f.y - 145;
-            if (dx > -30 && dx < m.range + 45 && Math.abs((o.y - 100) - (hy)) < 150) {
-              a.hit.add(o.pid);
-              this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, this.normalImpact(f, o, a, hy));
-            }
+            if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
+            const at = this.normalImpact(f, o, a, hy, tip);
+            if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
           }
-          void reachX;
         }
         if (a.t > m.startup + m.active + m.recover) {
           f.atk = null;
           if (f.nextAttack) {
-            const move = f.nextAttack;
+            const { move, face } = f.nextAttack;
             f.nextAttack = null;
-            this.attack(f.pid, move);
+            this.attack(f.pid, move, face);
           }
         }
       }
@@ -356,7 +424,17 @@ export class Game {
     const c = this.ctx;
     c.save();
     if (this.shake > 0) c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
-    if (this.img.stage?.naturalWidth) c.drawImage(this.img.stage, -20, -20, W + 40, H + 40); else { c.fillStyle = "#1a1446"; c.fillRect(0, 0, W, H); }
+    const holidayHouse = this.stageId === "holiday-house";
+    if (holidayHouse) {
+      const pad = Math.ceil(this.shake);
+      c.save(); c.translate(-pad, -pad);
+      this.houseBackdrop.draw(c, this.img.stage, this.time-this.stageClockStart, W+pad*2, H+pad*2, this.reduceStageMotion());
+      c.restore();
+    } else if (this.img.stage?.naturalWidth) {
+      c.drawImage(this.img.stage, -20, -20, W + 40, H + 40);
+    } else {
+      c.fillStyle = "#1a1446"; c.fillRect(-20, -20, W+40, H+40);
+    }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
     for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree") this.drawEnt(e);
@@ -365,94 +443,68 @@ export class Game {
     for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree") this.drawEnt(e);
     this.drawParts();
     c.restore();
-    // snow on top
-    c.fillStyle = "rgba(255,255,255,.85)";
-    for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
-    this.drawHud();
+    // Keep the near flakes soft/sparse and the HUD completely unobscured.
+    if (holidayHouse) {
+      this.houseBackdrop.foreground(c, this.time-this.stageClockStart, W, H, this.reduceStageMotion());
+    } else {
+      c.fillStyle = "rgba(255,255,255,.85)";
+      for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
+    }
     if (this.flash) this.drawFlash();
-    if (this.banner) this.drawBanner();
+    this.drawHud();
+    if (this.phase === "intro") {
+      if (ROUND_INTRO - this.introT < .8) this.drawVersus();
+      else this.drawBanner("ROUND " + this.round, Math.max(0, ROUND_INTRO - this.introT - .8), "GET READY");
+    }
+    else if (this.phase === "over") this.drawResult();
+    else if (this.phase === "fight" && this.timer > (this.hooks.demo ? 12 : ROUND_TIME) - .55) this.drawBanner("FIGHT!", 1);
   }
 
-
-  poseName(f) {
-    if (f.ko || f.stun > 0) return null;
-    if (f.mode && f.mode.type === "stocking") return null;
-    if ((this.flash && this.flash.f === f) || (f.spPoseT > 0 && !f.atk && !(f.mode && (f.mode.type === "rodeo" || f.mode.type === "flop")))) return "special";
-    if (f.mode && (f.mode.type === "rodeo" || f.mode.type === "flop")) return "special";
-    if (!f.atk) return null;
-    const a = f.atk, m = a.m, key = a.move;
-    const start = a.t < m.startup;
-    const holdHit = a.t < m.startup + m.active + m.recover * 0.55;
-    if (key === "lp") return start ? "lp_wind" : holdHit ? "lp_hit" : "lp_wind";
-    if (key === "hp") return start ? "hp_wind" : holdHit ? "hp_hit" : "hp_wind";
-    if (key === "lk") return "lk_hit";
-    if (key === "hk") return start ? "hk_wind" : "hk_hit";
-    return null;
-  }
 
   drawFighter(f) {
     const c = this.ctx;
     const [row, frames, fps] = ANIM[f.anim];
     let frame = Math.floor(f.animT * fps) % frames;
     if (f.ko) frame = Math.min(4, 3 + Math.floor(f.koT * 3));
-    if (f.anim === "jump") frame = 2;
+    if (f.anim === "jump") frame = jumpCel(f);
     const w = CELL_W * SCALE, h = CELL_H * SCALE;
     // shadow
     c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, 70 * (1 - (GROUND - f.y) / 1200), 14, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
-    const at = f.char && fightAtlas(f.char);
-    if (at) { this.drawFighterAtlas(f, at); return; }
+    const showingSpecial = this.flash?.f === f || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
+    const held = f.atk || (showingSpecial ? f.specialArt : null);
+    const at = held ? held.atlas : f.char && fightAtlas(f.char);
+    if (at) { this.drawFighterAtlas(f, at, held?.name); return; }
     c.save();
     c.translate(f.x, f.y);
-    const poseKey = this.poseName(f);
-    const poseImg = poseKey && f.char && this.img.poses?.[f.char]?.[poseKey];
-    const poseReady = poseImg && poseImg.complete && poseImg.naturalWidth;
     let lean = 0;
-    if (!poseReady) {
-      if (f.atk) { const a = f.atk, m = a.m; lean = a.t < m.startup ? -0.06 : a.t < m.startup + m.active ? 0.16 : 0.05; if (m.kind === "kick") lean *= -0.6; }
+    if (f.atk) {
+      const a = f.atk, m = a.m;
+      lean = a.t < m.startup ? -0.06 : a.t < m.startup + m.active ? 0.16 : 0.05;
+      if (m.kind === "kick") lean *= -0.6;
     }
     if (f.stun > 0 && !f.ko) lean = -0.15;
     if (f.ko) lean = -0.2;
     if (lean) c.rotate(lean * f.face);
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
-    let usedPose = false;
-    if (poseReady) {
-      const meta = POSE_META[f.char]?.frames?.[poseKey];
-      const ax = meta?.ax ?? 210, ay = meta?.ay ?? 405;
-      c.save();
-      c.scale(f.face, 1);
-      c.drawImage(poseImg, -ax, -ay, poseImg.naturalWidth, poseImg.naturalHeight);
-      c.restore();
-      usedPose = true;
+    const img = held ? held.fallback : f.char && this.img.sprites?.[f.char];
+    if (img && img.complete && img.naturalWidth) {
+      c.imageSmoothingEnabled = false;
+      // The lightweight picker sheet is also our pre-duel fallback. Preserve
+      // its authored left cels; only the older seven-row sheet needs a flip.
+      const native = img.naturalHeight === 12 * CELL_H;
+      const drawRow = native && f.face < 0 ? row + 7 : row;
+      if (!native) c.scale(f.face, 1);
+      c.drawImage(img, frame * CELL_W, drawRow * CELL_H, CELL_W, CELL_H, -w / 2, FIGHT_TAG_Y, w, h);
+      if (!native) c.scale(f.face, 1);
     } else {
-      const img = f.char && this.img.sprites[f.char];
-      if (img && img.complete && img.naturalWidth) {
-        c.drawImage(img, frame * CELL_W, row * CELL_H, CELL_W, CELL_H, -w / 2, -h + 8, w, h);
-      } else {
-        this.drawSnowmanDummy(c, f);
-      }
+      this.drawSnowmanDummy(c, f);
     }
-    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -h + 50, 0.9);
+    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -h + 50, 0.9, f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 4; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 60, 100, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
-    // Mitten / boot FX layered on the fist or kicking foot during strike frames.
-    if (f.atk && usedPose) {
-      const a = f.atk, m = a.m;
-      const key = this.poseName(f);
-      const striking = key === "lp_hit" || key === "hp_hit" || key === "lk_hit" || key === "hk_hit";
-      if (striking) {
-        const meta = POSE_META[f.char]?.frames?.[key];
-        const ax = meta?.ax ?? 210, ay = meta?.ay ?? 405;
-        const tipx = meta?.tipx ?? ax + (m.kind === "kick" ? 140 : 120);
-        const tipy = meta?.tipy ?? ay - (m.kind === "kick" ? 150 : 160);
-        const x = f.x + f.face * (tipx - ax + 18);
-        const y = f.y + (tipy - ay);
-        const s = m.heavy ? 0.85 : 0.7;
-        if (m.kind === "punch") fx.mitten(c, x, y, f.face, s, m.heavy);
-        else fx.boot(c, x, y, f.face, s, m.heavy);
-      }
-    } else if (f.atk && !usedPose) {
+    if (f.atk) {
       const a = f.atk, m = a.m;
       const prog = a.t < m.startup ? a.t / m.startup * 0.3 : a.t < m.startup + m.active ? 1 : Math.max(0, 1 - (a.t - m.startup - m.active) / m.recover);
       const reach = 40 + prog * (m.range - 30);
@@ -461,32 +513,33 @@ export class Game {
       if (m.kind === "punch") fx.mitten(c, f.x + f.face * reach, y, f.face, s, m.heavy);
       else fx.boot(c, f.x + f.face * reach, y, f.face, s, m.heavy);
     }
-    this.drawTag(f, f.y - h + 6 - (f.mode && f.mode.type === "rodeo" ? 100 : 0));
+    this.drawTag(f, f.y - h + 6 - (f.mode && f.mode.type === "rodeo" ? 100 : 0), held?.name);
   }
 
 
   // --- hatch-pet extended atlas path (see fightAtlas.js) -------------------
   atlasPick(f, at) {
-    const rows = at.meta.rows;
+    const rows = facingRows(at, f.face);
     if (f.ko) return ["fail", Math.min(rows.fail.frames.length - 1, Math.floor(f.koT * 9))];
     if (this.phase === "over") return this.winner === f.team ? ["wave", Math.floor(f.animT * 8) % rows.wave.frames.length] : ["fail", Math.min(rows.fail.frames.length - 1, 3 + Math.floor(f.animT * 3))];
     if (f.stun > 0) return ["hit", f.hitT < 0.09 ? 0 : f.hitT < 0.24 ? 1 : f.stun < 0.1 ? 3 : 2];
-    const special = (this.flash && this.flash.f === f) || (f.spPoseT > 0.9 && !f.atk) || (f.mode && (f.mode.type === "rodeo" || f.mode.type === "flop"));
-    if (special) {
-      const el = 2.2 - (f.spPoseT || 0);
-      const i = f.mode ? 3 : el < 0.2 ? 0 : el < 0.45 ? 1 : el < 0.7 ? 2 : el < 1.1 ? 3 : 4;
-      return ["sp", i];
+    const [spStart, spEnd] = at.meta.strike.sp;
+    if (this.flash?.f === f) return ["sp", Math.min(spStart - 1, Math.floor(this.flash.t / this.flash.dur * spStart))];
+    if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
+    if (f.spPoseT > 0 && !f.atk) {
+      const n = rows.sp.frames.length, elapsed = 1 - f.spPoseT / SPECIAL_RELEASE;
+      return ["sp", Math.min(n - 1, spStart + Math.floor(elapsed * (n - spStart)))];
     }
     if (f.atk) {
       const a = f.atk, r = rows[a.move];
-      if (r) return [a.move, attackFrame(r.frames.length, at.meta.strike[a.move], a.m, a.t)];
+      if (r) return [a.move, attackFrame(r.frames.length, at.meta.strike[a.move], a.m, a.t, r.ms)];
     }
-    if (f.y < GROUND - 2) return ["jump", f.vy < -650 ? 1 : f.vy < -120 ? 2 : f.vy < 450 ? 3 : 4];
-    if (Math.abs(f.vx) > 60) return [f.vx > 0 ? "runR" : "runL", Math.floor(f.animT * 12) % rows.runR.frames.length];
+    if (f.y < GROUND - 2) return ["jump", jumpCel(f)];
+    if (Math.abs(f.vx) > 60) return ["run", Math.floor(f.animT * 12) % rows.run.frames.length];
     return ["idle", Math.floor(f.animT * 6) % rows.idle.frames.length];
   }
 
-  drawFighterAtlas(f, at) {
+  drawFighterAtlas(f, at, name = f.name) {
     const c = this.ctx;
     const [row, idx] = this.atlasPick(f, at);
     c.save();
@@ -494,20 +547,10 @@ export class Game {
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     drawFightFrame(c, at, row, idx, f.face);
-    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200, 0.9);
+    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200, 0.9, f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
-    // light strike accent only (the art already has fists/boots): tiny starburst at the tip on the first strike frame
-    if (f.atk && row === f.atk.move) {
-      const r = at.meta.rows[row], fr = r.frames[Math.min(idx, r.frames.length - 1)], st = at.meta.strike[row];
-      if (fr.tip && idx >= st[0] && idx <= st[1]) {
-        const tx = f.x + f.face * (fr.tip[0] - at.meta.pivot[0]) * FIGHT_SCALE, ty = f.y + (fr.tip[1] - at.meta.pivot[1]) * FIGHT_SCALE;
-        c.save(); c.globalAlpha = 0.55; c.fillStyle = "#fff6b0"; c.translate(tx + f.face * 8, ty);
-        for (let k = 0; k < 6; k++) { c.rotate(Math.PI / 3); c.fillRect(8, -2, f.atk.m.heavy ? 22 : 14, 4); }
-        c.restore();
-      }
-    }
-    this.drawTag(f, f.y + FIGHT_TAG_Y - (f.mode && f.mode.type === "rodeo" ? 100 : 0));
+    this.drawTag(f, f.y + FIGHT_TAG_Y - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
   drawSnowmanDummy(c, f) {
@@ -519,10 +562,10 @@ export class Game {
     c.fillStyle = "#222"; for (const y of [-175, -150, -125]) { c.beginPath(); c.arc(0, y, 5, 0, 7); c.fill(); }
   }
 
-  drawTag(f, y) {
+  drawTag(f, y, displayName = f.name) {
     const c = this.ctx; const t = TEAMS[f.team];
     c.save(); c.font = "800 26px 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    const name = f.name.slice(0, 14); const tw = Math.max(110, c.measureText(name).width + 28);
+    const name = displayName.slice(0, 14); const tw = Math.max(110, c.measureText(name).width + 28);
     c.fillStyle = t.color; c.beginPath(); c.roundRect(f.x - tw / 2, y - 48, tw, 34, 17); c.fill();
     c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
     c.fillStyle = "#fff"; c.fillText(name, f.x, y - 30);
@@ -568,7 +611,7 @@ export class Game {
     const c = this.ctx;
     for (const p of this.parts) {
       const k = p.t / p.life;
-      if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big);
+      if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big, p.direction);
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }
@@ -589,59 +632,170 @@ export class Game {
 
   drawHud() {
     const c = this.ctx;
-    const barW = 720, barH = 44, y = 34;
+    const barW = 750, barH = 32, y = 36;
     for (const t of [0, 1]) {
       const team = TEAMS[t]; const hp = this.teamHp(t);
       const x = t === 0 ? 60 : W - 60 - barW;
       c.save();
-      c.fillStyle = "rgba(15,10,40,.75)"; c.beginPath(); c.roundRect(x - 8, y - 8, barW + 16, barH + 16, 14); c.fill();
+      // Cut-corner enamel frame; damage drains from the center-facing end.
+      const rail = new Path2D();
+      const q = t === 0 ? x : x + barW, side = t === 0 ? 1 : -1;
+      rail.moveTo(q, y - 8); rail.lineTo(q + side*(barW + 21), y - 8);
+      rail.lineTo(q + side*(barW - 3), y + barH + 11);
+      rail.lineTo(q - side*13, y + barH + 11); rail.lineTo(q - side*13, y + 9); rail.closePath();
+      c.fillStyle = "#171330"; c.fill(rail);
+      c.lineWidth = 5; c.strokeStyle = "#bd8849"; c.stroke(rail);
+      c.save(); c.clip(rail);
       c.fillStyle = "#3a0d12"; c.fillRect(x, y, barW, barH);
       const g = c.createLinearGradient(0, y, 0, y + barH); g.addColorStop(0, "#fff3a1"); g.addColorStop(0.5, team.color); g.addColorStop(1, team.dark);
       c.fillStyle = g; const w = barW * hp;
       if (t === 0) c.fillRect(x + barW - w, y, w, barH); else c.fillRect(x, y, w, barH);
-      // candy stripes
-      c.globalAlpha = 0.18; c.fillStyle = "#fff"; for (let i = 0; i < barW; i += 36) { c.beginPath(); c.moveTo(x + i, y + barH); c.lineTo(x + i + 18, y); c.lineTo(x + i + 30, y); c.lineTo(x + i + 12, y + barH); c.fill(); }
-      c.globalAlpha = 1; c.strokeStyle = "#ffcf33"; c.lineWidth = 4; c.strokeRect(x, y, barW, barH);
+      // Fine candy stripes belong to health, not the depleted track.
+      c.save(); c.beginPath(); c.rect(t === 0 ? x + barW - w : x, y, w, barH); c.clip();
+      c.globalAlpha = 0.14; c.fillStyle = "#fff";
+      for (let i = -32; i < barW; i += 38) {
+        c.beginPath(); c.moveTo(x + i, y + barH); c.lineTo(x + i + 16, y);
+        c.lineTo(x + i + 27, y); c.lineTo(x + i + 11, y + barH); c.fill();
+      }
+      c.restore();
+      c.strokeStyle = "#ffcf33"; c.lineWidth = 4; c.strokeRect(x, y, barW, barH);
+      c.fillStyle = "#fff5c3"; c.fillRect(x + 2, y + 2, barW - 4, 2);
+      c.restore();
       c.font = "30px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textBaseline = "top"; c.textAlign = t === 0 ? "left" : "right";
       c.lineWidth = 6; c.strokeStyle = "#1a0b2e";
-      const label = `${team.name.toUpperCase()}  ${"★".repeat(this.score[t])}`;
+      const label = team.name.toUpperCase();
       c.strokeText(label, t === 0 ? x : x + barW, y + barH + 14); c.fillStyle = "#fff"; c.fillText(label, t === 0 ? x : x + barW, y + barH + 14);
+      // Wins are stamped as a pixel medal instead of a platform glyph.
+      const mark = ["01110", "11111", "11111", "01110", "01010"];
+      const inner = x + (t === 0 ? c.measureText(label).width + 14 : barW - c.measureText(label).width - 34);
+      const target = this.hooks.matchTarget?.() || Math.min(this.score[t], 10);
+      for (let i = 0; i < target; i++) {
+        const left = Math.round(inner + (t === 0 ? i : -i) * 24);
+        c.fillStyle = "#19132b"; c.fillRect(left - 2, y + barH + 14, 24, 24);
+        c.fillStyle = i < this.score[t] ? "#ffd572" : "#615677";
+        mark.forEach((row, r) => [...row].forEach((bit, k) => {
+          if (bit === "1") c.fillRect(left + k * 4, y + barH + 16 + r * 4, 4, 4);
+        }));
+      }
+      if (this.score[t] > 10) { c.fillStyle = "#ffd572"; c.fillText(`+${this.score[t] - 10}`, inner + (t === 0 ? 244 : -224), y + barH + 14); }
       c.restore();
     }
-    // timer ornament
+    // Shared gold/cranberry cabinet ornament, high contrast on snow or sky.
     c.save(); c.translate(W / 2, 62);
-    c.fillStyle = "#ffcf33"; c.fillRect(-14, -46, 28, 16);
-    c.beginPath(); c.arc(0, 8, 52, 0, 7); const g = c.createRadialGradient(-15, -10, 5, 0, 8, 52); g.addColorStop(0, "#ff8a9a"); g.addColorStop(1, "#b0102a"); c.fillStyle = g; c.fill(); c.lineWidth = 5; c.strokeStyle = "#ffcf33"; c.stroke();
-    c.fillStyle = "#fff"; c.font = "50px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.beginPath(); c.moveTo(-54,-34); c.lineTo(54,-34); c.lineTo(64,-20);
+    c.lineTo(60,35); c.lineTo(43,53); c.lineTo(-43,53);
+    c.lineTo(-60,35); c.lineTo(-64,-20); c.closePath();
+    const timerPaint = c.createLinearGradient(0,-36,0,51);
+    timerPaint.addColorStop(0, "#b53e4d"); timerPaint.addColorStop(1, "#421b3a");
+    c.fillStyle = timerPaint; c.fill(); c.lineWidth = 5; c.strokeStyle = "#ffdb85"; c.stroke();
+    c.fillStyle="#ffd572"; c.fillRect(-13,-43,26,8);
+    c.fillStyle = this.timer <= 10 ? "#fff0a1" : "#fff"; c.font = "50px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(String(Math.max(0, Math.ceil(this.timer))), 0, 10);
     c.restore();
   }
 
   drawFlash() {
-    const c = this.ctx; const fl = this.flash; const k = fl.t / fl.dur; const f = fl.f; const t = TEAMS[f.team];
+    const c = this.ctx, { f, char, name } = this.flash;
+    const x = f.team === 0 ? 65 : W - 580, y = 150;
     c.save();
-    c.fillStyle = `rgba(10,5,30,${0.55 * Math.min(1, k * 4)})`; c.fillRect(0, 0, W, H);
-    const slide = Math.min(1, k * 4);
-    const bx = f.team === 0 ? -700 + slide * 700 : W - slide * 700;
-    c.fillStyle = t.color; c.beginPath(); c.moveTo(bx, 330); c.lineTo(bx + 900, 300); c.lineTo(bx + 820, 640); c.lineTo(bx - 80, 670); c.fill();
-    c.globalAlpha = 0.25; c.fillStyle = "#fff"; for (let i = 0; i < 12; i++) c.fillRect(bx + i * 80, 300, 20, 380); c.globalAlpha = 1;
-    const face = this.img.faces[fl.char];
-    if (face?.naturalWidth) { const fx0 = bx + (f.team === 0 ? 420 : 60); c.save(); c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.fillStyle = "#dff0ff"; c.fill(); c.clip(); c.drawImage(face, fx0, 290, 300, 375); c.restore(); c.lineWidth = 10; c.strokeStyle = "#ffcf33"; c.beginPath(); c.roundRect(fx0, 290, 300, 375, 30); c.stroke(); }
-    c.font = "70px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineWidth = 14; c.strokeStyle = "#1a0b2e";
-    const name = BY_ID[fl.char]?.special || "SPECIAL";
-    const tx = W / 2, ty = 780;
-    c.strokeText(name.toUpperCase() + "!", tx, ty); c.fillStyle = "#ffe066"; c.fillText(name.toUpperCase() + "!", tx, ty);
-    c.font = "800 40px 'Trebuchet MS', sans-serif"; c.lineWidth = 8; c.strokeText(fl.name, tx, ty + 70); c.fillStyle = "#fff"; c.fillText(fl.name, tx, ty + 70);
+    c.fillStyle = "#1a0b2eea"; c.strokeStyle = TEAMS[f.team].color; c.lineWidth = 5;
+    c.beginPath(); c.roundRect(x, y, 515, 115, 14); c.fill(); c.stroke();
+    c.font = "800 25px 'Nunito', sans-serif"; c.textBaseline = "top";
+    c.fillStyle = "#fff5c3"; c.fillText(name + " / SPECIAL", x + 20, y + 13, 472);
+    c.font = "46px 'Luckiest Guy', sans-serif";
+    c.fillStyle = "#fff"; c.fillText((BY_ID[char]?.special || "SPECIAL").toUpperCase(), x + 20, y + 52, 472);
     c.restore();
   }
 
-  drawBanner() {
-    const c = this.ctx; const b = this.banner; const k = Math.min(1, b.t * 3);
-    c.save(); c.translate(W / 2, H / 2 - 80); c.scale(0.6 + k * 0.4, 0.6 + k * 0.4); c.globalAlpha = k;
-    c.font = "150px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.lineWidth = 22; c.strokeStyle = "#1a0b2e"; c.strokeText(b.text, 0, 0);
-    const g = c.createLinearGradient(0, -70, 0, 70); g.addColorStop(0, "#fff6b0"); g.addColorStop(1, b.color || "#ffb703"); c.fillStyle = g; c.fillText(b.text, 0, 0);
-    if (b.sub) { c.font = "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.lineWidth = 12; c.strokeText(b.sub, 0, 120); c.fillStyle = "#fff"; c.fillText(b.sub, 0, 120); }
+  drawResult() {
+    const c = this.ctx, winner = TEAMS[this.winner];
+    const champion = this.hooks.matchWinner?.();
+    const done = champion === 0 || champion === 1;
+    const age = Math.max(0,6-this.overT);
+    const still = this.reduceStageMotion();
+    if (age < .72 && this.finishReason) {
+      this.drawBanner(this.finishReason === "time" ? "TIME UP!" : "K.O.!", age, null, "#fff1b6");
+      return;
+    }
+    c.save();
+    const haze = c.createLinearGradient(0,184,0,722);
+    haze.addColorStop(0,"#100f2700");haze.addColorStop(.35,"#14112ed8");
+    haze.addColorStop(.75,"#14112ea3");haze.addColorStop(1,"#100f2700");
+    c.fillStyle=haze;c.fillRect(0,184,W,538);
+    c.translate(W/2, H*.387);
+    if (!still) c.translate(0, -16*(1-Math.min(1,Math.max(0,(age-.72)*5))));
+    c.beginPath();c.moveTo(-590,-94);c.lineTo(639,-94);c.lineTo(591,57);c.lineTo(-636,57);c.closePath();
+    const fill=c.createLinearGradient(-640,0,640,0);
+    fill.addColorStop(0,this.winner===0 ? "#6d254b" : "#20203b");
+    fill.addColorStop(1,this.winner===1 ? "#155643" : "#20203b");
+    c.fillStyle=fill;c.fill();c.lineWidth=4;c.strokeStyle="#dcaa6e";c.stroke();
+    c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";
+    c.font="106px 'Luckiest Guy', sans-serif";c.lineWidth=12;c.strokeStyle="#150f2a";
+    const winnerName=this.hooks.demo ? this.fighters.find(f=>f.team===this.winner)?.name : winner?.short;
+    const title=winnerName ? winnerName.toUpperCase()+" WINS!" : "DRAW!";
+    c.strokeText(title,0,-15,1140);c.fillStyle="#ffe6a8";c.fillText(title,0,-15,1140);
+    c.font="900 34px Nunito, sans-serif";c.lineWidth=7;
+    const subtitle=this.hooks.demo ? "" : done ? "MATCH  •  "+this.score[champion]+" : "+this.score[1-champion] : "PASS THE PHONE OR KEEP PLAYING";
+    c.strokeText(subtitle,0,94,980);c.fillStyle="#ffefdc";c.fillText(subtitle,0,94,980);
+    c.restore();
+  }
+
+  drawVersus() {
+    const c = this.ctx;
+    c.save();
+    // A short two-color sweep behind the names creates a cut, not another panel.
+    c.fillStyle="#11152c7f";c.fillRect(0,H*.11,W,H*.43);
+    c.translate(W/2, H*.39);
+    for (const team of [0,1]) {
+      const side = team ? 1 : -1;
+      const squad = this.fighters.filter(f => f.team === team);
+      const leader = squad[0]?.name || TEAMS[team].short;
+      const name = leader + (squad.length > 1 ? " +" + (squad.length - 1) : "");
+      c.save();
+      c.scale(side,1);
+      if (!this.reduceStageMotion()) {
+        const eased=Math.min(1,Math.max(0,(ROUND_INTRO-this.introT)*5));
+        c.translate((1-eased)**2*140,0);
+      }
+      c.beginPath(); c.moveTo(63,-56); c.lineTo(714,-56); c.lineTo(677,47); c.lineTo(27,47); c.closePath();
+      const paint = c.createLinearGradient(0,-63,0,54);
+      paint.addColorStop(0,team ? "#277452" : "#92394f");
+      paint.addColorStop(1,team ? "#142a32" : "#491c41");
+      c.fillStyle=paint; c.fill();
+      c.strokeStyle = team ? "#b4ead1" : "#ffc49f"; c.lineWidth=4; c.stroke();
+      c.restore();
+      c.textBaseline = "middle"; c.textAlign = "center"; c.font="64px 'Luckiest Guy', sans-serif";
+      c.strokeStyle="#11172a"; c.lineWidth=9; c.lineJoin="round";
+      c.strokeText(name.toUpperCase(),side*374,3,525);
+      c.fillStyle="#fff2d7"; c.fillText(name.toUpperCase(),side*374,3,525);
+    }
+    c.font="italic 116px 'Luckiest Guy', sans-serif"; c.textAlign="center"; c.textBaseline="middle";
+    c.strokeStyle="#33182f"; c.lineWidth=13; c.strokeText("VS",0,0);
+    c.fillStyle="#ffcf75"; c.fillText("VS",0,0);
+    c.restore();
+  }
+
+  drawBanner(text, age, sub, color = "#ffcf33") {
+    const c = this.ctx;
+    c.save(); c.translate(W / 2, H * .40);
+    const k = this.reduceStageMotion() ? 1 : Math.min(1, .72 + age * 2);
+    c.scale(k,k);
+    c.font = "124px 'Luckiest Guy', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.lineJoin = "round"; c.lineWidth = 17; c.strokeStyle = "#1a0b2e";
+    if (text.startsWith("ROUND ") || ["FIGHT!","TIME UP!","K.O.!"].includes(text)) {
+      const half = Math.min(430, c.measureText(text).width/2 + 77);
+      c.beginPath();
+      c.moveTo(-half+44,-69); c.lineTo(half+30,-69);
+      c.lineTo(half-44,70); c.lineTo(-half-30,70); c.closePath();
+      c.fillStyle="#1b1530e8"; c.fill(); c.lineWidth=4; c.strokeStyle="#e2b063"; c.stroke();
+      c.lineWidth=17; c.strokeStyle="#1a0b2e";
+    }
+    c.strokeText(text, 0, 0, W * .80);
+    c.fillStyle = color; c.fillText(text, 0, 0, W * .80);
+    if (sub) {
+      c.font = "900 36px 'Nunito', sans-serif"; c.lineWidth = 8;
+      c.strokeText(sub, 0, 87); c.fillStyle = "#fff"; c.fillText(sub, 0, 87);
+    }
     c.restore();
   }
 

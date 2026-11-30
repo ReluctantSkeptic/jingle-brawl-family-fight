@@ -1,43 +1,12 @@
-// Compact hatch-pet atlases used by the Street Fighter-style character select.
-// Official sheets are 8x9 of 192x208; we ship a shared 8x7 half-res (96x104)
-// lossless webp per character so TV and phones can integer-scale crisply.
-// Inna and Slavic have no sheet in the hatch pack (empty final/ folders).
+// The grid shows transparent portraits; only the selected fighter uses an action sheet.
+import { BY_ID } from "./roster.js";
 
-export const ATLAS_COLS = 8;
-export const ATLAS_ROWS = 7;
-export const CELL_W = 96;
-export const CELL_H = 104;
-export const SRC_CELL_W = 192;
-export const SRC_CELL_H = 208;
-
-/** @type {Record<string, string>} char id → atlas file stem (run folder) */
-export const ATLAS_FOR = {
-  yuriy: "yuriy",
-  ares: "ares",
-  mars: "mars",
-  vasily: "vasily",
-  esther: "esther",
-  abby: "abby",
-  gracy: "gracy",
-  esty: "esty",
-  harper: "harper",
-  nora: "nora",
-  shiloh: "shiloh",
-  em: "em",
-  phoebe: "phoebe",
-  remi: "remi",
-  grandpa: "grandpa",
-  bella: "bella",
-  elizabeth: "elizabeth",
-};
-
-export function hasAtlas(id) {
-  return !!ATLAS_FOR[id];
+export function portraitUrl(id) {
+  return `/img/picker/${id}.webp`;
 }
 
-export function atlasUrl(id) {
-  const stem = ATLAS_FOR[id];
-  return stem ? `/img/atlas/${stem}.webp` : null;
+function atlasUrl(id) {
+  return Object.hasOwn(BY_ID, id) ? `/img/atlas/${id}.webp` : null;
 }
 
 export const SELECT_ACTIONS = [
@@ -51,6 +20,7 @@ export const SELECT_ACTIONS = [
 ];
 
 const IDLE = SELECT_ACTIONS[0];
+const LEFT_ROW = { idle: 7, running: 8, waving: 9, jumping: 10, failed: 11 };
 
 const loading = new Map();
 
@@ -62,10 +32,14 @@ export function prefetchAtlas(id) {
   img.decoding = "async";
   const p = new Promise((resolve) => {
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      // A transient fetch or decode failure must not pin the static portrait.
+      if (loading.get(id) === p) loading.delete(id);
+      resolve(null);
+    };
   });
-  img.src = url;
   loading.set(id, p);
+  img.src = url;
   return p;
 }
 
@@ -80,96 +54,91 @@ function sprStyle(action, scale, url) {
   ].filter(Boolean).join(";");
 }
 
-/** Idle tile sprite (CSS steps animation). */
-export function idleSprHtml(charId, scale = 1, eager = false) {
-  const url = atlasUrl(charId);
-  if (!url) return "";
-  const cls = `hatch-spr f${IDLE.frames}${eager ? " hatch-ready" : " hatch-lazy"}`;
-  const src = eager ? url : "";
-  return `<div class="${cls}" data-atlas="${url}" style="${sprStyle(IDLE, scale, src)}" aria-hidden="true"></div>`;
-}
-
 export function actionSprHtml(charId, action, scale = 3, extraClass = "") {
   const url = atlasUrl(charId);
   if (!url) return "";
   return `<div class="hatch-spr hatch-ready f${action.frames} ${extraClass}" data-atlas="${url}" style="${sprStyle(action, scale, url)}" aria-hidden="true"></div>`;
 }
 
-export function applyAction(el, action) {
+export function applyAction(el, action, face = Number(el?.dataset.face ?? 1)) {
   if (!el) return;
-  el.style.setProperty("--row", String(action.row));
+  el.dataset.face = face < 0 ? "-1" : "1";
+  const left = face < 0 ? LEFT_ROW[action.id] : undefined;
+  const native = el.dataset.atlasRows === "12";
+  el.classList.toggle("is-preview-mirror", face < 0 && !(native && left !== undefined));
+  el.style.setProperty("--row", String(native && left !== undefined ? left : action.row));
   el.style.setProperty("--frames", String(action.frames));
   el.style.setProperty("--dur", `${(action.frames / action.fps).toFixed(3)}s`);
   el.classList.remove("f4", "f5", "f6", "f8");
   el.classList.add(`f${action.frames}`);
-}
-
-/** Lazy-set background-image when a tile is near the viewport. */
-export function wireLazyTiles(root) {
-  const nodes = [...root.querySelectorAll(".hatch-lazy")];
-  if (!nodes.length) return;
-  const show = (el) => {
-    if (!el.classList.contains("hatch-lazy")) return;
-    const url = el.dataset.atlas;
-    if (url) el.style.backgroundImage = `url("${url}")`;
-    el.classList.remove("hatch-lazy");
-    el.classList.add("hatch-ready");
-  };
-  if (!("IntersectionObserver" in window)) {
-    nodes.forEach(show);
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting) {
-        show(e.target);
-        io.unobserve(e.target);
-      }
-    }
-  }, { rootMargin: "120px" });
-  for (const el of nodes) io.observe(el);
+  // Rows of equal length reuse the same CSS animation. Start the new action
+  // on its first drawn cel rather than carrying over the old row's phase.
+  const strip = el.getAnimations().find((a) => a.animationName === `hatch-x-${action.frames}`);
+  if (strip) strip.currentTime = 0;
 }
 
 const cycles = new WeakMap();
+const reducePreviewMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-export function startActionCycle(panel, charId, scale, { interval = 2200, offset = 0 } = {}) {
+export function startActionCycle(panel, charId, scale, { interval = 2200, offset = 0, face = 0, readyUntil = 0 } = {}) {
   stopActionCycle(panel);
   const stage = panel.querySelector(".feat-stage");
   if (!stage) return;
   const slot = panel.querySelector(".feat-spr-slot") || stage;
   const nameEl = panel.querySelector(".action-name");
-  const token = { tid: 0, to: 0 };
+  const token = new AbortController();
   cycles.set(panel, token);
-  if (!hasAtlas(charId)) {
-    slot.innerHTML = `<img class="feat-face" src="/img/faces/${charId}.webp" alt="" />`;
-    if (nameEl) nameEl.textContent = "";
-    return;
-  }
+  if (!atlasUrl(charId)) return;
   slot.innerHTML = actionSprHtml(charId, SELECT_ACTIONS[0], scale);
   if (nameEl) nameEl.textContent = SELECT_ACTIONS[0].label;
+  const actions = BY_ID[charId].art === "placeholder" ? SELECT_ACTIONS.slice(0, 4) : SELECT_ACTIONS;
   let i = 1;
-  const tick = () => {
-    const action = SELECT_ACTIONS[i % SELECT_ACTIONS.length];
-    applyAction(slot.querySelector(".hatch-spr"), action);
+  let facing = face < 0 ? -1 : 1;
+  const sprite = slot.querySelector(".hatch-spr");
+  sprite.style.visibility = "hidden";
+  const tick = (event) => {
+    if (event.target !== sprite || !event.animationName.startsWith("hatch-x-") || reducePreviewMotion.matches) return;
+    // Switch after a whole loop, not in the middle of a stride or jump.
+    if (Math.round(event.elapsedTime * 1000) < interval + (i === 1 ? offset : 0)) return;
+    const action = actions[i % actions.length];
+    // Phone previews switch side between full cycles, never halfway through a pose.
+    if (!face && action === IDLE) facing = -facing;
+    applyAction(sprite, action, facing);
     if (nameEl) nameEl.textContent = action.label;
     i += 1;
   };
-  const begin = () => {
+  prefetchAtlas(charId).then((image) => {
     if (cycles.get(panel) !== token) return;
-    token.tid = setInterval(tick, interval);
-  };
-  prefetchAtlas(charId).then(() => {
-    if (cycles.get(panel) !== token) return;
-    if (offset) token.to = setTimeout(begin, offset);
-    else begin();
+    if (!image) {
+      slot.innerHTML = `<img class="feat-face" src="${portraitUrl(charId)}" alt="" />`;
+      if (nameEl) nameEl.textContent = "";
+      return;
+    }
+    const rows = image.naturalHeight === 12 * 104 ? 12 : 7;
+    sprite.dataset.atlasRows = String(rows);
+    sprite.style.setProperty("--atlas-rows", String(rows));
+    applyAction(sprite, IDLE, facing);
+    sprite.style.visibility = "";
+    const resume = () => sprite.addEventListener("animationiteration", tick, { signal: token.signal });
+    const remaining = readyUntil - performance.now();
+    if (remaining > 0) {
+      const wave = SELECT_ACTIONS.find(a => a.id === "waving");
+      panel.dataset.lockCue = "accepted";
+      applyAction(sprite, wave, facing);
+      const rewind = setTimeout(() => {
+        delete panel.dataset.lockCue;
+        applyAction(sprite, IDLE, facing);
+        resume();
+      }, remaining);
+      token.signal.addEventListener("abort", () => clearTimeout(rewind), { once:true });
+    } else resume();
   });
 }
 
 export function stopActionCycle(panel) {
   const cur = cycles.get(panel);
   if (!cur) return;
-  if (cur.tid) clearInterval(cur.tid);
-  if (cur.to) clearTimeout(cur.to);
+  cur.abort();
   cycles.delete(panel);
 }
 

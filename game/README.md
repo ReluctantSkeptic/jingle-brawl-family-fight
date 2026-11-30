@@ -29,3 +29,9 @@ python3 tests/e2e_select.py [BASE_URL] [SHOTS_DIR]   # Playwright: SF select + 2
 
 ## Deploy
 `npx wrangler deploy` works if wrangler is logged in. On the Grok box wrangler is not authenticated, so the first deploy went through the Cloudflare MCP API: assets-upload-session (manifest) → upload buckets with the session JWT → PUT /workers/scripts/xmas-family-brawl (metadata: DO binding ROOMS→Room, migration v1 new_sqlite_classes, assets binding + SPA config) → enable workers.dev subdomain.
+
+## Automatic TV demo
+
+Choose **Demo** on the home screen or in a TV lobby. Watch a local loop of two distinct randomly selected fighters, with an arena change and a winner in every roughly 17-second scene. It uses the normal fight renderer, character specials and results. **Exit Demo** returns to the same lobby without dropping phone controllers, or to the home screen if opened directly. Use **1P Demo** to play the existing single-phone mode instead.
+
+Release checks: npm test, Python Playwright tests/e2e_attract.py (optional base URL), tests/e2e_full_match.py, tests/e2e_controller.py, and tests/mobile_demo.py.

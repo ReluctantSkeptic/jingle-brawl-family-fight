@@ -1,0 +1,10 @@
+.attract {z-index:20;background:#000;}
+.attract canvas {max-width:100vw;max-height:100vh;}
+.attract .attract-exit {
+ position:fixed;z-index:1;left:max(13px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));
+ min-height:44px;border:2px solid #ffe1a2;border-radius:4px;padding:.35em .75em;
+ font-size:clamp(18px,2vw,28px);color:#fff0cb;background:#2a1937;box-shadow:0 3px #0e1327;
+}
+.attract .attract-exit:focus-visible {outline:2px solid #fff;outline-offset:3px;}
+.mode-links {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;}
+.mode-links .btn {text-decoration:none;}

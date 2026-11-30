@@ -1,13 +1,15 @@
+import {mountSolo} from "./solo.js";
+import { mountDemo } from "./demo.js";
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
-import { POSE_META } from "./poseMeta.js";
 import { Game, W, H } from "./game.js";
-import { mountSolo } from "./solo.js";
+import { STAGES } from "./stages.js";
 import { connect } from "./net.js";
-import { preloadFightAtlas } from "./fightAtlas.js";
-import { unlockAudio } from "./audio.js";
+import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
+import { unlockAudio, playMenuSound } from "./audio.js";
+import { PICKER_PALETTE } from "./pickerPalette.js";
 import {
-  hasAtlas, idleSprHtml, wireLazyTiles,
+  portraitUrl, prefetchAtlas,
   startActionCycle, stopActionCycle, PLAYER_COLORS,
 } from "./hatch.js";
 
@@ -36,12 +38,14 @@ function connectionStatus(connected, code) {
 const LIGHTS = `<div class="lights" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</div>`;
 const SNOW = `<div class="snow" aria-hidden="true">${Array.from({ length: 40 }, (_, i) => `<b style="--x:${(i * 37) % 100};--d:${6 + (i % 7)};--s:${4 + (i % 5) * 2};--delay:${-(i * 0.7)}"></b>`).join("")}</div>`;
 
+const pixel = (type) => `<img class="pixel-icon" src="/img/ui/${type}.svg" width="20" height="20" alt="" aria-hidden="true">`;
+
 function card(c) {
   const soon = c.art === "placeholder";
   return `<article class="card ${soon ? "soon" : ""}">
     <img src="${face(c.id)}" alt="${esc(c.name)}" loading="lazy" />
     <div><h3>${esc(c.name)}${soon ? ` <em class="soon-tag">Photo soon</em>` : ""}</h3>
-    <p class="sp">✨ ${esc(c.special)}</p><p class="desc">${esc(c.desc)}</p></div>
+    <p class="sp">${esc(c.special)}</p><p class="desc">${esc(c.desc)}</p></div>
   </article>`;
 }
 
@@ -64,10 +68,9 @@ function landing() {
     const f = FAMILIES[id];
     const n = rosterFor(id).length;
     return `<button class="family-btn family-${id}" id="host-${id}" data-family="${id}">
-      <span class="fam-kicker">${esc(f.kicker)}</span>
       <span class="fam-name">${esc(f.name)}</span>
       <span class="fam-meta">${n} fighters</span>
-      <span class="fam-go">Host this party →</span>
+      <span class="fam-go">Host ${pixel("forward")}</span>
     </button>`;
   }).join("");
   const familyRosters = FAMILY_IDS.map((id) => {
@@ -80,11 +83,10 @@ function landing() {
   app.innerHTML = `${LIGHTS}${SNOW}
   <main class="landing">
     <header class="hero">
-      <p class="eyebrow">A family Christmas showdown</p>
       <h1 class="logo"><span>Jingle</span><span>Brawl</span></h1>
-      <p class="tag">Two Christmas parties, two family rosters. Host on the TV, scan the QR, and mitten-punch your way to the top of the nice list.</p>
+      <p class="tag">Pick a family to host on the TV.</p>
       <div class="family-cta">${familyBtns}</div>
-      <a class="btn btn-gold solo-link" href="/solo">1P Demo</a>
+      <p class="mode-links"><a class="btn btn-gold" href="/demo">Demo</a><a class="btn btn-ghost" href="/solo">1P Demo</a></p>
       <form class="join-code" id="joinForm">
         <span>Already have a code?</span>
         <input id="code" required pattern="[A-Za-z]{4}" title="Enter the four-letter room code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Room code" />
@@ -98,9 +100,9 @@ function landing() {
       <div class="step"><b>4</b><h3>Brawl!</h3><p>Jab, Big Punch, Kick, Big Kick, and one ridiculous special each.</p></div>
     </section>
     ${familyRosters}
-    <footer class="foot">Made for the family · Happy holidays ❄️</footer>
+    <footer class="foot">Happy holidays</footer>
   </main>`;
-  FAMILY_IDS.forEach((id) => { $(`#host-${id}`).onclick = () => startHost(id); });
+  FAMILY_IDS.forEach((id) => { $(`#host-${id}`).onclick = (e) => { playMenuSound("confirm", e); startHost(id); }; });
   $("#joinForm").onsubmit = (e) => {
     e.preventDefault();
     const code = $("#code").value.trim().toUpperCase();
@@ -134,35 +136,35 @@ function loadImage(url) {
   return image;
 }
 
-async function preloadFighter(id, images) {
-  if (images.sprites[id]) return;
-  images.sprites[id] = loadImage(`/img/sprites/${id}.webp`);
-  images.faces[id] = loadImage(face(id));
-  if (await preloadFightAtlas(id)) return;
-  images.poses[id] = {};
-  for (const name of Object.keys(POSE_META[id]?.frames || {})) {
-    images.poses[id][name] = loadImage(`/img/poses/${id}/${name}.webp`);
-  }
+function loadFallbackFighter(id, images) {
+  // Reuse the clean picker sheet if a real fight sheet is late or unavailable.
+  if (!images.sprites[id]) prefetchAtlas(id).then(image => {
+    if (image) images.sprites[id] ||= image;
+  });
 }
 
-function tileHtml(c, { eager = false, scale = 1, extraClass = "" } = {}) {
+async function preloadFighter(id, images) {
+  images.faces[id] ||= loadImage(face(id));
+  if (!await preloadFightAtlas(id)) { const img = await prefetchAtlas(id); if (img) images.sprites[id] ||= img; }
+}
+
+function tileHtml(c, { eager = false, extraClass = "", pressed = null } = {}) {
   const soon = c.art === "placeholder";
-  const art = hasAtlas(c.id)
-    ? idleSprHtml(c.id, scale, eager)
-    : `<img class="tile-face" src="${face(c.id)}" alt="" />`;
-  return `<button type="button" class="char-tile ${extraClass} ${soon ? "soon" : ""} ${hasAtlas(c.id) ? "has-atlas" : "no-atlas"}" data-id="${c.id}">
-    <div class="tile-art">${art}</div>
+  const { bg, shade, accent, ink } = PICKER_PALETTE[c.id] || { bg: "#394a6d", shade: "#242b43", accent: "#a3b6dc", ink: "#fff6dd" };
+  const phase = [...c.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 1), 0) % 30;
+  const action = pressed === null ? `div role="listitem"` : `button type="button" aria-pressed="${pressed}"`;
+  return `<${action} class="char-tile ${extraClass} ${soon ? "soon" : ""}" data-id="${c.id}" style="--portrait-bg:${bg};--portrait-shade:${shade};--portrait-accent:${accent};--portrait-ink:${ink};--portrait-phase:-${phase}s">
+    <div class="tile-art"><img class="tile-portrait" src="${portraitUrl(c.id)}" width="96" height="104" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async" draggable="false" /></div>
     ${soon ? `<em class="soon-tag">Photo soon</em>` : ""}
     <b>${esc(c.name)}</b>
     <div class="tile-cursors"></div>
-  </button>`;
+  </${pressed === null ? "div" : "button"}>`;
 }
 
 function emptyFeat(slot) {
   const col = PLAYER_COLORS[slot % PLAYER_COLORS.length];
   return `<article class="feat empty" data-empty="${slot}" style="--pc:${col.color};--pcd:${col.dark}">
-    <header class="feat-hd"><span class="plabel">${col.label}</span><b>Waiting…</b></header>
-    <div class="feat-stage"><div class="feat-spr-slot"><p class="scan-join">SCAN TO JOIN</p></div><span class="action-name"></span></div>
+    <div class="feat-stage" aria-hidden="true"><div class="feat-spr-slot"></div></div>
   </article>`;
 }
 
@@ -177,19 +179,19 @@ function featHtml(p, slot) {
         <b>${esc(p.name || c?.name || "Fighter")}</b>
         ${c && p.name && p.name !== c.name ? `<small>as ${esc(c.name)}</small>` : ""}
       </div>
-      ${team ? `<em class="team-pill">${esc(team.short)}</em>` : `<em class="team-pill picking">SELECTING</em>`}
+      ${team ? `<em class="team-pill">${esc(team.short)}</em>` : `<em class="team-pill picking">${p.sitting ? "WATCHING" : p.needsChoice ? "WHO’S NEXT?" : "SELECTING"}</em>`}
     </header>
     <div class="feat-stage">
-      <div class="feat-spr-slot">${c && !hasAtlas(c.id) ? `<img class="feat-face" src="${face(c.id)}" alt="" />` : ""}</div>
+      <div class="feat-spr-slot"></div>
       <span class="action-name"></span>
-      <div class="ready-stamp">READY!</div>
     </div>
-    <p class="feat-special">${c ? `✨ ${esc(c.special)}` : "Pick a fighter on your phone"}</p>
+    <p class="feat-special">${c ? `${esc(c.special)}` : "Pick a fighter on your phone"}</p>
+      <div class="ready-stamp">READY!</div>
   </article>`;
 }
 
 function colSignature(arr) {
-  return arr.map((p) => (p ? `${p.pid}:${p.char || ""}:${p.ready ? 1 : 0}:${p.team}:${p.name || ""}` : "empty")).join("|");
+  return arr.map((p) => (p ? `${p.pid}:${p.char || ""}:${p.ready ? 1 : 0}:${p.team}:${p.name || ""}:${!!p.sitting}:${!!p.needsChoice}` : "empty")).join("|");
 }
 
 function paintFeatCol(el, arr, fallbackSlot, scale) {
@@ -201,7 +203,10 @@ function paintFeatCol(el, arr, fallbackSlot, scale) {
   for (const p of arr) {
     if (!p || !p.char) continue;
     const panel = el.querySelector(`[data-pid="${CSS.escape(p.pid)}"]`);
-    if (panel) startActionCycle(panel, p.char, scale, { offset: (p.slot % 4) * 200 });
+    if (panel) startActionCycle(panel, p.char, scale, {
+      offset: (p.slot % 4) * 200, face: el.classList.contains("right") ? -1 : 1,
+      readyUntil: p.ready ? p.readyUntil : 0,
+    });
   }
 }
 
@@ -219,42 +224,89 @@ async function host(code) {
 
   const joinUrl = `${location.origin}/join/${code}`;
   const qr = qrcode(0, "M"); qr.addData(joinUrl); qr.make();
-  const qrSvg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  const qrSvg = qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
   const players = new Map();
   let phase = "lobby";
-  let lastWinner = null;
+  let lastWinner = null, replayRound = false;
+  const seriesKey = "jb.firstToTwo." + code;
+  let firstToTwo = false;
+  try { firstToTwo = sessionStorage.getItem(seriesKey) === "on"; } catch {}
+  const champion = () => !firstToTwo ? null : game.score[0] >= 2 ? 0 : game.score[1] >= 2 ? 1 : null;
+  const nextRoundName = (round, done) => done ? "New match" : "Start round " + (round + 1);
+  const hasTwoTeams = (list) => list.some(p => p.team === 0) && list.some(p => p.team === 1);
+  const missingSide = (list) => firstToTwo && !hasTwoTeams(list);
+  // One ticket per completed round. A cached selection must never silently
+  // volunteer the previous player after the phone changes hands.
+  let turn = "";
+  const returning = new Set();
+  // Preferences, not reservations. A phone keeps its badge across reconnects;
+  // a newcomer can still take any vacant seat when all badges have been used.
+  const lastSeats = new Map(), seatsKey = `jb.seats.${code}`;
+  try {
+    for (const [id, seat] of JSON.parse(sessionStorage.getItem(seatsKey)) || [])
+      if (Number.isInteger(seat) && PLAYER_COLORS[seat]) lastSeats.set(id, seat);
+  } catch { /* Badges are still stable while this TV page is open. */ }
+  const needsTurn = (p) => phase === "lobby" && returning.has(p.pid) && !p.ready && !p.sitting;
+  const waitingTurns = () => [...players.values()].filter(needsTurn);
+  const breakKey = `jb.intermission.${code}`;
+  function saveBreak(interrupted = false) {
+    turn = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
+    try { sessionStorage.setItem(breakKey, JSON.stringify({
+      turn, round: game.round, score: game.score, winner: lastWinner, pids: [...returning], interrupted,
+    })); } catch { /* Storage may be disabled; the live host still tracks turns. */ }
+  }
+  function recoverBreak() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(breakKey));
+      if (!saved?.turn || !Number.isInteger(saved.round) || !Array.isArray(saved.score) || !Array.isArray(saved.pids)) return;
+      turn = saved.turn; game.round = saved.round; game.score = saved.score; lastWinner = saved.winner;
+      replayRound = saved.interrupted === true;
+      for (const id of saved.pids) returning.add(id);
+    } catch { /* A missing or invalid checkpoint is a fresh lobby. */ }
+  }
+
 
   const cols = ROSTER.length <= 15 ? 5 : 6;
+  const stageKey = `jb.arena.${code}`;
+  let stageIndex = 0;
+  try { stageIndex = Math.max(0, STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey))); }
+  catch { /* stage selection is usable without session storage */ }
   app.innerHTML = `
   <div class="host">
-    <section class="lobby select-screen" id="lobby">${LIGHTS}${SNOW}
+    <section class="lobby select-screen retro-select" id="lobby">${LIGHTS}${SNOW}
+          <div class="cabinet-window" aria-hidden="true">
+            <canvas width="1376" height="768"></canvas><span class="cabinet-versus" hidden>VS</span>
+          </div>
       <header class="select-top">
         <h1 class="logo small"><span>Jingle</span><span>Brawl</span></h1>
-        <div class="select-title">
-          <p class="choose">CHOOSE YOUR FIGHTER</p>
-          <p class="family-tag family-${familyId}">${esc(family.name)}</p>
-        </div>
-        <div class="select-room">
+        <div class="select-room" aria-label="Join this room from a phone">
           <div class="qr mini">${qrSvg}</div>
-          <p class="code">Room <b>${code}</b></p>
+          <p class="code"><span class="join-caption">${esc(family.name)}</span><b>${code}</b></p>
           <p class="url">${esc(joinUrl.replace(/^https?:\/\//, ""))}</p>
         </div>
       </header>
       <div class="select-body">
         <div class="featured-col left" id="feat-left"></div>
         <div class="select-mid">
-          <div class="vs-burst" aria-hidden="true"><span>VS</span></div>
-          <div class="char-grid cols-${cols}" id="char-grid">${ROSTER.map((c) => tileHtml(c, { eager: true, scale: 1 })).join("")}</div>
+          <div class="select-title">
+            <h2 class="choose">PLAYER SELECT</h2>
+          </div>
+          <div class="char-grid cols-${cols}" id="char-grid" role="list" aria-label="Fighter roster">${ROSTER.map((c) => tileHtml(c, { eager: true })).join("")}</div>
         </div>
         <div class="featured-col right" id="feat-right"></div>
       </div>
       <div class="select-dock">
         <div class="result" id="result"></div>
         <div class="lobby-actions">
+          <button class="btn btn-ghost" id="stagePick" type="button" title="Change arena" aria-label="Arena: ${STAGES[stageIndex].label}. Choose next arena">
+            ${pixel("arena")} <span>${STAGES[stageIndex].label}</span>
+          </button>
+          <button class="btn btn-ghost" type="button" id="seriesMode" aria-pressed="false">First to 2</button>
           <button class="btn btn-gold big" id="start">Start the Brawl!</button>
-          <button class="btn btn-ghost" id="fs">⛶ Full screen</button>
+          <button class="btn btn-ghost" id="demoStart" type="button">Demo</button>
+          <button class="btn btn-ghost" id="fs">${pixel("screen")} Full screen</button>
         </div>
-        <p class="hint" id="hint">Waiting for brawlers… scan the QR code with a phone camera.</p>
+        <p class="hint" id="hint">Scan to join.</p>
       </div>
     </section>
     <section class="arena hidden" id="arena"><canvas id="cv" width="${W}" height="${H}"></canvas>
@@ -262,8 +314,22 @@ async function host(code) {
     </section>
   </div>`;
 
-  const images = { sprites: {}, faces: {}, poses: {}, stage: new Image() };
-  images.stage.src = "/img/stage.webp";
+  const stageLoads = new Map();
+  function loadStage(entry) {
+    if (entry.native) return game.houseBackdrop.prepare(entry.url);
+    if (stageLoads.has(entry.id)) return stageLoads.get(entry.id);
+    const image = new Image();
+    image.decoding = "async";
+    image.src = entry.url;
+    const load = { image, decoded: false };
+    load.ready = image.decode().then(() => (load.decoded = true), () => false);
+    stageLoads.set(entry.id, load);
+    load.ready.then(ok => { if (!ok) stageLoads.delete(entry.id); });
+    return load;
+  }
+
+  const originalStage = loadStage(STAGES[0]);
+  const images = { sprites: {}, faces: {}, stage: originalStage.image };
 
 
   const cv = $("#cv");
@@ -272,8 +338,30 @@ async function host(code) {
       if (victim) net.send({ t: "to", pid: victim, msg: { t: "buzz", heavy } });
       if (attacker) net.send({ t: "to", pid: attacker, msg: { t: "landed", heavy } });
     },
-    onRoundEnd: (win) => { lastWinner = win; setTimeout(() => backToLobby(), 6000); broadcast(); },
+    matchWinner: champion,
+    matchTarget: () => firstToTwo ? 2 : 0,
+    onRoundEnd: (win) => { lastWinner = win; saveBreak(); setTimeout(() => backToLobby(), 6000); broadcast(); },
   });
+  const preview = $(".cabinet-window canvas"), previewCtx = preview.getContext("2d");
+  function paintArenaPreview() {
+    const selected = STAGES[stageIndex];
+    if (preview.dataset.stage !== selected.id) {
+      previewCtx.clearRect(0, 0, preview.width, preview.height);
+      delete preview.dataset.stage;
+    }
+    const entry = loadStage(selected);
+    entry.ready.then(() => {
+      if (STAGES[stageIndex] !== selected || !entry.decoded) return;
+      previewCtx.imageSmoothingEnabled = false;
+      if (selected.native) game.houseBackdrop.draw(previewCtx, null, 0, preview.width, preview.height, true);
+      else previewCtx.drawImage(entry.image, 0, 0, preview.width, preview.height);
+      preview.dataset.stage = selected.id;
+    });
+  }
+  paintArenaPreview();
+  const stageMotionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+  game.reduceStageMotion = () => stageMotionPreference.matches;
+  recoverBreak();
   const net = connect(`/ws/${code}?role=host`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
     if (!ok) for (const p of players.values()) game.releaseInput(p.pid);
@@ -284,7 +372,13 @@ async function host(code) {
     let p = players.get(pid);
     if (!p) {
       const used = new Set([...players.values()].map((player) => player.slot));
-      const slot = PLAYER_COLORS.findIndex((_, i) => !used.has(i));
+      const remembered = lastSeats.get(pid), previous = new Set(lastSeats.values());
+      let slot = remembered !== undefined && !used.has(remembered) ? remembered :
+        PLAYER_COLORS.findIndex((_, i) => !used.has(i) && !previous.has(i));
+      if (slot < 0) slot = PLAYER_COLORS.findIndex((_, i) => !used.has(i));
+      for (const [oldPid, oldSlot] of lastSeats) if (oldSlot === slot) lastSeats.delete(oldPid);
+      lastSeats.set(pid, slot); // at most eight entries; no effect on readiness
+      try { sessionStorage.setItem(seatsKey, JSON.stringify([...lastSeats])); } catch {}
       p = { pid, name: "", char: null, team: null, online: true, ready: false, slot };
       players.set(pid, p);
     }
@@ -294,40 +388,47 @@ async function host(code) {
   function onMsg(m) {
     const pid = m.pid;
     if (m.t === "welcome") {
-      if (m.pids) for (const id of players.keys()) if (!m.pids.includes(id)) players.delete(id);
+      if (m.pids) {
+        for (const id of players.keys()) if (!m.pids.includes(id)) players.delete(id);
+        for (const id of m.pids) ensurePlayer(id);
+      }
       renderLobby(); broadcast(); return;
     }
     if (m.t === "hello") { ensurePlayer(pid); game.releaseInput(pid); renderLobby(); broadcast(); return; }
     if (m.t === "bye" || m.t === "leave") {
       players.delete(pid); game.releaseInput(pid); renderLobby(); broadcast(); return;
     }
-    if (m.t === "focus") {
+    if (m.t === "focus" || m.t === "join") {
       const p = ensurePlayer(pid);
-      p.name = String(m.name || "").trim().slice(0, 14);
+      const gated = phase === "lobby" && returning.has(pid);
+      // Late welcome/reconnect replays can restore the portrait, but never
+      // make a returning handset ready until its current holder opts in.
+      if (m.t === "join" && (!inFamily(m.char, familyId) || ![0, 1].includes(m.team))) return;
+      const oldChar = p.char, oldTeam = p.team, wasReady = p.ready;
       p.char = inFamily(m.char, familyId) ? m.char : null;
-      p.team = null;
-      p.ready = false;
-      game.releaseInput(pid);
-      renderLobby(); broadcast();
-      return;
-    }
-    if (m.t === "join") {
-      if (!inFamily(m.char, familyId) || (m.team !== 0 && m.team !== 1)) return;
-      const { char, team } = m;
-      preloadFighter(char, images);
-      const name = String(m.name || "").trim().slice(0, 14) || BY_ID[char].name;
-      const p = ensurePlayer(pid);
-      Object.assign(p, { name, char, team, online: true, ready: true });
-      const fighter = game.get(pid);
-      if (fighter && (game.phase === "intro" || game.phase === "fight")) {
-        // A shared phone keeps its place in the round. Teams are set at round start.
-        fighter.char = char; fighter.name = name;
+      p.name = BY_ID[p.char]?.name || "";
+      p.team = m.t === "join" ? m.team : null;
+      p.ready = m.t === "join" && (!gated || m.turn === turn);
+      p.sitting = m.t === "focus" && m.sitting === true && (!gated || m.turn === turn);
+      if (p.ready) {
+        preloadFighter(p.char, images);
+        const fighter = game.get(pid);
+        if (fighter && phase === "fight" && ["intro", "fight"].includes(game.phase)) {
+          fighter.char = p.char; fighter.name = p.name; // never change sides or reset HP mid-round
+        }
+      } else game.releaseInput(pid);
+      if (phase === "lobby" && p.char) {
+        if (m.cue === "focus" && m.t === "focus" && oldChar !== p.char) playMenuSound("focus");
+        if (m.cue === "confirm" && p.ready && (!wasReady || oldTeam !== p.team || oldChar !== p.char)) {
+          p.readyUntil = performance.now() + 720;
+          playMenuSound("confirm");
+        }
       }
       renderLobby(); broadcast(); return;
     }
     if (!players.get(pid)?.ready) return;
     if (m.t === "start") { startFight(); return; }
-    if (phase !== "fight") return;
+    if (phase !== "fight" || game.phase !== "fight" || !game.get(pid) || game.get(pid).ko) return;
     if (m.t === "in") game.setInput(pid, m);
     else if (m.t === "jump") game.jump(pid);
     else if (m.t === "atk") game.attack(pid, m.a);
@@ -340,6 +441,7 @@ async function host(code) {
     const left = [];
     const right = [];
     for (const p of online) {
+      p.needsChoice = needsTurn(p) && !!p.char && p.team !== null;
       const side = (p.team === 0 || p.team === 1) ? (p.team === 0 ? "L" : "R") : (p.slot % 2 === 0 ? "L" : "R");
       (side === "L" ? left : right).push(p);
     }
@@ -364,19 +466,34 @@ async function host(code) {
     }
 
     const ready = readyRoster();
-    const picking = online.filter((p) => !p.ready);
-    $("#start").disabled = ready.length === 0;
-    $("#hint").textContent = ready.length === 0
-      ? (picking.length ? `${picking.length} brawler${picking.length === 1 ? " is" : "s are"} picking a fighter…` : "Waiting for brawlers… scan the QR code with a phone camera.")
-      : `${ready.length} ready${picking.length ? `, ${picking.length} still picking` : ""}. Press Start on the TV or any ready phone!`;
+    $(".cabinet-versus").hidden = !hasTwoTeams(ready);
+    const picking = online.filter((p) => !p.ready && !p.sitting);
+    const pending = waitingTurns();
+    const done = champion() !== null;
+    const mode = $("#seriesMode");
+    mode.hidden = game.round > 0 || replayRound;
+    mode.disabled = starting;
+    mode.setAttribute("aria-pressed", String(firstToTwo));
+    $("#start").disabled = starting || ready.length === 0 || pending.length > 0 || missingSide(ready);
+    $("#stagePick").disabled = starting;
+    $("#demoStart").disabled = starting;
+    setText($(".select-title .choose"), done ? "NEXT MATCH" : replayRound ? "RESTART ROUND" : turn ? "NEXT ROUND" : "PLAYER SELECT");
+    setText($("#start"), starting ? "Loading fighters..." : replayRound ? "Restart round " + (game.round + 1) : turn ? nextRoundName(game.round, done) : firstToTwo ? "Start match" : "Start the Brawl!");
+    $("#hint").textContent = pending.length
+      ? `On ${pending.map(p => PLAYER_COLORS[p.slot].label).join(", ")}: choose who plays next.`
+      : missingSide(ready) ? "First to 2 needs a player on each team."
+      : ready.length ? `${ready.length} ready${picking.length ? `, ${picking.length} still picking` : ""}.`
+      : picking.length ? "Choosing fighters." : "Scan to join.";
 
     if (lastWinner !== null && game.round > 0) {
       const mvp = game.fighters.filter((f) => !f.dummy).sort((a, b) => b.kos * 100 + b.dmgDealt - (a.kos * 100 + a.dmgDealt))[0];
+      const resultTitle = lastWinner < 0 ? "It's a draw!" : TEAMS[lastWinner].name + (done ? " wins the match!" : " wins!");
+      const seriesScore = firstToTwo ? '<p class="series-score">Candy Cane <b>' + game.score[0] + '</b> : <b>' + game.score[1] + '</b> Evergreen</p>' : "";
       $("#result").innerHTML = `<div class="res ${lastWinner >= 0 ? "team-" + lastWinner : ""}">
         ${mvp && mvp.char ? `<img src="/img/win/${mvp.char}.webp" alt="" />` : ""}
-        <div><p class="kicker">Round ${game.round}</p><h2>${lastWinner >= 0 ? TEAMS[lastWinner].name + " wins!" : "It's a draw!"}</h2>
-        ${mvp ? `<p>⭐ MVP: <b>${esc(mvp.name)}</b> — ${mvp.kos} KO${mvp.kos === 1 ? "" : "s"}, ${Math.round(mvp.dmgDealt)} damage</p>` : ""}</div></div>`;
-    }
+        <div><h2>${resultTitle}</h2>${seriesScore}
+        ${mvp ? `<p>MVP: <b>${esc(mvp.name)}</b> — ${mvp.kos} KO${mvp.kos === 1 ? "" : "s"}, ${Math.round(mvp.dmgDealt)} damage</p>` : ""}</div></div>`;
+    } else $("#result").replaceChildren();
   }
 
   let lastLive;
@@ -385,17 +502,60 @@ async function host(code) {
     const signature = JSON.stringify([game.phase, live]);
     if (onlyChanges && signature === lastLive) return;
     lastLive = signature;
-    net.send({ t: "state", phase, gphase: game.phase, round: game.round, score: game.score, winner: lastWinner, family: familyId, live,
-      players: [...players.values()].map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team, online: p.online, ready: !!p.ready, slot: p.slot })) });
+    net.send({ t: "state", phase, turn, gphase: game.phase, round: game.round, score: game.score, firstToTwo, replayRound, champion: champion(), needsTeams: missingSide(readyRoster()), winner: lastWinner, finish: game.finishReason, family: familyId, live,
+      players: [...players.values()].map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team, online: p.online, ready: !!p.ready, sitting: !!p.sitting, needsTurn: needsTurn(p), slot: p.slot })) });
   }
-  let frame, stateTimer, last, acc;
+  let frame, stateTimer, last, acc, starting = false;
 
-  function startFight() {
-    if (phase === "fight") return;
+  let demoActive = false;
+  $("#demoStart").onclick = (e) => {
+    if (starting || demoActive || phase !== "lobby") return;
+    playMenuSound("confirm", e);
+    demoActive = true;
+    const lobby=$("#lobby");lobby.classList.add("hidden");lobby.inert=true;
+    mountDemo({parent:app,roster:ROSTER,loadFighter:preloadFighter,onExit:()=>{
+      demoActive=false;lobby.inert=false;lobby.classList.remove("hidden");
+      renderLobby();$("#demoStart").focus();
+    }});
+  };
+
+  async function startFight() {
+    if(demoActive)return;
+    if (phase === "fight" || starting) return;
     const list = readyRoster();
-    if (!list.length) return;
-    unlockAudio();
-    phase = "fight"; lastWinner = null;
+    if (!list.length || waitingTurns().length || missingSide(list)) return;
+    const signature = (roster) => JSON.stringify(roster.map(p => [p.pid, p.char, p.team]));
+    const requested = signature(list), ids = [...new Set(list.map(p => p.char))];
+    const stage = STAGES[stageIndex], backdrop = loadStage(stage);
+    starting = true; renderLobby();
+    let timeout;
+    try {
+      // Drawing and contact use the same decoded sheet from the very first frame.
+      // Don't strand the party if a sheet is missing or the TV has a slow link.
+      await Promise.race([
+        Promise.all([...ids.map(id => preloadFighter(id, images)), backdrop.ready]),
+        new Promise(resolve => { timeout = setTimeout(resolve, 3500); }),
+      ]);
+    } finally {
+      clearTimeout(timeout); starting = false;
+    }
+    if (phase === "fight" || waitingTurns().length || requested !== signature(readyRoster())) {
+      renderLobby(); return;
+    }
+    for (const id of ids) if (!fightAtlas(id)) loadFallbackFighter(id, images);
+    const stageReady = backdrop.decoded;
+    images.stage = stageReady ? backdrop.image : originalStage.image;
+    game.stageId = stageReady ? stage.id : STAGES[0].id;
+    $("#arena").dataset.stage = game.stageId;
+    game.stageClockStart = game.time;
+    if (champion() !== null) { game.round = 0; game.score = [0, 0]; }
+    phase = "fight"; lastWinner = null; replayRound = false;
+    returning.clear();
+    for (const p of list) returning.add(p.pid);
+    // Checkpoint completed rounds and reserve a fresh ticket. Refreshing the TV
+    // restarts the interrupted round, never its score or the old seat consent.
+    if (firstToTwo) saveBreak(true);
+    else { try { sessionStorage.removeItem(breakKey); } catch {} }
     $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden");
     last = performance.now(); acc = 0;
     frame = requestAnimationFrame(loop);
@@ -406,12 +566,31 @@ async function host(code) {
   function backToLobby() {
     cancelAnimationFrame(frame); clearInterval(stateTimer);
     phase = "lobby"; game.phase = "idle";
+    for (const p of players.values()) {
+      if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
+    }
     $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
     renderLobby(); broadcast();
   }
-  $("#start").onclick = () => { unlockAudio(); startFight(); };
-  $("#fs").onclick = () => { unlockAudio(); document.documentElement.requestFullscreen?.().catch(() => {}); };
-  document.addEventListener("click", unlockAudio, { once: true });
+  $("#stagePick").onclick = (e) => {
+    if (phase !== "lobby" || starting) return;
+    playMenuSound("focus", e);
+    stageIndex = (stageIndex + 1) % STAGES.length;
+    const stage = STAGES[stageIndex];
+    setText($("#stagePick span"), stage.label);
+    $("#stagePick").setAttribute("aria-label", `Arena: ${stage.label}. Choose next arena`);
+    try { sessionStorage.setItem(stageKey, stage.id); } catch {}
+    paintArenaPreview();
+  };
+  $("#seriesMode").onclick = (e) => {
+    if (phase !== "lobby" || starting || game.round > 0 || replayRound) return;
+    firstToTwo = !firstToTwo;
+    try { sessionStorage.setItem(seriesKey, firstToTwo ? "on" : "off"); } catch {}
+    playMenuSound("focus", e); renderLobby(); broadcast();
+  };
+  $("#start").onclick = (e) => { playMenuSound("confirm", e); startFight(); };
+  $("#fs").onclick = (e) => { playMenuSound("tap", e); document.documentElement.requestFullscreen?.().catch(() => {}); };
+  document.addEventListener("click", unlockAudio, { capture: true });
 
   function fit() {
     const s = Math.min(innerWidth / W, innerHeight / H);
@@ -430,13 +609,6 @@ async function host(code) {
 }
 
 // --------------------------------------------------------------------------- phone
-const ICON = {
-  lp: `<svg viewBox="0 0 64 48"><rect x="4" y="14" width="12" height="22" rx="5" fill="#fff"/><ellipse cx="36" cy="26" rx="20" ry="17" fill="#e8364a" stroke="#6b0715" stroke-width="3"/><ellipse cx="30" cy="10" rx="8" ry="6" fill="#e8364a" stroke="#6b0715" stroke-width="3"/></svg>`,
-  lk: `<svg viewBox="0 0 64 48"><path d="M6 12h26q18 2 22 14q8-4 6-14q8 18-12 26H6z" fill="#22a35a" stroke="#063d1d" stroke-width="3"/><rect x="3" y="9" width="10" height="30" rx="4" fill="#e8364a"/><circle cx="60" cy="11" r="5" fill="#ffcf33"/></svg>`,
-};
-ICON.hp = ICON.lp.replace(/#e8364a/g, "#ff1f3d").replace("<svg", '<svg class="glow"');
-ICON.hk = ICON.lk.replace(/#22a35a/g, "#0f8f45").replace("<svg", '<svg class="glow"');
-
 async function phone(code) {
   document.body.className = "page-phone";
   app.innerHTML = `${SNOW}<main class="phone-pick"><h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1><p class="room">Opening room <b>${code}</b>…</p></main>`;
@@ -452,28 +624,70 @@ async function phone(code) {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(profileKey)); } catch {}
   if (!saved && localStorage.getItem("jb.room") === code) {
-    saved = { name: localStorage.getItem("jb.name"), char: localStorage.getItem("jb.char"), team: localStorage.getItem("jb.team") };
+    saved = { char: localStorage.getItem("jb.char"), team: localStorage.getItem("jb.team") };
   }
   const char = inFamily(saved?.char, familyId) ? saved.char : null;
-  const me = { name: String(saved?.name || "").slice(0, 14), char, team: char && [0, 1, "0", "1"].includes(saved?.team) ? Number(saved.team) : null };
+  const me = { char, team: char && [0, 1, "0", "1"].includes(saved?.team) ? Number(saved.team) : null };
+  me.turn = String(saved?.turn || "");
+  me.sitting = saved?.sitting === true;
   let state = null, view = "pick", impactFeedback;
+  const self = () => state?.players?.find(p => p.pid === pid);
+  const liveSelf = () => state?.live?.find(p => p.pid === pid);
+  const canFight = () => view === "pad" && state?.phase === "fight" && state.gphase === "fight" && !!liveSelf() && !liveSelf().ko && !!self()?.ready;
+  const badge = (label) => `<p class="mode-badge"><i aria-hidden="true"></i><span id="modeLabel">${label}</span><b class="seat-label"></b></p>`;
+  function updateSeat() {
+    const label = $(".seat-label"), p = self();
+    if (label) setText(label, p && PLAYER_COLORS[p.slot] ? PLAYER_COLORS[p.slot].label : "");
+  }
+  function newPlayer(e) {
+    if (e) playMenuSound("tap", e);
+    releaseKeys();
+    Object.assign(me, { char: null, team: null, sitting: false, turn: state?.turn || "" });
+    saveSelection(); renderPick(); scrollTo(0, 0);
+  }
+  function sitOut(e) {
+    if (!state || state.phase !== "lobby") return;
+    if (e) playMenuSound("back", e);
+    releaseKeys();
+    Object.assign(me, { char: null, team: null, sitting: true, turn: state.turn || "" });
+    saveSelection(); renderBench(); scrollTo(0, 0);
+  }
+  function renderBench() {
+    stopActionCycle($("#phone-feat"));
+    view = "bench";
+    app.innerHTML = `<main class="phone-team seat-bench">${badge("WATCHING")}
+      <h2>Cheer from the sidelines!</h2><p>This phone is sitting out. You can pick a fighter for the next round any time.</p>
+      <button id="rejoin" class="btn btn-gold">Pick a fighter</button></main>`;
+    updateSeat();
+    $("#rejoin").onclick = newPlayer;
+  }
+  function refreshPickHelp() {
+    const help = $("#pickHelp"), sit = $("#pickSit");
+    if (help) {
+      const note = state?.phase === "fight" ? (liveSelf() ? "This phone keeps its spot." : "Picking for the next round.") : "";
+      setText(help, note);
+      help.hidden = !note;
+    }
+    if (sit) sit.hidden = !(state?.phase === "lobby" && self()?.needsTurn);
+  }
   const keys = { l: false, r: false };
   const net = connect(`/ws/${code}?role=player&pid=${encodeURIComponent(pid)}`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
     if (!ok) { releaseKeys(); receiveState(null); }
   });
 
-  function syncSelection() {
-    net.send({ t: me.team === null ? "focus" : "join", ...me, ready: me.team !== null });
+  function syncSelection(cue) {
+    net.send({ t: me.team === null ? "focus" : "join", ...me, ready: me.team !== null, cue });
   }
-  function saveSelection() {
+  function saveSelection(cue) {
     localStorage.setItem(profileKey, JSON.stringify(me));
-    syncSelection();
+    syncSelection(cue);
   }
   function receiveState(next) {
     state = next;
     if (view === "pad") updatePad();
     if (view === "team") updateTeams();
+    updateSeat(); refreshPickHelp();
   }
   function sendKeys() { net.send({ t: "in", ...keys }); }
   function releaseKeys() {
@@ -487,7 +701,7 @@ async function phone(code) {
     if (m.t === "state") receiveState(m);
     else if (m.t === "welcome") syncSelection();
     else if (m.t === "buzz" || m.t === "landed") {
-      if (view !== "pad") return;
+      if (view !== "pad" || state?.phase !== "fight" || !liveSelf()) return;
       const landed = m.t === "landed";
       const el = landed ? $(".pad-top img") : $(".pad");
       const color = landed ? "#ffcf33" : "#ff5568";
@@ -510,37 +724,50 @@ async function phone(code) {
       <div class="feat-spr-slot"></div>
       <span class="action-name"></span>
     </div>
-    <div class="phone-feat-meta"><b>${esc(c.name)}</b><span>✨ ${esc(c.special)}</span></div>`;
+    <div class="phone-feat-meta"><b>${esc(c.name)}</b><span>${esc(c.special)}</span></div>`;
     startActionCycle(box, charId, 2);
   }
 
   function renderPick() {
     stopActionCycle($("#phone-feat"));
     view = "pick";
-    app.innerHTML = `${SNOW}<main class="phone-pick">
-      <h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1>
-      <p class="room"><span class="family-tag family-${familyId}">${esc(family.name)}</span> · Room <b>${code}</b></p>
-      <label class="name"><span>Your name (optional)</span><input id="name" maxlength="14" value="${esc(me.name)}" placeholder="e.g. Grandma Sue" /></label>
-      <div class="phone-feat ${me.char ? "" : "empty"}" id="phone-feat"></div>
-      <h2>Pick your fighter</h2>
-      <div class="pick-grid">${ROSTER.map((c) => tileHtml(c, { eager: false, scale: 1, extraClass: `pick${me.char === c.id ? " sel" : ""}` })).join("")}</div>
+    app.innerHTML = `<main class="phone-pick retro-picker">${LIGHTS}${SNOW}
+      ${badge("MENU")}
+      <p class="room"><span class="family-tag family-${familyId}">${esc(family.name)}</span> <b aria-label="Room code ${code}">${code}</b></p>
+      <h2>Player select</h2><p class="menu-help" id="pickHelp" hidden></p>
+      <div class="pick-grid">${ROSTER.map((c, i) => tileHtml(c, { eager: i < 8, extraClass: `pick${me.char === c.id ? " sel" : ""}`, pressed: me.char === c.id })).join("")}</div>
       <div class="pick-bar">
+        <div class="phone-feat ${me.char ? "" : "empty"}" id="phone-feat"></div>
+        <button type="button" class="text-btn" id="pickSit" hidden>Sit this round out</button>
         <button class="btn btn-gold big" id="choose" ${me.char ? "" : "disabled"}>${me.char ? `Choose ${esc(BY_ID[me.char].name)}` : "Tap a fighter"}</button>
       </div>
     </main>`;
-    wireLazyTiles(app);
+    updateSeat(); refreshPickHelp(); $("#pickSit").onclick = sitOut;
     if (me.char) paintPhoneFeat(app, me.char);
-    $("#name").oninput = (e) => { me.name = e.target.value; saveSelection(); };
-    app.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
+    app.querySelectorAll(".pick").forEach((b) => (b.onclick = (e) => {
+      if (me.char === b.dataset.id) return;
+      playMenuSound("focus", e);
       me.char = b.dataset.id;
-      app.querySelectorAll(".pick").forEach((x) => x.classList.toggle("sel", x === b));
+      app.querySelectorAll(".pick").forEach((x) => {
+        x.classList.toggle("sel", x === b);
+        x.setAttribute("aria-pressed", x === b);
+      });
       const btn = $("#choose");
       btn.disabled = false;
       btn.textContent = `Choose ${BY_ID[me.char].name}`;
       paintPhoneFeat(app, me.char);
-      saveSelection();
+      // A selected portrait under the sticky confirmation strip should remain in view.
+      requestAnimationFrame(() => {
+        const rail = $(".retro-picker .pick-bar");
+        if (!b.isConnected || !rail) return;
+        const tile = b.getBoundingClientRect(), footer = rail.getBoundingClientRect();
+        if (footer.top > 0 && tile.right > footer.left && tile.left < footer.right && tile.bottom > footer.top) {
+          scrollBy(0, tile.bottom - footer.top + 3);
+        }
+      });
+      saveSelection("focus");
     }));
-    $("#choose").onclick = () => { if (me.char) renderTeam(); };
+    $("#choose").onclick = (e) => { if (me.char) { playMenuSound("confirm", e); renderTeam(); } };
   }
 
   function renderTeam() {
@@ -548,18 +775,18 @@ async function phone(code) {
     view = "team";
     const c = BY_ID[me.char];
     app.innerHTML = `${SNOW}<main class="phone-team">
+      ${badge("MENU")}
       <div class="phone-feat" id="phone-feat"></div>
-      <h2>${me.name.trim() && me.name.trim() !== c.name ? `${esc(me.name.trim())} as ` : ""}${esc(c.name)}</h2>
-      <p class="spname">Special: <b>${esc(c.special)}</b></p><p class="spdesc">${esc(c.desc)}</p>
+      <p class="spdesc">${esc(c.desc)}</p>
       <h2>Choose your team</h2>
       <p id="team-note" hidden></p>
-      <div class="team-pick">${TEAMS.map((t) => `<button class="tbtn team-${t.id}" data-t="${t.id}"><b>${t.name}</b><small></small></button>`).join("")}</div>
-      <button class="btn btn-ghost" id="back">← Different fighter</button>
+      <div class="team-pick">${TEAMS.map((t) => `<button class="tbtn team-${t.id}" data-t="${t.id}">${pixel(t.id === 0 ? "cane" : "fir")}<b>${t.name}</b><small></small></button>`).join("")}</div>
+      <button class="btn btn-ghost" id="back">${pixel("back")} Different fighter</button>
     </main>`;
     paintPhoneFeat(app, me.char);
-    updateTeams();
-    app.querySelectorAll(".tbtn").forEach((b) => (b.onclick = () => { me.team = Number(b.dataset.t); saveSelection(); renderPad(); }));
-    $("#back").onclick = renderPick;
+    updateSeat(); updateTeams();
+    app.querySelectorAll(".tbtn").forEach((b) => (b.onclick = (e) => { playMenuSound("confirm", e); me.team = Number(b.dataset.t); me.turn = state?.turn || ""; me.sitting = false; saveSelection("confirm"); renderPad(); scrollTo(0, 0); }));
+    $("#back").onclick = (e) => { playMenuSound("back", e); renderPick(); };
   }
 
   function updateTeams() {
@@ -578,28 +805,39 @@ async function phone(code) {
     stopActionCycle($("#phone-feat"));
     view = "pad"; wakeLock();
     const c = BY_ID[me.char]; const t = TEAMS[me.team];
-    app.innerHTML = `<main class="pad team-${me.team}">
+    app.innerHTML = `<main class="pad team-${me.team}" data-mode="menu">
+      ${badge("MENU · LOBBY")}
       <header class="pad-top">
         <img src="${face(c.id)}" alt="" />
-        <div class="who"><b>${esc(me.name || c.name)}</b><span>${t.name}</span>
+        <div class="who"><b>${esc(c.name)}</b><span>${t.name}</span>
           <div class="bars"><i class="hp"><em id="hp" style="width:100%"></em></i><i class="mt"><em id="mt" style="width:30%"></em></i></div></div>
         <button class="btn btn-ghost sm" id="change">Switch player</button>
       </header>
-      <div class="status" id="status">Connecting…</div>
-      <button class="btn btn-gold big start hidden" id="startBtn">▶ Start the Brawl!</button>
-      <div class="controls">
-        <div class="dpad">
-          <button class="k left" data-k="l" aria-label="Left">◀</button>
-          <button class="k up" data-j="1" aria-label="Jump">▲</button>
-          <button class="k right" data-k="r" aria-label="Right">▶</button>
+      <div class="status" id="status" role="status">Connecting.</div>
+      <p class="pad-series" id="padSeries" hidden></p>
+      <section class="pad-menu" id="menuPanel">
+        <h2 id="menuTitle"></h2><p id="menuHelp"></p>
+        <div class="turn-actions" id="turnActions" hidden>
+          <button id="passTurn" class="btn btn-gold">Pick a new fighter</button>
+          <button id="keepTurn" class="btn btn-ghost">Keep my fighter</button>
+          <button id="sitTurn" class="text-btn">Sit this round out</button>
+        </div>
+        <button class="btn btn-gold start hidden" id="startBtn">Start round 1</button>
+      </section>
+      <div class="controls" id="controls" hidden inert>
+        <div class="dpad" role="group" aria-label="Move">
+          <button class="k left" data-k="l" aria-label="Left">${pixel("back")}<b>Left</b></button>
+          <button class="k up" data-j="1" aria-label="Jump">${pixel("jump")}<b>Jump</b></button>
+          <button class="k right" data-k="r" aria-label="Right">${pixel("forward")}<b>Right</b></button>
         </div>
         <button class="special" id="sp" data-a="sp"><span class="fill" id="spfill"></span><b>SPECIAL</b><small>${esc(c.special)}</small></button>
-        <div class="atk">
-          ${["lp", "hp", "lk", "hk"].map((a) => `<button class="a a-${a}" data-a="${a}">${ICON[a]}<b>${MOVES[a].label}</b></button>`).join("")}
+        <div class="atk" role="group" aria-label="Attack">
+          ${["lp", "hp", "lk", "hk"].map((a) => `<button class="a a-${a}" data-a="${a}">${pixel(a.endsWith("p") ? "mitten" : "boot")}<b>${MOVES[a].label}</b></button>`).join("")}
         </div>
       </div>
     </main>`;
     const press = (el, down) => {
+      if (down && !canFight()) return;
       el.classList.toggle("on", down);
       if (el.dataset.k) { keys[el.dataset.k] = down; sendKeys(); }
       else if (down && el.dataset.j) net.send({ t: "jump" });
@@ -610,13 +848,36 @@ async function phone(code) {
       const up = (e) => { e.preventDefault(); if (el.classList.contains("on")) press(el, false); };
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("lostpointercapture", up);
       el.addEventListener("contextmenu", (e) => e.preventDefault());
+      // Enter/Space mirror a finger press, including held movement.
+      el.addEventListener("keydown", e => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(el, true); } });
+      el.addEventListener("keyup", e => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); press(el, false); } });
+      el.addEventListener("blur", () => { if (el.classList.contains("on")) press(el, false); });
     });
     $("#change").onclick = () => {
-      releaseKeys();
-      Object.assign(me, { name: "", char: null, team: null });
-      saveSelection(); renderPick(); scrollTo(0, 0);
+      if (!state || state.gphase === "over") return;
+      if (canFight()) {
+        const prompt = document.createElement("dialog");
+        prompt.className = "swap-dialog";
+        prompt.innerHTML = `<h2>Switch during this fight?</h2><p>The new player takes over this fighter’s health and team.</p>
+          <button class="btn btn-gold" id="stayInFight" autofocus>Keep playing</button>
+          <button class="btn btn-ghost" id="switchNow">Switch player</button>`;
+        releaseKeys();
+        app.append(prompt); prompt.showModal();
+        prompt.onclose = () => prompt.remove();
+        $("#stayInFight").onclick = () => prompt.close();
+        $("#switchNow").onclick = () => { prompt.close(); if (state?.gphase !== "over") newPlayer(); };
+      } else newPlayer();
     };
-    $("#startBtn").onclick = () => net.send({ t: "start" });
+    $("#passTurn").onclick = newPlayer;
+    $("#keepTurn").onclick = (e) => {
+      if (!state?.turn || state.phase !== "lobby") return;
+      playMenuSound("confirm", e);
+      me.turn = state.turn; saveSelection("confirm"); updatePad();
+    };
+    $("#sitTurn").onclick = sitOut;
+    $("#startBtn").onclick = (e) => {
+      if (state?.phase === "lobby" && self()?.ready && !state.needsTeams && !state.players.some(p => p.needsTurn)) { playMenuSound("confirm", e); net.send({ t: "start" }); }
+    };
     updatePad();
   }
 
@@ -626,45 +887,94 @@ async function phone(code) {
     const meLive = state?.live?.find((p) => p.pid === pid);
     const team = meLive?.team ?? me.team;
     const fighter = BY_ID[meLive?.char || me.char];
-    const name = meLive?.name || me.name.trim() || fighter.name;
     const img = $(".pad-top img");
     if (img.getAttribute("src") !== face(fighter.id)) img.src = face(fighter.id);
-    setText($(".who b"), name === fighter.name ? name : `${name} as ${fighter.name}`);
+    setText($(".who b"), fighter.name);
     setText($(".who span"), TEAMS[team].name + (team !== me.team ? ` · ${TEAMS[me.team].short} next round` : ""));
     $(".pad").classList.toggle("team-0", team === 0);
     $(".pad").classList.toggle("team-1", team === 1);
     setText($("#sp small"), fighter.special);
-    const ready = (state?.players || []).filter((p) => p.online && p.ready);
-    startBtn.classList.toggle("hidden", state?.phase !== "lobby" || !ready.some((p) => p.pid === pid));
-    let status;
-    if (!state) status = "Waiting for the TV…";
-    else if (state.phase === "lobby") {
-      status = state.winner !== null && state.winner !== undefined && state.round > 0
-        ? (state.winner < 0 ? "Draw! Ready for another round?" : `${TEAMS[state.winner].name} won round ${state.round}! Again?`)
-        : `${ready.length} brawler${ready.length === 1 ? "" : "s"} ready. Start when everyone's in!`;
-    } else {
-      if (!meLive) status = "You'll jump in next round! Cheer them on 🎉";
-      else if (state.gphase === "over") status = state.winner < 0 ? "Draw!" : state.winner === team ? "YOUR TEAM WINS! 🎄" : "So close! Next round!";
-      else if (meLive.ko) status = "K.O.! Cheer for your team! ❄️";
-      else if (state.gphase === "intro") status = "Get ready…";
-      else status = "FIGHT!";
-    }
-    setText(s, status);
+    const ready = (state?.players || []).filter(p => p.online && p.ready);
+    const pending = (state?.players || []).filter(p => p.needsTurn);
+    const mine = self(), inLobby = state?.phase === "lobby";
+    // The TV, not cached phone storage, decides whether this seat still owes
+    // a choice (including a picker finishing during the results animation).
+    const handoff = !!(inLobby && mine?.needsTurn);
+    const active = canFight();
+    const mode = active ? "fight" : handoff ? "handoff" : "menu";
+    const pad = $(".pad"), controls = $("#controls");
+    if (!active && !controls.hidden) releaseKeys();
+    pad.dataset.mode = mode;
+    controls.hidden = !active; controls.inert = !active;
+    if (!active) $(".swap-dialog[open]")?.close();
+    $("#menuPanel").hidden = active;
+    $(".bars").hidden = !active;
+    $("#turnActions").hidden = !handoff;
+    $("#change").hidden = !state || handoff || state.gphase === "over" || (state.phase === "fight" && (!meLive || meLive.ko || state.gphase !== "fight"));
+    startBtn.classList.toggle("hidden", !inLobby || !mine?.ready);
+    const matchOver = state?.champion === 0 || state?.champion === 1;
+    const series = $("#padSeries");
+    series.hidden = !state?.firstToTwo || active;
+    if (state?.firstToTwo && !active) setText(series, "Candy Cane " + state.score[0] + " : " + state.score[1] + " Evergreen");
+    startBtn.disabled = pending.length > 0 || !!state?.needsTeams;
+    setText(startBtn, matchOver ? "New match" : state?.replayRound ? "Restart round " + (state.round + 1) : state?.firstToTwo && !state.round ? "Start match" : "Start round " + ((state?.round || 0) + 1));
+    const label = active ? `IN GAME · ROUND ${state.round}` : handoff ? (matchOver ? "NEXT MATCH · HANDOFF" : "NEXT ROUND · HANDOFF") :
+      !state ? "CONNECTING" : inLobby ? "MENU · LOBBY" : state.gphase === "over" ? (matchOver ? "MATCH OVER" : "ROUND OVER") :
+      !meLive || meLive.ko ? "WATCHING" : `GET READY · ROUND ${state.round}`;
+    setText($("#modeLabel"), label); updateSeat();
+    let status = "", title = "", help = "";
+    if (!state) { title = "Waiting for the TV"; help = "Keep this phone open. Your buttons will appear when the fight starts."; }
+    else if (inLobby && handoff) {
+      status = state.winner == null ? "" : state.winner < 0 ? "Round " + state.round + ": draw!" : TEAMS[state.winner].short + " won round " + state.round + "!";
+      if (matchOver) status = TEAMS[state.champion].short + " won the match!";
+      if (state.replayRound) status = "TV reconnected. Restart round " + (state.round + 1) + ".";
+      title = "Who’s playing next?";
+      help = "Pass the phone or keep it. Choose below.";
+      setText($("#keepTurn"), `Keep playing as ${fighter.name}`);
+    } else if (inLobby) {
+      status = `${ready.length} brawler${ready.length === 1 ? "" : "s"} ready`;
+      title = mine?.ready ? "You’re ready!" : "Joining the lobby…";
+      help = pending.length ? `Waiting for ${pending.map(p => PLAYER_COLORS[p.slot].label).join(", ")} to pick, keep playing, or sit out.` :
+        state.needsTeams ? "First to 2 needs a player on each team. Switch player to pick the other team." :
+        "When everyone’s ready, tap Start. Your fight buttons appear after the countdown.";
+    } else if (state.gphase === "over") {
+      status = state.winner < 0 ? "Draw!" : !meLive ? `${TEAMS[state.winner].short} wins!` : state.winner === team ? "YOUR TEAM WINS!" : "So close! Next round!";
+      if (matchOver) status = TEAMS[state.champion].short + " wins the match!";
+      title = matchOver ? "Match complete" : state.finish === "time" ? "Time up" : state.finish === "ko" ? "K.O." : "Round complete"; help = meLive ? "Next: pass this phone or keep playing. Choose after the results." : "Your fighter is lined up for the next round.";
+    } else if (!meLive || meLive.ko) {
+      status = meLive ? "K.O.! Cheer for your team!" : "You’ll play next round!";
+      title = "Watch the TV"; help = meLive ? "When this round ends, you can pass the phone or play again." : "Your fighter is ready for the next round.";
+    } else if (!active) { status = "Get ready."; title = "Eyes on the TV!"; help = "When the countdown ends, hold the arrows to move and tap a move to attack."; }
+    else status = "FIGHT!";
+    setText(s, status); setText($("#menuTitle"), title); setText($("#menuHelp"), help);
     const meter = meLive?.meter ?? 30;
     $("#hp").style.width = `${meLive?.hp ?? 100}%`;
     $("#mt").style.width = `${meter}%`;
     $("#spfill").style.height = `${meter}%`;
     $("#sp").classList.toggle("ready", meter >= 100);
+    setText($("#sp b"), meter >= 100 ? "SPECIAL READY!" : `SPECIAL ${meter}%`);
+    $("#sp").disabled = !active || meter < 100;
   }
 
-  if (me.team !== null) renderPad();
+  if (me.sitting) renderBench();
+  else if (me.team !== null) renderPad();
   else renderPick();
 }
 
 // --------------------------------------------------------------------------- router
 const path = location.pathname;
 let m;
-if (path === "/solo" || path === "/solo/") mountSolo({ Game, loadFighter: preloadFighter, unlockAudio });
+if (path === "/solo" || path === "/solo/") mountSolo({Game,loadFighter:preloadFighter,unlockAudio});
 else if ((m = path.match(/^\/host\/([A-Za-z]{4})\/?$/))) host(m[1].toUpperCase());
 else if ((m = path.match(/^\/join\/([A-Za-z]{4})\/?$/))) phone(m[1].toUpperCase());
+else if (/^\/(demo)\/?$/.test(path)) {
+  document.body.className="page-attract";
+  const start=()=>{
+    // Unlocking here would create audio without a gesture; demo entered from
+    // the room keeps that room's opted-in audio. Direct demo can stay silent.
+    const roster=[...new Map(FAMILY_IDS.flatMap(rosterFor).map(c=>[c.id,c])).values()];
+    mountDemo({parent:app,roster,loadFighter:preloadFighter,onExit:()=>location.assign("/")});
+  };
+  start();
+}
 else landing();

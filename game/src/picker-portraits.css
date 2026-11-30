@@ -1,0 +1,35 @@
+/* Shared artwork treatment for the TV and handheld rosters. Only paint moves;
+   the portrait grid, focus ring and pointer hitboxes never change geometry. */
+:is(#char-grid,.pick-grid) .char-tile .tile-art {
+  isolation: isolate; position: relative; overflow: hidden;
+  background-color: var(--portrait-shade,#242b43);
+}
+:is(#char-grid,.pick-grid) .char-tile .tile-art::before {
+  content: ""; position: absolute; z-index: -1; inset: -12%;
+  background:
+    radial-gradient(ellipse at 39% 28%, color-mix(in srgb,var(--portrait-accent,#a3b6dc) 45%, transparent), transparent 60%),
+    linear-gradient(151deg,var(--portrait-bg,#394a6d) 15%,var(--portrait-shade,#242b43) 85%);
+  animation: portrait-drift 30s ease-in-out var(--portrait-phase,0s) infinite alternate;
+  pointer-events: none;
+}
+:is(#char-grid,.pick-grid) .char-tile .tile-portrait {
+  object-fit: contain; object-position: center bottom; image-rendering: auto;
+  transform-origin: 50% 88%;
+}
+:is(#char-grid,.pick-grid) .char-tile.soon .tile-portrait { padding: 0; }
+:is(#char-grid,.pick-grid) .char-tile:is(.sel,.is-picked) .tile-portrait {
+  animation: portrait-select 220ms cubic-bezier(.2,.65,.35,1) both;
+}
+@keyframes portrait-drift {
+  from { transform: translate(-4%,-3%) scale(1.04); }
+  to { transform: translate(5%,4%) scale(1.14); }
+}
+@keyframes portrait-select {
+  from { transform: scale(1); }
+  58% { transform: scale(1.075); }
+  to { transform: scale(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#char-grid,.pick-grid) .char-tile .tile-art::before,
+  :is(#char-grid,.pick-grid) .char-tile:is(.sel,.is-picked) .tile-portrait { animation: none; }
+}

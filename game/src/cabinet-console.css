@@ -1,0 +1,109 @@
+
+/* Console select: the stage IS the screen. Everything else sits in front of it. */
+.host #lobby.retro-select {background:#141a2f;}
+.host #lobby.retro-select::before {display:none;}
+.host #lobby.retro-select .cabinet-window {
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  padding:0;margin:0;border:0;z-index:-1;display:block;
+  filter:none;clip-path:none;background:#111930;
+}
+.host #lobby.retro-select .cabinet-window canvas {object-position:center 62%;opacity:.98;}
+.host #lobby.retro-select .cabinet-window::after {
+  border:0;box-shadow:none;
+  background:
+    linear-gradient(0deg,#0a1026 2%,#0a1026f2 19%,#0c102ac2 33%,#0b14222a 62%,#0d112469 86%,#0b1026cf 100%),
+    linear-gradient(102deg,#341328c9 0%,#4623386b 26%,transparent 41% 59%,#0d302b74 78%,#0c2e2cc4 100%);
+}
+.host #lobby.retro-select .cabinet-versus {
+  position:absolute;z-index:1;left:50%;top:42%;transform:translate(-50%,-50%) skewX(-10deg);
+  font-size:clamp(48px,9.2vw,153px);line-height:.9;padding:0;margin:0;
+  border:0;background:none;letter-spacing:-.08em;
+  color:#ffcf78;-webkit-text-stroke:2px #763c4b;
+  text-shadow:0 .025em #ffefbc,0 .065em #ac543e,0 .105em #3c1b30,0 .145em #1a1730,0 .18em 14px #070c21;
+}
+.host #lobby.retro-select .featured-col > .feat {overflow:visible;}
+.host #lobby.retro-select .featured-col .feat-stage .hatch-spr {
+  filter:drop-shadow(0 1px #11172a) drop-shadow(0 6px 5px #070b1dbb);
+}
+.host #lobby.retro-select .featured-col {
+  padding-bottom:clamp(13px,2.4vh,28px); overflow-x:hidden;
+}
+.host #lobby.retro-select .featured-col .feat-who b {
+  text-shadow:2px 3px #262031,3px 5px #0e1223;
+}
+.host #lobby.retro-select .featured-col::before {
+  border-top:0; padding-block:5px 4px;
+  background:linear-gradient(96deg,#6e2c46,#351d37);
+  box-shadow:inset 0 1px #e2a197;
+}
+.host #lobby.retro-select .featured-col.right::before {
+  background:linear-gradient(264deg,#23634e,#182f39);box-shadow:inset 0 1px #a3e2bc;
+}
+.host #lobby.retro-select .select-title .choose {
+  font-size:clamp(22px,3.8vw,68px);color:#fff0b5;-webkit-text-stroke:1px #75454b;
+  text-shadow:0 2px #cf8054,0 5px #6c354b,0 7px #181426;
+}
+.host #lobby.retro-select .select-mid {gap:8px;padding-bottom:1px;}
+.host #lobby.retro-select .char-grid {
+  padding:0;gap:2px;border:0;background:#0c101e;
+  box-shadow:0 0 0 2px #d2a16a,0 6px #060d22;
+}
+.host #lobby.retro-select .char-grid .char-tile {border-color:#aa95ac;}
+.host #lobby.retro-select .char-grid .char-tile.is-picked {
+  border-color:#ffe7a4; z-index:1; box-shadow:inset 0 0 0 2px #ffe2a0,0 0 0 1px #ffe2a0;
+}
+.host #lobby.retro-select .select-dock .btn-ghost {background:#211c36c9;border-top-color:#e6c387;box-shadow:none;}
+.host #lobby.retro-select .select-dock #seriesMode[aria-pressed="true"] {background:#efbf72;color:#240d25;}
+@media (max-width:760px) {
+  .host #lobby.retro-select .cabinet-versus {top:30%;font-size:46px;}
+  .host #lobby.retro-select .featured-col {padding-bottom:0;}
+}
+@media (max-width:680px) {
+  .host #lobby.retro-select .cabinet-versus {display:none;}
+}
+
+/* Console control surface: quiet upper chassis, tactile lower deck. */
+.pad.team-0,.pad.team-1 {
+  background:
+    linear-gradient(127deg,#514c7c40 0 29%,transparent 29% 71%,#6e3e6445 71%),
+    linear-gradient(180deg,#1a233a,#12172d 67%,#18162d);
+}
+.pad[data-mode="fight"] .cabinet-decal {display:none;}
+.pad[data-mode="fight"] .controls {
+  background:linear-gradient(121deg,#33304f,#221e37 55%,#191f36);
+  box-shadow:inset 0 2px #ae94a280,inset 0 -2px #0d0b1c;
+  border-block:1px solid #6f5b77;padding:7px 5px;
+}
+.pad .controls .atk .a {
+  border-radius:50%; aspect-ratio:1; max-width:110px; width:100%; align-self:end;justify-self:center;
+  border-width:2px;box-shadow:inset 0 3px #ffffff42,0 5px #110e24;
+}
+.pad .controls .atk :is(.a-hp,.a-hk) {
+  border-color:#f6d490;box-shadow:inset 0 3px #ffffff4a,0 5px #110e24;
+}
+.pad .controls .atk .pixel-icon {height:min(30px,36%);}
+.pad .controls .dpad .k {border-color:#a3a6c2;box-shadow:inset 0 3px #ffffff2b,0 4px #141227;}
+.pad[data-mode="handoff"] .pad-menu {
+  border:0;border-block:1px solid #d6a66eb3; border-radius:0;box-shadow:none;
+  background:linear-gradient(100deg,transparent,#32233d8c 18% 82%,transparent);
+}
+.pad[data-mode="handoff"] .pad-menu h2 {
+  color:#ffdf9a;text-shadow:0 2px #a75944,0 4px #291730;
+}
+.pad[data-mode="handoff"] .turn-actions .btn {clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);}
+@media (orientation:portrait) {
+  .pad[data-mode="fight"] .controls {flex:0 0 auto;margin-top:auto; min-height:0;}
+  .pad[data-mode="fight"] .controls :is(.k,.a) {height:clamp(53px,10.7vh,92px);}
+}
+@media (orientation:landscape) {
+  .pad .controls .atk .a {aspect-ratio:auto;max-width:none;width:100%;height:100%;border-radius:clamp(12px,4vw,28px);}
+}
+@media (orientation:landscape) and (max-height:275px) {
+  .pad[data-mode="fight"] .controls {padding:2px 4px;}
+}
+
+
+
+.host #lobby.retro-select .feat.is-ready .ready-stamp {font-size:clamp(12px,1.3vw,27px);border-color:#f3c775;background:#21152f;color:#ffdfa1;}
+.host #lobby.retro-select .feat[data-lock-cue="accepted"] .ready-stamp {background:#ffdb8d;color:#220f26;box-shadow:0 0 0 2px #452641;}
+.host #lobby.retro-select .hint {text-shadow:0 2px #0c1221;}

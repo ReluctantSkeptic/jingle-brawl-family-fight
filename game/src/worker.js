@@ -120,7 +120,11 @@ export class Room {
         if (msg?.t === "ping") { try { server.send(JSON.stringify({ t: "pong", n: msg.n })); } catch {} return; }
         if (!PLAYER_MESSAGES.has(msg?.t)) return;
         msg.pid = pid;
-        if (msg.t === "join" || msg.t === "focus") player.selection = msg;
+        if (msg.t === "join" || msg.t === "focus") {
+          // Menu cues are live gestures, not part of reconnect state.
+          const { cue, ...selection } = msg;
+          player.selection = selection;
+        }
         else if (msg.t === "leave") player.selection = null;
         this.sendHost(msg);
       });

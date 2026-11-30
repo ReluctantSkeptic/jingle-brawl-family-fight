@@ -1,0 +1,43 @@
+
+.host #lobby.retro-select .select-dock #seriesMode[hidden] { display: none; }
+.host #lobby.retro-select .select-dock #seriesMode[aria-pressed="true"] {
+  border-color:#ffe6aa; color:#241a29; background:#e7b666; box-shadow:inset 0 2px #ffe8af, 0 2px #080d1b;
+}
+.host #lobby.retro-select .select-dock #seriesMode:focus-visible {outline:2px solid #ffe6aa;outline-offset:3px;}
+.host #lobby.retro-select .series-score {color:#f6dca4;font-variant-numeric:tabular-nums;letter-spacing:.035em;}
+.pad-series { color:#ffdc9c; text-align:center; font-size:.85rem; font-variant-numeric:tabular-nums; margin:0; }
+@media (max-width:850px) {
+  .host #lobby.retro-select .select-dock .lobby-actions {flex-wrap:wrap;justify-content:flex-end;}
+}
+
+/* One legible arcade plate, not a stack of cards. In-game controls stay intact. */
+.pad[data-mode="handoff"] .pad-menu {
+  margin-block:clamp(12px,5vh,44px) auto;
+  border-radius:3px; border-color:#af8e65;
+  background:linear-gradient(160deg,#252847,#17172f 70%);
+  box-shadow:inset 0 3px #f4c97f34,0 4px #100d22;
+}
+.pad[data-mode="handoff"] .turn-actions :is(.btn,.text-btn) {
+  border-radius:3px; line-height:1.05;
+}
+.pad[data-mode="handoff"] .turn-actions .btn-gold {
+  background:linear-gradient(#ffe6aa,#e9af57);
+  color:#28192a; box-shadow:inset 0 2px #fff0c1,0 3px #7d4b28;
+}
+.pad[data-mode="handoff"] .turn-actions .btn-ghost {
+  color:#fff5d9; background:#2c304f; border:1px solid #be9f74;
+}
+.pad[data-mode="handoff"] .turn-actions .text-btn {
+  background:transparent; color:#f4dbab; text-decoration:underline;
+  text-underline-offset:.18em;
+}
+@media (orientation:landscape) and (max-height:420px) {
+  .pad[data-mode="handoff"] .pad-menu {margin-block:5px auto;padding:9px 14px;}
+}
+@media (orientation:landscape) and (max-height:275px) {
+  .pad[data-mode="handoff"] .pad-menu {width:100%;padding:6px 8px;}
+  .pad[data-mode="handoff"] .pad-menu h2 {font-size:19px;margin:0 0 2px;}
+  .pad[data-mode="handoff"] .turn-actions {grid-template-columns:1fr 1fr auto;margin-top:5px;}
+  .pad[data-mode="handoff"] .turn-actions .text-btn {grid-column:auto;}
+  .pad[data-mode="handoff"] .turn-actions .btn {font-size:14px;}
+}
