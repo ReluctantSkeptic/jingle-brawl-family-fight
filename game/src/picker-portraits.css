@@ -33,3 +33,11 @@
   :is(#char-grid,.pick-grid) .char-tile .tile-art::before,
   :is(#char-grid,.pick-grid) .char-tile:is(.sel,.is-picked) .tile-portrait { animation: none; }
 }
+
+/* Normalised 3:4 shoulders-up portraits (480x640): give the art box the same
+   3:4 shape on the TV grid and the phone grid so nothing is letterboxed or
+   cut at the shoulders. Tile rows grow to fit; the label row is unchanged. */
+.host #lobby.retro-select .char-grid .char-tile { height: auto; }
+.host #lobby.retro-select .char-grid .tile-art,
+.retro-picker .pick .tile-art { height: auto; aspect-ratio: 3 / 4; }
+.retro-picker .char-tile.pick { aspect-ratio: auto; }
