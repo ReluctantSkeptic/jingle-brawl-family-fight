@@ -44,6 +44,8 @@ export class Game {
     this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
+    // Game feel: a camera that tracks and zooms a little, KO slow motion, impact frames.
+    this.cam = { x: W / 2, z: 1 }; this.slowmo = 0; this.impact = 0; this.koFocus = null; this.camera = true;
   }
 
   // players: [{pid,name,char,team}]
@@ -52,6 +54,7 @@ export class Game {
     this.pending = []; this.shake = 0; this.dark = 0;
     this.ents = []; this.parts = []; this.pops = []; this.flash = null; this.winner = null;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
+    this.slowmo = 0; this.impact = 0; this.koFocus = null; this.cam = { x: W / 2, z: 1 };
     const list = players.slice();
     for (const t of [0, 1]) if (!list.some((p) => p.team === t)) list.push({ pid: "dummy" + t, name: "Training Snowman", char: null, team: t, dummy: true });
     const byTeam = [list.filter((p) => p.team === 0), list.filter((p) => p.team === 1)];
@@ -177,6 +180,9 @@ export class Game {
       target.hitStopUntil = Math.max(target.hitStopUntil, until);
     }
     this.parts.push({ type: "spark", x: px, y: py, t: 0, life: direction ? (heavy ? 0.19 : 0.12) : (heavy ? 0.3 : 0.2), big: heavy, direction });
+    const finisher = capped || target.hp <= 0;
+    this.parts.push({ type: "burst", x: px, y: py, t: 0, life: heavy || finisher ? 0.24 : 0.15, big: heavy || finisher, dir: direction || Math.sign(kbx) || 1, rot: rand(0, 6) });
+    if (heavy || finisher) this.impact = Math.max(this.impact, finisher ? 0.08 : 0.05);
     const count = direction ? (heavy ? 7 : 3) : (heavy ? 12 : 6);
     for (let i = 0; i < count; i++) {
       this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 520) : rand(-500, 500),
@@ -199,6 +205,7 @@ export class Game {
       if (src) src.kos++;
       this.pops.push({ text: "K.O.!", x: target.x, y: target.y - 260, t: 0, color: "#ffd23f", big: true });
       this.shake = 20; this.whiteout = 0.22; sfx.ko();
+      if (!this.reduceStageMotion()) { this.slowmo = 0.95; this.koFocus = { x: target.x, y: target.y - 120 }; }
     }
     return true;
   }
@@ -309,6 +316,10 @@ export class Game {
 
   // --- Simulation ---------------------------------------------------------
   step(dt) {
+    const real = dt;
+    if (this.slowmo > 0) { this.slowmo = Math.max(0, this.slowmo - real); dt *= 0.3; if (!this.slowmo) this.koFocus = null; }
+    this.impact = Math.max(0, this.impact - real);
+    this.updateCamera(real);
     this.time += dt;
     if (this.stageId !== "holiday-house") for (const s of this.flakes) { s.y += s.v * dt; s.x += Math.sin(this.time + s.s) * 20 * dt; if (s.y > H) { s.y = -10; s.x = rand(0, W); } }
     this.shake = Math.max(0, this.shake - dt * 60);
@@ -321,7 +332,7 @@ export class Game {
       else if ((this.hpLagHold[t] += dt) > 0.45) this.hpLag[t] = Math.max(hp, this.hpLag[t] - dt * 0.9);
     }
     if (this.dark) this.dark = Math.max(0, this.dark - dt);
-    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 1600 * dt; } }
+    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.nograv) { p.vx *= 1 - Math.min(1, dt * 4); p.vy *= 1 - Math.min(1, dt * 4); } else p.vy += 1600 * dt; } }
     this.parts = this.parts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
@@ -409,8 +420,17 @@ export class Game {
       if (!(f.mode && f.mode.type === "rodeo")) f.vy += 3200 * dt;
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) { f.y = GROUND; f.vy = 0; }
-      if (f.x < LEFT) { f.x = LEFT; f.vx = Math.abs(f.vx) * 0.3; }
-      if (f.x > RIGHT) { f.x = RIGHT; f.vx = -Math.abs(f.vx) * 0.3; }
+      if (f.x < LEFT || f.x > RIGHT) {
+        const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && Math.abs(f.vx) > 480;
+        f.x = side > 0 ? LEFT : RIGHT;
+        // A hard knockback bounces off the edge of the arena with a puff of snow.
+        if (hard) { f.vx = side * Math.abs(f.vx) * 0.45; f.vy = Math.min(f.vy, -380); this.shake = Math.max(this.shake, 10); this.dust(f.x - side * 30, f.y - 60, side, 7, true); }
+        else f.vx = side * Math.abs(f.vx) * 0.3;
+      }
+      if (onGround && (f.stun > 0 || f.ko) && Math.abs(f.vx) > 160) {
+        f.dustT = (f.dustT || 0) + dt;
+        if (f.dustT > 0.045) { f.dustT = 0; this.dust(f.x - Math.sign(f.vx) * 30, GROUND - 6, -Math.sign(f.vx), 1); }
+      }
       // attacks
       if (f.atk && !frozenInputs && f.chainBuffer && f.atk.hit.size && f.atk.t >= f.atk.m.startup) {
         const b = f.chainBuffer;
@@ -481,11 +501,36 @@ export class Game {
     this.ents = this.ents.filter((e) => e.t < e.life);
   }
 
+  dust(x, y, dir, n = 1, wall = false) {
+    if (this.parts.length > 260) return;
+    for (let i = 0; i < n; i++) this.parts.push({ type: "dust", x: x + rand(-10, 10), y: y + rand(-6, 6), vx: dir * rand(60, wall ? 360 : 180), vy: wall ? rand(-260, 120) : rand(-140, -40), t: 0, life: rand(0.32, 0.55), r: rand(10, 20), nograv: true });
+  }
+
+  updateCamera(dt) {
+    const still = !this.camera || this.reduceStageMotion();
+    let tx = W / 2, tz = 1;
+    if (!still) {
+      const live = this.fighters.filter((f) => !f.ko || f.koT < 1.5);
+      if (live.length) {
+        const xs = live.map((f) => f.x), lo = Math.min(...xs), hi = Math.max(...xs);
+        tx = (lo + hi) / 2; tz = clamp(W / (hi - lo + 760), 1, 1.09);
+      }
+      if (this.koFocus) { tx = this.koFocus.x; tz = 1.2; }
+    }
+    const k = Math.min(1, dt * (this.koFocus ? 7 : 3.2));
+    this.cam.z += (tz - this.cam.z) * k;
+    const half = W / (2 * this.cam.z);
+    this.cam.x += (clamp(tx, half, W - half) - this.cam.x) * k;
+    this.cam.x = clamp(this.cam.x, half, W - half);
+  }
+
   // --- Rendering ----------------------------------------------------------
   render() {
     const c = this.ctx;
     c.save();
     if (this.shake > 0) c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+    const z = this.cam.z;
+    if (z > 1.0005) { const ay = H * 0.64; c.translate(W / 2, ay); c.scale(z, z); c.translate(-this.cam.x, -ay); }
     const holidayHouse = this.stageId === "holiday-house";
     if (holidayHouse) {
       const pad = Math.ceil(this.shake);
@@ -503,6 +548,7 @@ export class Game {
     const order = this.fighters.slice().sort((a, b) => (a.ko === b.ko ? 0 : a.ko ? -1 : 1));
     for (const f of order) this.drawFighter(f);
     for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree") this.drawEnt(e);
+    if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
     c.restore();
     // Keep the near flakes soft/sparse and the HUD completely unobscured.
@@ -676,6 +722,8 @@ export class Game {
     for (const p of this.parts) {
       const k = p.t / p.life;
       if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big, p.direction);
+      else if (p.type === "burst") this.drawBurst(p, k);
+      else if (p.type === "dust") { c.save(); c.globalAlpha = (1 - k) * 0.75; c.fillStyle = k < 0.3 ? "#ffffff" : "#d8e6ff"; const r = p.r * (0.6 + k); c.fillRect(Math.round(p.x - r / 2), Math.round(p.y - r / 2), Math.round(r), Math.round(r)); c.restore(); }
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }
@@ -692,6 +740,28 @@ export class Game {
       c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.color || "#ffd23f"; c.fillText(p.text, 0, 0);
       c.restore();
     }
+  }
+
+  // Chunky impact star: white core, gold rim, speed lines along the hit direction.
+  drawBurst(p, k) {
+    const c = this.ctx, R = (p.big ? 150 : 92) * (k < 0.25 ? 0.5 + k * 2 : 1 - (k - 0.25) * 0.5), spikes = p.big ? 12 : 9;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+    c.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
+    const star = (r1, r2, col) => {
+      c.beginPath();
+      for (let i = 0; i < spikes * 2; i++) { const a = (i / (spikes * 2)) * Math.PI * 2, r = i % 2 ? r2 : r1 * (0.85 + ((i * 7) % 5) * 0.06); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      c.closePath(); c.fillStyle = col; c.fill();
+    };
+    star(R, R * 0.42, p.big ? "#ff8a1f" : "#ffd23f");
+    star(R * 0.72, R * 0.3, "#ffe680");
+    star(R * 0.46, R * 0.2, "#ffffff");
+    c.rotate(-p.rot);
+    c.strokeStyle = "#fff"; c.lineWidth = p.big ? 7 : 5;
+    for (let i = 0; i < (p.big ? 7 : 4); i++) {
+      const a = (i - 3) * 0.32 + (p.dir < 0 ? Math.PI : 0), r0 = R * (0.8 + k), r1 = r0 + (p.big ? 90 : 50) * (1 - k);
+      c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); c.stroke();
+    }
+    c.restore();
   }
 
   drawHud() {

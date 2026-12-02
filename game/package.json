@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Jingle Brawl - Christmas family team brawl (Cloudflare Worker + Durable Object). Phones are controllers.",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --minify --format=esm --target=es2022 --outfile=public/app.js && esbuild src/ui.css --bundle --minify --external:/fonts/* --external:/img/* --outfile=public/app.css",
+    "build": "esbuild src/app.js --bundle --minify --format=esm --target=es2022 --outfile=public/app.js && esbuild src/ui.css --bundle --minify --external:/fonts/* --external:/img/* --outfile=public/app.css && esbuild src/solo.css --bundle --minify --external:/fonts/* --external:/img/* --outfile=public/solo.css",
     "dev": "npm run build && wrangler dev --port 8787 --ip 127.0.0.1",
     "deploy": "npm run build && wrangler deploy",
     "dry-run": "npm run build && wrangler deploy --dry-run",

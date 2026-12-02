@@ -55,7 +55,7 @@ async function startHost(familyId) {
 
 // --------------------------------------------------------------------------- landing
 function landing() {
-  mountHome({ root: app, startHost, sound: playMenuSound });
+  mountHome({ root: app, startHost, sound: playMenuSound, loadFighter: preloadFighter });
 }
 
 async function loadFamily(code) {

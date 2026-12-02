@@ -1,0 +1,100 @@
+/* Arcade board kit: shared by the title/menu and ARCADE 1P.
+   Everything inside .px-board is authored in board pixels (640x360 / 360x640)
+   and scaled as one piece, so 1px borders and shadows become chunky pixels. */
+@font-face { font-family: "Press Start 2P"; src: url(/fonts/press-start-2p.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Jersey 10"; src: url(/fonts/jersey10.woff2) format("woff2"); font-display: block; }
+
+.px-stage {
+  --ink: #0e061e; --navy: #1a1446; --deep: #120c34; --plum: #2a1b5e; --gold: #ffd23f; --gold2: #ffa21f; --gold3: #c0641a;
+  --red: #e2283c; --red2: #9a1028; --blue: #2a78e6; --blue2: #133a8a; --snow: #cfe3ff; --mint: #4fd16b;
+  position: fixed; inset: 0; overflow: hidden; background: #05030f;
+  background-image: radial-gradient(ellipse at 50% 50%, #1a1040 0%, #05030f 70%);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.px-board {
+  position: absolute; left: 50%; top: 50%; width: 640px; height: 360px; transform-origin: 50% 50%;
+  overflow: hidden; overflow: clip; background: var(--deep); color: #fff; isolation: isolate;
+  font: 8px/1 "Press Start 2P", monospace; letter-spacing: 0; image-rendering: pixelated;
+  -webkit-font-smoothing: none; font-smooth: never;
+}
+.px-board img, .px-board canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+.px-board * { box-sizing: border-box; }
+.px-board button, .px-board a, .px-board input { font: inherit; }
+.px-board :focus { outline: none; }
+.px-board :focus-visible { outline: 1px solid #fff; outline-offset: 1px; }
+.px-board [hidden] { display: none !important; }
+.px-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Pixel text helpers: hard 1px outline + 2px drop shadow (scaled by the board). */
+.px-ol { text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 1px var(--ink), -1px -1px var(--ink), 1px -1px var(--ink), -1px 1px var(--ink), 2px 2px 0 rgba(10,4,26,.9), 1px 2px 0 var(--ink), 2px 1px 0 var(--ink); }
+.px-jy { font-family: "Jersey 10", "Press Start 2P", monospace; }
+.px-title {
+  position: relative; font-family: "Jersey 10", monospace; font-size: 32px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--gold);
+  font-style: normal; display: inline-block; transform: skewX(-8deg);
+}
+.px-title::before { content: attr(data-t); position: absolute; left: 0; top: 0; color: transparent; z-index: -1;
+  text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 2px 0 var(--red2), 0 2px var(--red2), 2px 2px var(--ink), 3px 3px var(--ink), 2px 3px var(--ink), 3px 2px var(--ink), -2px 0 var(--red2), 0 -2px var(--red2), -2px -2px var(--red2), 2px -2px var(--red2), -2px 2px var(--red2); }
+.px-title > span { background: linear-gradient(#fffbe0 0 22%, #ffe25c 22% 46%, #ffae2a 46% 72%, #e4641c 72%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Keycap / pad-button prompt glyphs. */
+.px-prompts { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 14px; margin: 0; font-size: 8px; color: #fff; pointer-events: none; z-index: 30; }
+.px-prompts span { display: inline-flex; align-items: center; gap: 2px; }
+.px-prompts b { font-weight: normal; margin-left: 3px; text-shadow: 1px 1px 0 var(--ink); }
+.px-key { display: inline-grid; place-items: center; min-width: 12px; height: 11px; padding: 0 2px; font: 8px/1 "Press Start 2P", monospace; font-style: normal;
+  color: var(--navy); background: #f2efff; border: 1px solid var(--ink); box-shadow: inset 0 -2px 0 #b9b3e6, 0 1px 0 var(--ink); }
+.px-key-a { border-radius: 50%; width: 12px; min-width: 12px; padding: 0; background: var(--red); color: #fff; box-shadow: inset 0 -2px 0 var(--red2), inset 1px 1px 0 #ff8a8a, 0 1px 0 var(--ink); }
+.px-key-b { border-radius: 50%; width: 12px; min-width: 12px; padding: 0; background: var(--blue); color: #fff; box-shadow: inset 0 -2px 0 var(--blue2), inset 1px 1px 0 #8cc4ff, 0 1px 0 var(--ink); }
+
+/* 9-slice frames. */
+.px-frame { border: 6px solid transparent; border-image: url(/img/ui/px/frame_gold.png) 6 fill / 6px stretch; image-rendering: pixelated; }
+.px-frame-steel { border-image-source: url(/img/ui/px/frame_steel.png); }
+.px-frame-red { border-image-source: url(/img/ui/px/frame_red.png); }
+
+/* Angled plates (menus, buttons). The outline and fill are clipped pseudo layers. */
+.px-plate { --cut: 8px; --f1: #3d2f8e; --f2: #2a1e6e; --f3: #1c1352; --edge: #6a5cc8;
+  position: relative; isolation: isolate; display: flex; align-items: center; border: 0; background: none; padding: 0 calc(var(--cut) + 6px); cursor: pointer; text-decoration: none; color: #fff; }
+.px-plate::before, .px-plate::after { content: ""; position: absolute; z-index: -1; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
+.px-plate::before { inset: -1px -1px -2px -1px; background: var(--ink); }
+.px-plate::after { inset: 0; background: linear-gradient(var(--edge) 0 1px, var(--f1) 1px 38%, var(--f2) 38% 72%, var(--f3) 72% calc(100% - 1px), #0e061e calc(100% - 1px)); }
+.px-plate.is-hot { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); }
+.px-plate.is-red { --f1: #ff5a6a; --f2: #e2283c; --f3: #9a1028; --edge: #ffb0b8; }
+.px-plate.is-blue { --f1: #4f9cff; --f2: #2a78e6; --f3: #133a8a; --edge: #b0d6ff; }
+
+/* Cursor sprite with a two-frame bob. */
+.px-cursor { position: absolute; width: 16px; height: 16px; background: url(/img/ui/px/cursor.png) 0 0 / 32px 16px; animation: px-cursor .5s steps(1) infinite; pointer-events: none; }
+@keyframes px-cursor { 0% { background-position: 0 0; transform: translateX(0); } 50% { background-position: -16px 0; transform: translateX(2px); } }
+
+/* Blink like an arcade attract prompt. */
+.px-blink { animation: px-blink 1.06s steps(1) infinite; }
+@keyframes px-blink { 0%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+
+/* Diagonal shutter wipe between screens. */
+.px-wipe { position: absolute; inset: -40px -120px; z-index: 200; pointer-events: all; transform: skewX(-18deg); display: flex; }
+.px-wipe i { flex: 1 1 0; height: 100%; margin-right: -1px; background: var(--navy); transform: scaleX(0); transform-origin: 0 50%;
+  box-shadow: inset 3px 0 0 var(--gold), inset 4px 0 0 var(--ink); transition: transform .2s cubic-bezier(.6,0,.3,1) calc(var(--i) * 22ms); }
+.px-wipe i:nth-child(even) { background: #241866; }
+.px-wipe-b i { background: var(--red2); } .px-wipe-b i:nth-child(even) { background: #7a0a20; }
+.px-wipe.is-in i { transform: scaleX(1.02); }
+.px-wipe.is-out i { transform: scaleX(0); transform-origin: 100% 50%; transition-delay: calc((6 - var(--i)) * 22ms); }
+
+/* Squash-and-stretch slam used by logos and callouts. */
+@keyframes px-slam {
+  0% { transform: scale(3.2, 3.2); opacity: 0; filter: brightness(4); }
+  38% { transform: scale(.82, 1.22); opacity: 1; filter: brightness(2.2); }
+  56% { transform: scale(1.16, .86); filter: brightness(1); }
+  74% { transform: scale(.96, 1.05); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes px-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-3px, 2px); } 40% { transform: translate(3px, -2px); } 60% { transform: translate(-2px, -1px); } 80% { transform: translate(2px, 1px); } }
+@keyframes px-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.px-flashbox { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 150; }
+.px-flashbox.is-on { animation: px-flash .32s steps(4) forwards; }
+
+/* Scrolling diagonal stripes (select / VS backgrounds). */
+@keyframes px-stripes { to { background-position: 32px 0; } }
+.px-stripes { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.05) 0 8px, transparent 8px 16px); animation: px-stripes 1.2s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .px-board *, .px-board *::before, .px-board *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .px-blink { animation: none; }
+}
