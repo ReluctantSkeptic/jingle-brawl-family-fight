@@ -35,9 +35,7 @@
 .arc-btn:active { transform: scale(.94, .88); }
 
 /* ------------------------------------------------------------------ title */
-.arc-rays { position: absolute; left: 50%; top: 34%; width: 900px; height: 900px; margin: -450px 0 0 -450px; opacity: .2;
-  background: repeating-conic-gradient(#ffd23f 0 6deg, transparent 6deg 18deg); animation: arc-spin 40s linear infinite;
-  -webkit-mask: radial-gradient(circle, #000 0 18%, rgba(0,0,0,.5) 18% 30%, transparent 30%); mask: radial-gradient(circle, #000 0 18%, rgba(0,0,0,.5) 18% 30%, transparent 30%); }
+.arc-rays { position: absolute; left: 50%; top: 34%; width: 560px; height: 560px; margin: -280px 0 0 -280px; opacity: .2; transition: opacity .4s; }
 @keyframes arc-spin { to { transform: rotate(360deg); } }
 .arc-logo { position: absolute; left: 50%; top: 26px; margin: 0 0 0 -170px; width: 340px; z-index: 20; text-align: center; font-weight: normal; }
 .arc-logo-img { display: block; width: 340px; height: 168px; }
@@ -111,7 +109,8 @@
 .sel-special { font-size: 8px; color: #fff; text-shadow: 1px 1px 0 var(--ink); display: flex; gap: 4px; align-items: center; text-transform: uppercase; }
 .sel-special i { font-style: normal; color: var(--ink); background: var(--gold); padding: 1px 2px 0; }
 .sel-special em { font-style: normal; }
-.sel-mystery { position: absolute; right: 70px; bottom: 54px; font: 120px/1 "Jersey 10", monospace; color: #2e8bff; text-shadow: 2px 2px 0 var(--ink), 4px 4px 0 var(--ink), -2px -2px 0 #b0d6ff; animation: arc-q 1s steps(2) infinite; }
+.sel-mystery { position: absolute; right: 70px; bottom: 54px; font: 120px/1 "Jersey 10", monospace; color: #2e8bff; text-shadow: 2px 2px 0 var(--ink), 4px 4px 0 var(--ink), -1px -1px 0 #b0d6ff; animation: sel-q 1s steps(2) infinite; }
+@keyframes sel-q { 50% { transform: scale(1.08) rotate(-5deg); } }
 .sel-cpu.is-picked .sel-mystery { display: none; }
 .sel-stage { position: absolute; left: 0; right: 0; top: 168px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 7; }
 .sel-stage i { font-style: normal; font-size: 8px; color: var(--ink); background: var(--gold); padding: 1px 3px 0; }
@@ -130,13 +129,13 @@
 .vs-half { position: absolute; inset: 0; }
 .vs-hl { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); background: linear-gradient(#ff5a6a 0 1%, #c01a30 1% 34%, #8a0a22 34% 70%, #4a0414 70%); }
 .vs-hr { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: linear-gradient(#4f9cff 0 1%, #1f5ac8 1% 34%, #123a8a 34% 70%, #08164a 70%); }
-.vs-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.32) 0 46px, transparent 46px 110px, rgba(255,255,255,.2) 110px 136px, transparent 136px 250px);
+.vs-lines { position: absolute; top: 0; bottom: 0; left: -250px; right: 0; will-change: transform; background: repeating-linear-gradient(90deg, rgba(255,255,255,.32) 0 46px, transparent 46px 110px, rgba(255,255,255,.2) 110px 136px, transparent 136px 250px);
   -webkit-mask: repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 5px, #000 5px 6px, transparent 6px 13px, #000 13px 15px, transparent 15px 21px);
   mask: repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 5px, #000 5px 6px, transparent 6px 13px, #000 13px 15px, transparent 15px 21px);
   animation: vs-lines .35s linear infinite; }
 .vs-hr .vs-lines { animation-direction: reverse; }
-@keyframes vs-lines { to { background-position: 250px 0; } }
-.vs-seam { position: absolute; left: 50%; top: -20px; width: 6px; height: 400px; margin-left: -3px; transform: rotate(21.3deg); background: #fff; box-shadow: 0 0 0 1px var(--gold), 0 0 0 3px var(--ink); animation: vs-seam .12s steps(2) infinite; z-index: 3; }
+@keyframes vs-lines { to { transform: translateX(250px); } }
+.vs-seam { position: absolute; left: 50%; top: -20px; width: 6px; height: 400px; margin-left: -3px; transform: rotate(14deg); background: #fff; box-shadow: 0 0 0 1px var(--gold), 0 0 0 3px var(--ink); animation: vs-seam .12s steps(2) infinite; z-index: 3; }
 @keyframes vs-seam { 50% { background: var(--gold); } }
 .vs-stage { position: absolute; left: 0; right: 0; top: 8px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 6px; z-index: 12; }
 .vs-stage i { font-style: normal; font-size: 8px; padding: 3px 4px 2px; background: var(--ink); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
@@ -301,7 +300,7 @@
 
 .arc[data-orient="port"] .vs-hl { clip-path: polygon(0 0, 100% 0, 100% 46%, 0 54%); }
 .arc[data-orient="port"] .vs-hr { clip-path: polygon(0 54%, 100% 46%, 100% 100%, 0 100%); }
-.arc[data-orient="port"] .vs-seam { left: -20px; top: 50%; width: 400px; height: 6px; margin: -3px 0 0; transform: rotate(-12.6deg); }
+.arc[data-orient="port"] .vs-seam { left: -20px; top: 50%; width: 400px; height: 6px; margin: -3px 0 0; transform: rotate(-8.1deg); }
 .arc[data-orient="port"] .vs-side { width: auto; left: 0; right: 0; height: 320px; }
 .arc[data-orient="port"] .vs-l { top: 0; bottom: auto; } .arc[data-orient="port"] .vs-r { top: auto; bottom: 0; }
 .arc[data-orient="port"] .vs-face { width: 140px; height: 152px; top: 40px; }
@@ -321,7 +320,12 @@
 .arc[data-orient="port"] .arc-pausebtn { top: 272px; left: auto; right: 8px; margin: 0; width: 30px; height: 20px; }
 .arc[data-orient="port"] .arc-pad { top: 267px; background: linear-gradient(#1a1446 0 1px, #120c34 1px); }
 .arc[data-orient="port"] .arc-pad::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, rgba(255,255,255,.03) 0 6px, transparent 6px 12px); }
-.arc[data-orient="port"] .pad-b { --b: 72px; }
+.pad-face { display: none; }
+.arc[data-orient="port"][data-tall="1"] .pad-face { display: block; position: absolute; left: 0; right: 0; top: 12px; height: 90px; pointer-events: none; }
+.pad-logo { display: block; width: 170px; height: 84px; margin: 0 auto; opacity: .9; filter: drop-shadow(0 2px 0 #0e061e); }
+.pad-grill { position: absolute; top: 34px; width: 44px; height: 26px; background: repeating-linear-gradient(-35deg, #0e061e 0 2px, transparent 2px 6px); opacity: .9; }
+.pad-grill:first-of-type { left: 18px; } .pad-grill:last-of-type { right: 18px; }
+.arc[data-orient="port"] .pad-b { --b: 76px; }
 .arc[data-orient="port"] .pad-l { left: 14px; bottom: 54px; } .arc[data-orient="port"] .pad-r { left: 96px; bottom: 54px; } .arc[data-orient="port"] .pad-j { --b: 64px; left: 59px; bottom: 136px; }
 .arc[data-orient="port"] .pad-lp { right: 92px; bottom: 136px; } .arc[data-orient="port"] .pad-hp { right: 14px; bottom: 144px; }
 .arc[data-orient="port"] .pad-lk { right: 92px; bottom: 54px; } .arc[data-orient="port"] .pad-hk { right: 14px; bottom: 62px; }

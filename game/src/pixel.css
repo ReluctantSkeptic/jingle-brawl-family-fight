@@ -86,13 +86,15 @@
   100% { transform: scale(1, 1); }
 }
 @keyframes px-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-3px, 2px); } 40% { transform: translate(3px, -2px); } 60% { transform: translate(-2px, -1px); } 80% { transform: translate(2px, 1px); } }
-@keyframes px-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes px-flash { 0% { opacity: .75; } 100% { opacity: 0; } }
 .px-flashbox { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 150; }
 .px-flashbox.is-on { animation: px-flash .32s steps(4) forwards; }
 
 /* Scrolling diagonal stripes (select / VS backgrounds). */
-@keyframes px-stripes { to { background-position: 32px 0; } }
-.px-stripes { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.05) 0 8px, transparent 8px 16px); animation: px-stripes 1.2s linear infinite; }
+@keyframes px-stripes { to { transform: translateX(22.627px); } }
+.px-stripes { overflow: hidden; }
+.px-stripes::before { content: ""; position: absolute; top: 0; bottom: 0; left: -46px; right: -46px; will-change: transform;
+  background: repeating-linear-gradient(-45deg, rgba(255,255,255,.05) 0 8px, transparent 8px 16px); animation: px-stripes 1.2s steps(16) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .px-board *, .px-board *::before, .px-board *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

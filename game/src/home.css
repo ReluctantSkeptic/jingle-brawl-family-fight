@@ -7,9 +7,7 @@
 .ts-backdrop { position: absolute; left: 0; top: 0; width: calc(100% + 24px); height: calc(100% + 6px); object-fit: cover; object-position: 50% 70%; animation: ts-drift 24s steps(48) infinite alternate; }
 @keyframes ts-drift { from { transform: translate(0, 0); } to { transform: translate(-24px, -6px); } }
 .ts-tint { position: absolute; inset: 0; background: linear-gradient(rgba(8,4,30,.82) 0 6%, rgba(8,4,30,.55) 6% 14%, rgba(8,4,30,.25) 14% 26%, transparent 26% 66%, rgba(8,4,30,.35) 66% 80%, rgba(8,4,30,.7) 80%); }
-.ts-rays { position: absolute; left: 50%; top: 32%; width: 900px; height: 900px; margin: -450px 0 0 -450px; opacity: .2;
-  background: repeating-conic-gradient(from 0deg, #ffd23f 0 6deg, transparent 6deg 18deg); animation: ts-spin 40s linear infinite;
-  -webkit-mask: radial-gradient(circle, #000 0 18%, rgba(0,0,0,.5) 18% 30%, transparent 30%); mask: radial-gradient(circle, #000 0 18%, rgba(0,0,0,.5) 18% 30%, transparent 30%); transition: opacity .4s; }
+.ts-rays { position: absolute; left: 50%; top: 32%; width: 560px; height: 560px; margin: -280px 0 0 -280px; opacity: .2; transition: opacity .4s; }
 @keyframes ts-spin { to { transform: rotate(360deg); } }
 .ts-lights { position: absolute; left: 0; top: 0; width: 640px; height: 26px; z-index: 6; }
 .ts-snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
@@ -36,7 +34,7 @@
 .ts-shine { position: absolute; inset: 0; pointer-events: none;
   -webkit-mask: url(/img/ui/px/logo.png) 0 0 / 340px 168px no-repeat; mask: url(/img/ui/px/logo.png) 0 0 / 340px 168px no-repeat;
   background: linear-gradient(105deg, transparent 0 44%, rgba(255,255,255,.9) 44% 47%, transparent 47% 49%, rgba(255,255,255,.7) 49% 50%, transparent 50%) 0 0 / 300% 100% no-repeat;
-  animation: ts-shine 4.2s steps(40) infinite; mix-blend-mode: screen; }
+  animation: ts-shine 4.2s steps(28) infinite; }
 @keyframes ts-shine { 0%, 55% { background-position: 110% 0; } 100% { background-position: -10% 0; } }
 
 .ts .ts-press { position: absolute; left: 0; right: 0; top: 248px; z-index: 22; margin: 0 auto; width: 260px; padding: 8px 0; border: 0; background: none; cursor: pointer;
@@ -85,15 +83,15 @@
 @keyframes ts-squish { 50% { transform: translateX(14px) scale(.96, .88); } }
 .ts[data-view="menu"] .ts-item { animation: ts-plate-in .42s cubic-bezier(.2,1.5,.4,1) calc(var(--k) * 55ms + 60ms) both; }
 @keyframes ts-plate-in { from { transform: translateX(-380px); } }
+.ts .ts-item:focus-visible, .ts .ts-fam:focus-visible, .ts .ts-back:focus-visible, .ts .ts-go:focus-visible { outline: none; }
+.ts .ts-joinform { border: 0; background: none; padding: 0; box-shadow: none; border-radius: 0; margin: 0; max-width: none; }
 .ts-cursor { left: 0; top: 0; transition: transform .16s cubic-bezier(.3,1.6,.5,1); z-index: 3; }
 .ts-cursor { animation: px-cursor .5s steps(1) infinite; }
 
 /* Menu preview fighter */
 .ts-pv { right: 18px; bottom: 24px; width: 256px; height: 208px; }
 .ts-pv-spr { position: absolute; left: 0; bottom: 0; }
-.ts-pv-burst { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -170px 0 0 -150px;
-  background: repeating-conic-gradient(rgba(255,210,63,.55) 0 8deg, transparent 8deg 22deg); animation: ts-spin 12s linear infinite;
-  -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 30.5%); mask: radial-gradient(circle, #000 0 30%, transparent 30.5%); }
+.ts-pv-burst { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -170px 0 0 -150px; }
 .ts-pv::before { content: ""; position: absolute; left: 40px; right: 40px; bottom: 6px; height: 10px; background: rgba(8,4,30,.55); clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%); }
 .ts-pv.is-pop .ts-pv-spr { animation: ts-pv-pop .32s cubic-bezier(.3,1.8,.5,1); }
 @keyframes ts-pv-pop { 0% { transform: translateX(30px) scale(.9, 1.1); opacity: .2; } }
@@ -197,7 +195,7 @@
 .ts-stage.is-attract .ts { visibility: hidden; }
 .ts-attract-demo { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); font-weight: normal; font-size: calc(10px * var(--board-s, 2)); color: var(--gold, #ffd23f);
   padding: calc(3px * var(--board-s, 2)) calc(6px * var(--board-s, 2)); background: #0e061e; box-shadow: 0 0 0 calc(1px * var(--board-s, 2)) #ffd23f; }
-.ts-attract-press { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-weight: normal; font-size: calc(16px * var(--board-s, 2)); color: #ffd23f;
+.ts-attract-press { position: absolute; left: 0; right: 0; bottom: 3.5%; text-align: center; font-weight: normal; font-size: calc(16px * var(--board-s, 2)); color: #ffd23f;
   text-shadow: calc(1px * var(--board-s, 2)) calc(1px * var(--board-s, 2)) 0 #0e061e, calc(2px * var(--board-s, 2)) calc(2px * var(--board-s, 2)) 0 #0e061e; }
 
 /* ---------------------------------------------------------------- portrait (360x640) */

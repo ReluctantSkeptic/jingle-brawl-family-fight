@@ -199,7 +199,7 @@ export class ArcadeHud {
         sx = fit * s * squash; sy = fit * s / squash;
         chroma = t < 0.32 ? 1 - t / 0.32 : 0;
         if (t > 0.1 && t < 0.3) { x += Math.round(Math.sin(t * 90) * 3); y += Math.round(Math.cos(t * 70) * 2); }
-        if (left < 0.18) { const e = 1 - left / 0.18; sx *= 1 + e * 0.6; sy *= 1 - e * 0.7; a = 1 - e; }
+        if (left < 0.14) { const e = 1 - left / 0.14; sx *= 1 + e * 0.25; sy *= 1 + e * 0.25; a = 1 - e; }
       } else if (k.style === "slide") {
         const t = Math.min(1, k.t / 0.16), e = 1 - Math.pow(1 - t, 3);
         x = cx + (1 - e) * m.W; sx = fit * (1 + (1 - e) * 0.8);

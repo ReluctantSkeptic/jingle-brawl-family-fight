@@ -7,7 +7,7 @@ import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountDemo } from "./demo.js";
-import { mountBoard, wipe, PixelSnow, LightString, pixelBackdrop, prompts, glyph, motionOK, UI } from "./pixelkit.js";
+import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI } from "./pixelkit.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SEEN = "jb.titleSeen";
@@ -59,7 +59,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   };
   root.innerHTML = `<div class="px-stage ts-stage">
   <div class="px-board ts" data-view="title">
-    <div class="ts-bg" aria-hidden="true"><canvas class="ts-backdrop"></canvas><i class="ts-tint"></i><i class="ts-rays"></i></div>
+    <div class="ts-bg" aria-hidden="true"><canvas class="ts-backdrop"></canvas><i class="ts-tint"></i><canvas class="ts-rays"></canvas></div>
     <canvas class="ts-lights" aria-hidden="true"></canvas>
     <i class="ts-ground" aria-hidden="true"></i>
     <canvas class="ts-fighter ts-fighter-l" aria-hidden="true"></canvas>
@@ -70,7 +70,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     <p class="ts-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     <p class="ts-free" aria-hidden="true">FREE PLAY</p>
 
-    <div class="ts-pv" aria-hidden="true"><i class="ts-pv-burst"></i><canvas class="ts-pv-spr"></canvas></div>
+    <div class="ts-pv" aria-hidden="true"><canvas class="ts-pv-burst"></canvas><canvas class="ts-pv-spr"></canvas></div>
     <nav class="ts-menu" aria-label="Main menu">${items}<i class="px-cursor ts-cursor" aria-hidden="true"></i></nav>
 
     <section class="ts-panel ts-family" aria-labelledby="ts-family-h">
@@ -132,6 +132,8 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   const board = mountBoard(ts, { onChange: (o, w, h) => { snow.resize(w, h); } });
   pixelBackdrop($(".ts-backdrop"), "/img/stage.webp", { dark: 0.42 });
   new LightString($(".ts-lights"));
+  new PixelRays($(".ts-rays"), { size: 300, alpha: 1 });
+  new PixelRays($(".ts-pv-burst"), { size: 150, n: 14, alpha: .7, speed: .5 });
 
   const flash = () => { const f = $(".ts-flash"); f.classList.remove("is-on"); void f.offsetWidth; f.classList.add("is-on"); };
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -150,6 +152,8 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     previews[0].set(pick.id); previews[1].set(pick2.id);
     fitCanvas(l); fitCanvas(r);
     pv = new SpritePreview($(".ts-pv-spr"), { scale: 3, face: -1 });
+    if (view === "menu") pv.start();
+    if (view !== "title") previews.forEach((p) => p.stop());
     fitCanvas($(".ts-pv-spr"));
     pv.set(pick3.id).then(() => { if (view === "menu") pose(); });
   }
@@ -202,6 +206,8 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       $(".ts-press").focus({ preventScroll: true });
       slamLogo();
     }
+    for (const p of previews) next === "title" ? p.start() : p.stop();
+    if (pv) next === "menu" ? pv.start() : pv.stop();
     if (location.hash !== (next === "title" ? "" : "#" + next)) history.replaceState(null, "", next === "title" || next === "menu" ? location.pathname : "#" + next);
     armAttract();
   }
@@ -215,7 +221,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
 
   $(".ts-press").addEventListener("click", (e) => { sound("confirm", e); flash(); show("menu"); });
   for (const it of menuItems) {
-    it.addEventListener("pointerenter", (e) => { if (view === "menu" && e.pointerType === "mouse") { if (!it.classList.contains("is-sel")) sound("focus", e); select(it, { focus: false }); } });
+    it.addEventListener("pointerenter", (e) => { if (view === "menu" && e.pointerType === "mouse") { if (!it.classList.contains("is-sel")) sound("focus", e); select(it); } });
     it.addEventListener("focus", () => select(it, { focus: false }));
     it.addEventListener("pointerdown", () => kick(it, "is-press"));
     if (!it.href) it.addEventListener("click", (e) => { sound("confirm", e); flash(); show(it.dataset.key); });

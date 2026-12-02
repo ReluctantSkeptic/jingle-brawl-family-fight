@@ -21,7 +21,7 @@ export function mountBoard(board, { onChange } = {}) {
     board.style.width = bw + "px"; board.style.height = bh + "px";
     board.style.transform = `translate(-50%,-50%) scale(${s})`;
     const orient = port ? "port" : "land";
-    board.dataset.orient = orient;
+    board.dataset.orient = orient; board.dataset.tall = bh >= 700 ? "1" : "0";
     document.documentElement.style.setProperty("--board-s", String(s));
     const key = orient + bw + "x" + bh;
     if (key !== last) { last = key; onChange?.(orient, bw, bh); }
@@ -78,7 +78,9 @@ export class PixelSnow {
   }
   step(dt) {
     if (document.hidden) return;
-    this.t += dt;
+    this.t += dt; this.acc = (this.acc || 0) + dt;
+    if (this.acc < 1 / 31) return; // 30 fps is plenty for pixel snow
+    dt = this.acc; this.acc = 0;
     const c = this.ctx; c.clearRect(0, 0, this.w, this.h);
     for (const f of this.flakes) {
       f.y += f.v * dt; f.x += (Math.sin(this.t * 0.9 + f.p) * 6 + this.wind * (f.s === 2 ? 1 : 0.4)) * dt;
@@ -198,5 +200,29 @@ export class LightString {
       c.fillStyle = on ? col : "#3a2c56"; c.fillRect(x - 2, y + 2, 5, 5); c.fillRect(x - 1, y + 7, 3, 1);
       if (on) { c.fillStyle = "rgba(255,255,255,.85)"; c.fillRect(x - 1, y + 3, 1, 2); c.globalAlpha = .22; c.fillStyle = col; c.fillRect(x - 4, y + 1, 9, 8); c.globalAlpha = 1; }
     }
+  }
+}
+
+// ------------------------------------------------------------------ pixel sun-rays
+// A slow rotating burst behind logos, drawn small at 12 fps (cheap on old TVs).
+export class PixelRays {
+  constructor(canvas, { size = 280, n = 18, color = "#ffd23f", alpha = 0.22, fps = 12, speed = 0.12 } = {}) {
+    Object.assign(this, { cv: canvas, size, n, color, alpha, speed });
+    canvas.width = canvas.height = size; this.c = canvas.getContext("2d"); this.a = 0;
+    this.timer = setInterval(() => { if (!canvas.isConnected) return clearInterval(this.timer); if (!document.hidden && canvas.offsetParent) this.draw(); }, 1000 / fps);
+    this.draw();
+  }
+  draw() {
+    const { c, size: s, n } = this, r = s / 2;
+    this.a += this.speed / 12;
+    c.clearRect(0, 0, s, s);
+    c.save(); c.translate(r, r); c.rotate(this.a); c.fillStyle = this.color;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r * 1.5, a, a + Math.PI / n * 0.7); c.closePath(); c.fill(); }
+    c.restore();
+    c.globalCompositeOperation = "destination-in";
+    const g = c.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, `rgba(0,0,0,${this.alpha})`); g.addColorStop(0.6, `rgba(0,0,0,${this.alpha})`); g.addColorStop(0.6, `rgba(0,0,0,${this.alpha * 0.5})`); g.addColorStop(0.98, `rgba(0,0,0,${this.alpha * 0.5})`); g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g; c.fillRect(0, 0, s, s);
+    c.globalCompositeOperation = "source-over";
   }
 }

@@ -7,7 +7,7 @@ import { BY_ID, FAMILIES, FAMILY_ROSTERS } from "./roster.js";
 import { STAGES } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
-import { mountBoard, wipe, PixelSnow, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi } from "./pixelkit.js";
+import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
 
 const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
@@ -77,7 +77,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     <canvas class="arc-snow" aria-hidden="true"></canvas>
 
     <section class="arc-screen arc-title" aria-label="Arcade mode">
-      <i class="arc-rays" aria-hidden="true"></i>
+      <canvas class="arc-rays" aria-hidden="true"></canvas>
       <canvas class="arc-tspr arc-tspr-l" aria-hidden="true"></canvas><canvas class="arc-tspr arc-tspr-r" aria-hidden="true"></canvas>
       <h1 class="arc-logo" aria-label="Jingle Brawl Arcade Mode">${img("logo", "arc-logo-img")}<span class="arc-mode" aria-hidden="true">ARCADE MODE</span></h1>
       <button type="button" class="arc-press" data-act="start"><span class="px-blink">${coarse ? "TAP TO START" : "PRESS START"}</span></button>
@@ -137,6 +137,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <button type="button" class="arc-pausebtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
       <p class="arc-legend" aria-hidden="true">${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"]].map(([g, t]) => `<span>${g.split(" ").map((x) => glyph(x)).join("")}<b>${t}</b></span>`).join("")}</p>
       <div class="arc-pad" aria-label="Game controls">
+        <div class="pad-face" aria-hidden="true">${img("logo", "pad-logo")}<i class="pad-grill"></i><i class="pad-grill"></i></div>
         <div class="pad-move">
           ${padBtn("l", 5, "◀", "Move left", "pad-l")}
           ${padBtn("jump", 5, "▲", "Jump", "pad-j")}
@@ -199,6 +200,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   const hudDraw = new ArcadeHud(hudCv);
   const board = mountBoard(arc, { onChange: (o, w, h) => { snow.resize(w, h); hudDraw.layout(o); if (arc.dataset.screen === 'select') requestAnimationFrame(() => moveCursor(cursor, { sound: false })); } });
   pixelBackdrop($('.arc-backdrop'), "/img/stage.webp", { dark: 0.55 });
+  new PixelRays($('.arc-rays'), { size: 300, alpha: 1 });
   preloadUi(["vs", "w_continue", "w_gameover", "w_clear", "rank_S", "rank_A", "rank_B", "rank_C", ...Array.from({ length: 10 }, (_, i) => "d_" + i)]);
   const fitCanvas = (cv) => { cv.style.width = cv.width / 3 + "px"; cv.style.height = cv.height / 3 + "px"; };
 

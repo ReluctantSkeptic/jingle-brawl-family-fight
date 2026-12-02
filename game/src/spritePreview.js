@@ -36,15 +36,30 @@ export class SpritePreview {
     this.id = id; this.row = row;
     const art = await loadPreviewArt(id);
     if (token !== this.token) return false;
-    this.art = art; this.t0 = performance.now() / 1000;
+    this.art = art; this.t0 = performance.now() / 1000; this.key = null;
     this.cv.dataset.ready = art ? "1" : "0";
     this.draw(this.t0);
     return !!art;
   }
-  play(row, once = false) { this.row = row; this.once = once; this.t0 = performance.now() / 1000; }
+  play(row, once = false) { this.row = row; this.once = once; this.t0 = performance.now() / 1000; this.key = null; }
   start() { live.add(this); wake(); return this; }
   stop() { live.delete(this); }
+  // Redraws only when the animation frame changes (8-16 fps), not every display frame.
+  frameKey(now) {
+    const art = this.art; if (!art) return "none";
+    const elapsed = Math.max(0, now - this.t0);
+    if (art.kind === "duel") {
+      const rows = facingRows(art.atlas, this.face), row = rows[this.row] ? this.row : "idle";
+      const n = rows[row].frames.length, i = Math.floor(elapsed * (DUEL_FPS[row] || 8));
+      return row + (this.once ? Math.min(n - 1, i) : i % n);
+    }
+    const spec = HATCH.rows[this.row] || HATCH.rows.idle, i = Math.floor(elapsed * spec[2]);
+    return this.row + (this.once ? Math.min(spec[1] - 1, i) : i % spec[1]);
+  }
   draw(now) {
+    const key = this.frameKey(now) + "|" + this.face;
+    if (key === this.key) return;
+    this.key = key;
     const c = this.ctx, { width: w, height: h } = this.cv;
     c.clearRect(0, 0, w, h);
     const art = this.art; if (!art) return;
