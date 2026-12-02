@@ -506,3 +506,37 @@ All 26 unit tests and the production build passed. Three local Wrangler duels te
 - Ally B and Alla S still have the sharpest special-punch recoveries at 0.376 and 0.337, mainly when the front arm folds. The first jump into Ally B's special strike still measures about 0.418. Liliya's and Matt's horizontal head changes remain the largest in the revised recoveries.
 - Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right wrap changes his head and arm angle abruptly. Ares and Vasily still snap into and out of their authored tuck poses.
 - Abby, Ally B, and Liliya still fold the kicking leg sharply in heavy-kick recovery. In the light kick, Ally B and Alla S still snap into the first knee lift. Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose.
+
+## Round 15 · 2026-12-02 04:10–04:18 PST
+
+This was invocation 7 of 12. The branch had 14 completed rounds, so this entry uses the next repository round number. The baseline matches the end of round 14. Measured all 29 fighters and inspected the ordered frames in both facings. Played all 638 rows before and after at 2× in Chromium. Scratch review under `polish/tmp/round_15/` contains 29 baseline and 13 revised contact sheets, 286 revised row GIFs, and 52 paired heavy-kick GIFs played at 1× and 2×. [Roster metrics](polish/review/round_15_metrics.txt) · [Combined contact sheet](polish/review/round_15.png)
+
+Smoothed the dip, knee lift, and takeoff of the heavy kick for 13 fighters. The old wind-up lunged forward in the dip, pulled sharply back as the knee came up, and lurched forward on takeoff. The revised cels translate the head and shoulders together and taper through the legs above the ankles. Nine fighters use their own light-kick knee lift. Grandma ST's replacement removes an early leg extension that interrupted the wind-up. The grounded dip and lift still reach y=203, and takeoff retains its previous height. The first guard, two active poses with their contact tips, recovery, and frame counts retain their metadata. The four startup cels still span 190 ms and the active window lasts 120 ms.
+
+| Fighter | Knee-lift source | Peak pixel diff | Peak head x step, px | Peak head y step, px |
+| --- | --- | ---: | ---: | ---: |
+| Abby | Light kick | 0.478 → 0.305 | 63.11 → 13.35 | 23 → 10 |
+| Alla S | Heavy kick | 0.444 → 0.301 | 28.12 → 4.18 | 23 → 10 |
+| Ally B | Light kick | 0.522 → 0.315 | 62.70 → 13.55 | 28 → 14 |
+| Faya | Light kick | 0.397 → 0.347 | 64.78 → 42.37 | 21 → 10 |
+| Grandma KB | Heavy kick | 0.421 → 0.241 | 52.24 → 10.30 | 19 → 10 |
+| Grandma ST | Light kick | 0.429 → 0.288 | 81.16 → 27.39 | 31 → 23 |
+| Grandpa ST | Heavy kick | 0.414 → 0.283 | 58.56 → 16.56 | 29 → 21 |
+| Liliya | Light kick | 0.455 → 0.289 | 64.15 → 15.73 | 25 → 12 |
+| Matt | Light kick | 0.407 → 0.264 | 80.25 → 16.78 | 21 → 10 |
+| Nora | Heavy kick | 0.460 → 0.337 | 54.40 → 13.69 | 22 → 14 |
+| Paul | Light kick | 0.423 → 0.370 | 78.89 → 51.06 | 23 → 15 |
+| Roman | Light kick | 0.423 → 0.302 | 61.51 → 10.43 | 18 → 11 |
+| Yuriy | Light kick | 0.433 → 0.290 | 67.92 → 18.53 | 23 → 13 |
+
+The table measures the right facing from guard through the first active cel. Across both facings, mean peak pixel diff fell from **0.439 to 0.302**, mean peak horizontal head step from **62.91 to 19.53 px**, and mean peak vertical head step from **23.54 to 13.31 px**. All three measures improved for every fighter in both facings. The roster score held at **97.631**. Its heavy-kick floor penalty includes the airborne strike, and its diff-spike penalty starts above a 2× ratio.
+
+`polish/rebuild.py --round 15` packed the revised cels and generated left references from the right. Verification checked mirrored alpha and placement, original tile coordinates and alpha, rigid head translation before encoding, source shoe blocks, frame counts, timing, and active tips. The WebPs grew by 3.79–5.92%. The highest mean opaque RGB drift at q90 was 1.48/255 in reused atlas pixels and 2.67/255 in an edited cel. Heavy kick is outside the picker row set, and all 13 staged 768×1248 previews matched their original bytes. Luna use was zero.
+
+All 26 tests and the production build passed. Local Wrangler duels checked Alla S against Ally B, Grandma ST against Yuriy, and Matt against Liliya. Each fighter landed a heavy kick and drew all four startup cels in order at the expected offsets. Chromium drew 4,144 frame references across the roster, with zero console errors, page errors, or failed HTTP responses in the duels. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Paul and Faya still lean back sharply into the first active heavy-kick pose. Their largest horizontal head steps are 51 and 42 px. Grandma ST and Grandpa ST still have the largest vertical steps during the wind-up at 23 and 21 px. Abby, Ally B, and Liliya still fold the kicking leg sharply after landing.
+- Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right wrap and the tucks in Ares's and Vasily's runs still have abrupt changes in their approved poses.
+- Ally B and Alla S still have a sharp first knee lift in the light kick. Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose. Elizabeth and Esty have a particularly sharp final drop in their authored defeat rows.

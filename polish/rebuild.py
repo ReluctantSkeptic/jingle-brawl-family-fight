@@ -57,6 +57,22 @@ KICK_RECOVERY_SHIFTS = {
     "roman": ((25, 0), (15, 0), (-11, -8)),
     "yuriy": ((25, 0), (-12, -8), (-9, -4)),
 }
+# Knee-lift source row and upper-body shifts for the dip, lift and takeoff.
+HEAVY_KICK_STARTUP = {
+    "abby": ("lk", (-18, -8), (24, 5), (-15, 0)),
+    "alla_s": ("hk", (-18, -8), (6, 10), (-15, 4)),
+    "ally_b": ("lk", (-18, -8), (24, 10), (-10, 0)),
+    "faya": ("lk", (-6, -8), (12, 5), (-22, 0)),
+    "grandma_kb": ("hk", (-18, -8), (24, 5), (-10, 0)),
+    "grandma_st": ("lk", (-18, -8), (24, 10), (-15, 0)),
+    "grandpa_st": ("hk", (-18, -8), (24, 10), (0, 0)),
+    "liliya": ("lk", (-18, -8), (24, 10), (-10, 0)),
+    "matt": ("lk", (-18, -8), (24, 0), (-5, 0)),
+    "nora": ("hk", (-18, -8), (24, 0), (-15, 0)),
+    "paul": ("lk", (-10, -8), (18, 5), (-24, 0)),
+    "roman": ("lk", (-18, -8), (24, 0), (-15, 4)),
+    "yuriy": ("lk", (-14, -8), (24, 0), (-15, 0)),
+}
 # Same-fighter retraction source row, cel index and horizontal alignment.
 PUNCH_RETRACTIONS = {
     "abby": ("hp", 1, -5),
@@ -497,6 +513,31 @@ def ease_punch_recovery(id, meta, atlas):
     frames[6] = retraction
 
 
+def ease_heavy_kick_startup(id, meta, atlas, mirrored_tiles):
+    rows = meta["directions"]["right"]
+    frames = rows["hk"]["frames"]
+    if len(frames) != 10 or meta["strike"]["hk"] != [4, 5]:
+        raise ValueError(f"{id} has unexpected heavy-kick phases")
+    knee_row, dip, lift, takeoff = HEAVY_KICK_STARTUP[id]
+    knee = rows["lk"]["frames"][1] if knee_row == "lk" else frames[2]
+    sources = (frames[1], knee, frames[3])
+    images, updates = [], []
+    for index, (original, (dx, dy)) in enumerate(zip(sources, (dip, lift, takeoff), strict=True), start=1):
+        if dx == dy == 0:
+            continue
+        source = cell(atlas, original, meta["cell"])
+        top, _, floor, _ = run_landmarks(np.asarray(source))
+        shoulders, ankle = top + 78, floor - 12
+        images.append(warp_to_ankles(source, shoulders, ankle, dx, dy))
+        x, y = original["tip"]
+        carry = np.interp(y, [shoulders, ankle], [1, 0])
+        updates.append((index, [x + round(dx * carry), y + round(dy * carry)]))
+    packed, revised = append_mirrored_tiles(atlas, images, mirrored_tiles)
+    for (index, tip), frame in zip(updates, revised, strict=True):
+        frames[index] = {**frame, "tip": tip}
+    return packed
+
+
 def ease_light_kick_recovery(id, meta, atlas, mirrored_tiles):
     frames = meta["directions"]["right"]["lk"]["frames"]
     if len(frames) != 7 or meta["strike"]["lk"] != [3, 3] or frames[5] != frames[6]:
@@ -694,6 +735,8 @@ def save_round(id, out, round_number):
             atlas = ease_light_kick_recovery(id, meta, atlas, mirrored_tiles)
         elif round_number == 14:
             atlas = ease_special_recovery(id, meta, atlas, mirrored_tiles)
+        elif round_number == 15:
+            atlas = ease_heavy_kick_startup(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -708,7 +751,7 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8, 9, 10, 11, 13) or (round_number == 14 and id in SPECIAL_RECOVERY_LEANS):
+        if round_number in (7, 8, 9, 10, 11, 13, 15) or (round_number == 14 and id in SPECIAL_RECOVERY_LEANS):
             atlas.save(duel_path, quality=90, method=6)
         else:
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
@@ -729,7 +772,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 15), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 16), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
@@ -741,6 +784,7 @@ if __name__ == "__main__":
         12: PUNCH_RETRACTIONS.keys(),
         13: LIGHT_KICK_RECOVERY.keys(),
         14: SPECIAL_RECOVERY.keys() | SPECIAL_RECOVERY_LEANS.keys(),
+        15: HEAVY_KICK_STARTUP.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
