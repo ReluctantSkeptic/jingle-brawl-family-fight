@@ -9,7 +9,7 @@ with sync_playwright() as p:
  tv.on("pageerror",lambda e:errs.append(str(e)))
  tv.on("request",lambda r:rs.append(r.url))
  tv.on("websocket",lambda w:ws.append(w.url))
- tv.goto(HOME);tv.get_by_role('link',name='Demo',exact=True).click()
+ tv.goto(HOME+'/#menu');tv.get_by_role('link',name='Demo',exact=True).click()
  demo=tv.locator(".attract")
  expect(demo).to_have_count(1)
  assert tv.get_by_role('button').count()==1
@@ -31,6 +31,7 @@ with sync_playwright() as p:
  assert not ws and not any('/api/' in x or '/ws/' in x for x in rs),(rs,ws)
  assert not errs,errs
  exit.click();tv.wait_for_url(HOME+"/")
+ tv.locator('.ts-item[data-key="family"]').click()
  tv.locator('#host-stasyuk').click();tv.wait_for_url('**/host/*')
  phone=b.new_page(viewport=dict(width=390,height=844),has_touch=True,is_mobile=True)
  url=tv.url

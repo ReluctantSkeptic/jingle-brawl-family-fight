@@ -14,7 +14,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     tv = b.new_page(viewport={"width": 1920, "height": 1080})
     tv.on("pageerror", lambda e: errors.append("tv: " + str(e)))
-    tv.goto(BASE + "/")
+    tv.goto(BASE + "/#family")
     tv.wait_for_selector("#host-stasyuk")
     tv.click("#host-stasyuk")
     tv.wait_for_url("**/host/*")

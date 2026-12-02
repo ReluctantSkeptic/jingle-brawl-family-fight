@@ -4,7 +4,7 @@ A Christmas family team brawl with a simple Street Fighter style. Every characte
 Phones are the controllers (join by QR code); the TV/laptop tab runs the fight. Forked from Super Ares Smash.
 
 **Live game:** https://xmas-family-brawl.ystasyuk.workers.dev
-The landing page has two buttons, Stasyuk family and Kibitskiy family. Each has its own lobby, QR code and roster.
+The home screen is an arcade title screen + menu: Family Battle (Stasyuk family or Kibitskiy family, each with its own lobby, QR code and roster), Arcade 1P (`/solo`), Demo (`/demo`) and Join with Code for phones.
 
 ## This folder is the main working source
 

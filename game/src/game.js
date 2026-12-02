@@ -19,6 +19,16 @@ function jumpCel(f) {
   if (GROUND - f.y <= 48) return f.vy < 0 ? 0 : 4;
   return f.vy < -320 ? 1 : f.vy > 320 ? 3 : 2;
 }
+// Accessible fighting-game feel. Normals that connect can be chained into a
+// equal-or-stronger normal with generous timing (Jab -> Kick -> Big Kick). Combo
+// damage scales down and a string ends after COMBO_CAP normal hits, so mashing
+// is fun but never an infinite. Specials keep their authored damage.
+export const CHAIN = { lp: ["lp", "lk", "hp", "hk"], lk: ["lk", "hp", "hk"], hp: ["hk"], hk: [] };
+export const COMBO_CAP = 5;
+export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
+export const HIT_STOP = { light: 0.05, heavy: 0.085, finish: 0.13 };
+const CHAIN_BUFFER = 0.4;
+const PRAISE = ["", "", "", "NICE!", "GREAT!", "AWESOME!"];
 const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -33,6 +43,7 @@ export class Game {
     this.reduceStageMotion = () => false;
     this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0;
+    this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
   }
 
   // players: [{pid,name,char,team}]
@@ -40,6 +51,7 @@ export class Game {
     this.round++;
     this.pending = []; this.shake = 0; this.dark = 0;
     this.ents = []; this.parts = []; this.pops = []; this.flash = null; this.winner = null;
+    this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     const list = players.slice();
     for (const t of [0, 1]) if (!list.some((p) => p.team === t)) list.push({ pid: "dummy" + t, name: "Training Snowman", char: null, team: t, dummy: true });
     const byTeam = [list.filter((p) => p.team === 0), list.filter((p) => p.team === 1)];
@@ -50,7 +62,7 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, input: { l: false, r: false }, atk: null, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
     this.finishReason = null;
@@ -61,7 +73,7 @@ export class Game {
 
   releaseInput(pid) {
     const f = this.get(pid);
-    if (f) { f.input = { l: false, r: false }; f.nextAttack = null; }
+    if (f) { f.input = { l: false, r: false }; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
   }
 
   setInput(pid, k) {
@@ -98,13 +110,22 @@ export class Game {
       fallback: fallback?.complete && fallback.naturalWidth ? fallback : null };
   }
 
-  attack(pid, move, queuedFace = 0) {
+  attack(pid, move, queuedFace = 0, chained = false) {
     const f = this.get(pid);
     if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.atk) {
       const { m, t } = f.atk;
-      if (Object.hasOwn(MOVES, move) && m.startup + m.active + m.recover - t <= 0.1) {
+      if (!Object.hasOwn(MOVES, move)) return;
+      if (m.startup + m.active + m.recover - t <= 0.1) {
         f.nextAttack = { move, face: axis(f.input) || f.face };
+      } else {
+        // Early presses are held briefly and only spent if this move connects.
+        // While mashing, a press that cannot follow this move never replaces one that can.
+        // A press made while one is already waiting becomes the next link instead.
+        const press = { move, face: axis(f.input) || f.face, at: this.time };
+        const route = CHAIN[f.atk.move] || [];
+        if (!f.chainBuffer || !route.includes(f.chainBuffer.move)) f.chainBuffer = press;
+        else if (f.chainBuffer.move !== move) f.chainQueue = press;
       }
       return;
     }
@@ -117,6 +138,7 @@ export class Game {
     // If a missing/slow sheet arrives during this move, switch only after recovery:
     // the visible startup, strike envelope and recovery must use one set of art.
     f.atk = { move, m, t: 0, hit: new Set(), ...this.captureArt(f) };
+    f.chainN = chained ? f.chainN + 1 : 1; f.chainBuffer = null; f.chainQueue = null;
     sfx.whoosh();
   }
 
@@ -132,15 +154,25 @@ export class Game {
 
   hurt(target, dmg, kbx, kbUp, stun, src, heavy, at, direction = 0) {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
+    // A hit landing while the target is still reeling from the same team extends the combo.
+    const team = src ? src.team : -1;
+    const combo = target.combo && target.combo.team === team && (target.stun > 0 || target.y < GROUND - 2) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
+    combo.n++; if (direction) combo.normals++;
+    if (direction && combo.normals > 1) dmg = Math.max(1, Math.round(dmg * COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, combo.normals - 1)]));
+    const capped = !!direction && combo.normals >= COMBO_CAP;
+    if (capped) { kbx *= 1.5; kbUp = Math.max(kbUp, 520); stun = Math.max(stun, 0.5); }
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
-    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0;
+    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.chainBuffer = null; target.chainQueue = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0;
+    combo.dmg += dealt; target.combo = combo;
+    // The string ends here: a short invulnerability lets the target get back in.
+    if (capped) target.inv = Math.max(target.inv, 0.75);
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
     const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
     if (direction) {
-      const until = this.time + (heavy ? 0.065 : 0.032);
+      const until = this.time + (capped || target.hp <= 0 ? HIT_STOP.finish : heavy ? HIT_STOP.heavy : HIT_STOP.light);
       src.hitStopUntil = Math.max(src.hitStopUntil, until);
       target.hitStopUntil = Math.max(target.hitStopUntil, until);
     }
@@ -150,6 +182,15 @@ export class Game {
       this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 520) : rand(-500, 500),
         vy: rand(-600, 100), t: 0, life: direction ? rand(0.16, 0.34) : rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
     }
+    if (combo.n >= 2) {
+      if (src && combo.n > (src.bestCombo || 0)) src.bestCombo = combo.n;
+      const shown = this.combos.find((c) => c.target === target);
+      const entry = { target, team, n: combo.n, dmg: combo.dmg, t: 0, praise: PRAISE[Math.min(PRAISE.length - 1, combo.n)] || "" };
+      if (shown) Object.assign(shown, entry); else this.combos.push(entry);
+      this.hooks.onCombo?.(src?.dummy ? null : src?.pid, combo.n, combo.dmg, target.dummy ? null : target.pid);
+      if (combo.n >= 3) this.shake = Math.max(this.shake, 5 + combo.n);
+    }
+    if (capped) this.parts.push({ type: "ring", x: px, y: py, t: 0, life: 0.35 });
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     sfx.hit(heavy || dmg >= 9);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
@@ -157,7 +198,7 @@ export class Game {
       target.ko = true; target.koT = 0; target.vy = -900; target.vx = Math.sign(kbx || 1) * 600; target.mode = null;
       if (src) src.kos++;
       this.pops.push({ text: "K.O.!", x: target.x, y: target.y - 260, t: 0, color: "#ffd23f", big: true });
-      this.shake = 20; sfx.ko();
+      this.shake = 20; this.whiteout = 0.22; sfx.ko();
     }
     return true;
   }
@@ -271,6 +312,14 @@ export class Game {
     this.time += dt;
     if (this.stageId !== "holiday-house") for (const s of this.flakes) { s.y += s.v * dt; s.x += Math.sin(this.time + s.s) * 20 * dt; if (s.y > H) { s.y = -10; s.x = rand(0, W); } }
     this.shake = Math.max(0, this.shake - dt * 60);
+    this.whiteout = Math.max(0, this.whiteout - dt);
+    for (const c of this.combos) c.t += dt;
+    this.combos = this.combos.filter((c) => c.t < 1.3);
+    for (const t of [0, 1]) {
+      const hp = this.fighters.length ? this.teamHp(t) : 1;
+      if (hp >= this.hpLag[t]) { this.hpLag[t] = hp; this.hpLagHold[t] = 0; }
+      else if ((this.hpLagHold[t] += dt) > 0.45) this.hpLag[t] = Math.max(hp, this.hpLag[t] - dt * 0.9);
+    }
     if (this.dark) this.dark = Math.max(0, this.dark - dt);
     for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 1600 * dt; } }
     this.parts = this.parts.filter((p) => p.t < p.life);
@@ -356,12 +405,23 @@ export class Game {
         f.vx *= Math.pow(0.02, dt);
       }
       if (f.stun > 0) f.stun -= dt;
+      if (f.combo && f.stun <= 0 && f.y >= GROUND - 1) f.combo = null;
       if (!(f.mode && f.mode.type === "rodeo")) f.vy += 3200 * dt;
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) { f.y = GROUND; f.vy = 0; }
       if (f.x < LEFT) { f.x = LEFT; f.vx = Math.abs(f.vx) * 0.3; }
       if (f.x > RIGHT) { f.x = RIGHT; f.vx = -Math.abs(f.vx) * 0.3; }
       // attacks
+      if (f.atk && !frozenInputs && f.chainBuffer && f.atk.hit.size && f.atk.t >= f.atk.m.startup) {
+        const b = f.chainBuffer;
+        if (this.time - b.at > CHAIN_BUFFER) f.chainBuffer = null;
+        else if (f.atk.t >= f.atk.m.startup + 0.04 && f.chainN < 4 && CHAIN[f.atk.move]?.includes(b.move)) {
+          const next = f.chainQueue;
+          f.chainBuffer = null; f.chainQueue = null; f.atk = null; f.nextAttack = null;
+          this.attack(f.pid, b.move, b.face, true);
+          if (next && f.atk) f.chainBuffer = { ...next, at: this.time };
+        }
+      }
       if (f.atk && !frozenInputs) {
         const a = f.atk; a.t += dt; const m = a.m;
         if (a.t >= m.startup && a.t < m.startup + m.active) {
@@ -372,15 +432,17 @@ export class Game {
             const dx = (o.x - f.x) * f.face;
             if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
             const at = this.normalImpact(f, o, a, hy, tip);
-            if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.25, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
+            if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
           }
         }
         if (a.t > m.startup + m.active + m.recover) {
+          const landed = a.hit.size > 0, from = a.move;
           f.atk = null;
-          if (f.nextAttack) {
-            const { move, face } = f.nextAttack;
-            f.nextAttack = null;
-            this.attack(f.pid, move, face);
+          const queued = f.nextAttack || (landed && f.chainBuffer);
+          f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null;
+          if (queued) {
+            const { move, face } = queued;
+            this.attack(f.pid, move, face, landed && f.chainN < 4 && CHAIN[from]?.includes(move));
           }
         }
       }
@@ -450,8 +512,10 @@ export class Game {
       c.fillStyle = "rgba(255,255,255,.85)";
       for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
     }
+    if (this.whiteout > 0) { c.save(); c.globalAlpha = Math.min(0.55, this.whiteout * 2.6); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.restore(); }
     if (this.flash) this.drawFlash();
     this.drawHud();
+    this.drawCombos();
     if (this.phase === "intro") {
       if (ROUND_INTRO - this.introT < .8) this.drawVersus();
       else this.drawBanner("ROUND " + this.round, Math.max(0, ROUND_INTRO - this.introT - .8), "GET READY");
@@ -647,6 +711,10 @@ export class Game {
       c.lineWidth = 5; c.strokeStyle = "#bd8849"; c.stroke(rail);
       c.save(); c.clip(rail);
       c.fillStyle = "#3a0d12"; c.fillRect(x, y, barW, barH);
+      // Recent damage stays as a red chunk for a moment, then drains away.
+      const lag = Math.max(hp, this.hpLag?.[t] ?? hp), lw = barW * lag;
+      c.fillStyle = "#ff4a3d";
+      if (t === 0) c.fillRect(x + barW - lw, y, lw, barH); else c.fillRect(x, y, lw, barH);
       const g = c.createLinearGradient(0, y, 0, y + barH); g.addColorStop(0, "#fff3a1"); g.addColorStop(0.5, team.color); g.addColorStop(1, team.dark);
       c.fillStyle = g; const w = barW * hp;
       if (t === 0) c.fillRect(x + barW - w, y, w, barH); else c.fillRect(x, y, w, barH);
@@ -692,6 +760,33 @@ export class Game {
     c.fillStyle = this.timer <= 10 ? "#fff0a1" : "#fff"; c.font = "50px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(String(Math.max(0, Math.ceil(this.timer))), 0, 10);
     c.restore();
+  }
+
+  // "3 HITS!" floats over the fighter taking the combo, in the attacking team's colour.
+  drawCombos() {
+    const c = this.ctx;
+    for (const k of this.combos) {
+      const f = k.target; if (!f) continue;
+      const pop = Math.min(1, k.t / 0.08), fade = k.t > 1 ? 1 - (k.t - 1) / 0.3 : 1;
+      const team = TEAMS[k.team] || TEAMS[0];
+      c.save();
+      c.translate(clamp(f.x, 200, W - 200), clamp(f.y - 370, 250, H - 200));
+      c.globalAlpha = Math.max(0, fade);
+      const s = (k.n >= 5 ? 1.5 : 1.25) * (1.5 - 0.5 * pop);
+      c.scale(s, s); c.rotate(-0.06);
+      c.textAlign = "center"; c.textBaseline = "alphabetic"; c.lineJoin = "round";
+      c.font = "italic 82px 'Anton', 'Luckiest Guy', sans-serif";
+      c.lineWidth = 14; c.strokeStyle = "#140a24"; c.strokeText(String(k.n), -58, 0);
+      const g = c.createLinearGradient(0, -70, 0, 0); g.addColorStop(0, "#fffbe0"); g.addColorStop(0.55, "#ffd23f"); g.addColorStop(1, "#ff8a1f");
+      c.fillStyle = g; c.fillText(String(k.n), -58, 0);
+      c.font = "italic 46px 'Anton', 'Luckiest Guy', sans-serif"; c.textAlign = "left";
+      c.lineWidth = 10; c.strokeText("HITS", -22, -4); c.fillStyle = "#fff"; c.fillText("HITS", -22, -4);
+      if (k.praise) {
+        c.font = "italic 34px 'Anton', 'Luckiest Guy', sans-serif"; c.textAlign = "center";
+        c.lineWidth = 8; c.strokeText(k.praise, 0, 44); c.fillStyle = team.light; c.fillText(k.praise, 0, 44);
+      }
+      c.restore();
+    }
   }
 
   drawFlash() {

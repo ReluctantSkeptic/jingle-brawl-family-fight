@@ -1,5 +1,6 @@
 import {mountSolo} from "./solo.js";
 import { mountDemo } from "./demo.js";
+import { mountHome } from "./home.js";
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
 import { Game, W, H } from "./game.js";
@@ -40,17 +41,8 @@ const SNOW = `<div class="snow" aria-hidden="true">${Array.from({ length: 40 }, 
 
 const pixel = (type) => `<img class="pixel-icon" src="/img/ui/${type}.svg" width="20" height="20" alt="" aria-hidden="true">`;
 
-function card(c) {
-  const soon = c.art === "placeholder";
-  return `<article class="card ${soon ? "soon" : ""}">
-    <img src="${face(c.id)}" alt="${esc(c.name)}" loading="lazy" />
-    <div><h3>${esc(c.name)}${soon ? ` <em class="soon-tag">Photo soon</em>` : ""}</h3>
-    <p class="sp">${esc(c.special)}</p><p class="desc">${esc(c.desc)}</p></div>
-  </article>`;
-}
-
 async function startHost(familyId) {
-  const buttons = app.querySelectorAll(".family-btn");
+  const buttons = app.querySelectorAll(".family-btn, .ts-fam");
   for (const button of buttons) button.disabled = true;
   try {
     const res = await fetch(`/api/new?family=${encodeURIComponent(familyId)}`);
@@ -63,51 +55,7 @@ async function startHost(familyId) {
 
 // --------------------------------------------------------------------------- landing
 function landing() {
-  document.body.className = "page-landing";
-  const familyBtns = FAMILY_IDS.map((id) => {
-    const f = FAMILIES[id];
-    const n = rosterFor(id).length;
-    return `<button class="family-btn family-${id}" id="host-${id}" data-family="${id}">
-      <span class="fam-name">${esc(f.name)}</span>
-      <span class="fam-meta">${n} fighters</span>
-      <span class="fam-go">Host ${pixel("forward")}</span>
-    </button>`;
-  }).join("");
-  const familyRosters = FAMILY_IDS.map((id) => {
-    const f = FAMILIES[id];
-    return `<section class="roster-wrap" id="roster-${id}">
-      <h2>${esc(f.name)}</h2>
-      <div class="roster">${rosterFor(id).map(card).join("")}</div>
-    </section>`;
-  }).join("");
-  app.innerHTML = `${LIGHTS}${SNOW}
-  <main class="landing">
-    <header class="hero">
-      <h1 class="logo"><span>Jingle</span><span>Brawl</span></h1>
-      <p class="tag">Pick a family to host on the TV.</p>
-      <div class="family-cta">${familyBtns}</div>
-      <p class="mode-links"><a class="btn btn-gold" href="/demo">Demo</a><a class="btn btn-ghost" href="/solo">1P Demo</a></p>
-      <form class="join-code" id="joinForm">
-        <span>Already have a code?</span>
-        <input id="code" required pattern="[A-Za-z]{4}" title="Enter the four-letter room code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Room code" />
-        <button class="btn btn-green">Join</button>
-      </form>
-    </header>
-    <section class="steps">
-      <div class="step"><b>1</b><h3>Pick a family</h3><p>On the TV, tap <em>Stasyuk</em> or <em>Kibitskiy</em> to open that party's lobby.</p></div>
-      <div class="step"><b>2</b><h3>Scan the QR</h3><p>Everyone at that party scans the code with their phone. No apps, no typing.</p></div>
-      <div class="step"><b>3</b><h3>Pick a team</h3><p>Team Candy Cane vs Team Evergreen. Up to 8 brawlers.</p></div>
-      <div class="step"><b>4</b><h3>Brawl!</h3><p>Jab, Big Punch, Kick, Big Kick, and one ridiculous special each.</p></div>
-    </section>
-    ${familyRosters}
-    <footer class="foot">Happy holidays</footer>
-  </main>`;
-  FAMILY_IDS.forEach((id) => { $(`#host-${id}`).onclick = (e) => { playMenuSound("confirm", e); startHost(id); }; });
-  $("#joinForm").onsubmit = (e) => {
-    e.preventDefault();
-    const code = $("#code").value.trim().toUpperCase();
-    if (/^[A-Z]{4}$/.test(code)) location.href = `/join/${code}`;
-  };
+  mountHome({ root: app, startHost, sound: playMenuSound });
 }
 
 async function loadFamily(code) {

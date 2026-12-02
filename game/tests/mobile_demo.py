@@ -1,7 +1,10 @@
-"""Test the solo flow using the real local or production Worker. Pass its /solo URL."""
-import os
+"""ARCADE 1P on phones, using the real local or production Worker. Pass its /solo URL.
+
+Covers: home menu entry, /solo and /solo/, three phone layouts, the full-roster
+select grid, VS splash, HUD, real multi-touch controls, live CPU damage, and that
+1P never opens a room, a WebSocket or a write request."""
+import os, sys
 from urllib.parse import urlsplit
-import sys
 from playwright.sync_api import sync_playwright
 
 def test(url):
@@ -16,55 +19,35 @@ def test(url):
             if viewport['width']==390:
                 host=urlsplit(url)
                 page.goto(f'{host.scheme}://{host.netloc}/')
-                page.get_by_role('link',name='1P Demo',exact=True).tap()
-                page.wait_for_url('**/solo')
-                # The landing page may initialize unrelated passive media.
+                page.locator('.ts-press').tap()
+                page.get_by_role('link',name='Arcade 1P').tap()
+                page.wait_for_url('**/solo?arcade')
                 errors.clear(); sockets.clear(); writes.clear()
             else:
                 page.goto(url.rstrip('/')+'/' if viewport['width']==844 else url.rstrip('/'))
-            page.get_by_role('heading',name='Jingle Brawl 1P Demo',exact=True).wait_for()
-            assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
-            page.get_by_role('heading',name='Select fighter').wait_for()
-            assert page.get_by_role('radio',name='Esther').is_checked()
-            assert page.locator('[data-side=player] b').text_content()=='Esther'
-            assert page.locator('[data-side=cpu] b').text_content()=='Slavic'
-            assert page.locator('.solo-matchup').is_visible()
-            page.wait_for_function("document.querySelector('.solo-contender i').getAnimations().length === 1")
-            assert page.evaluate("""() => {
-                const parts = [...document.querySelectorAll('.solo-contender')].map(e=>e.getBoundingClientRect());
-                const stage = document.querySelector('.solo-stage').getBoundingClientRect();
-                return parts.every(e=>e.top>=stage.top && e.bottom<=stage.bottom)
-                    && parts[0].right<=parts[1].left;
-            }"""), 'matchup artwork overflow'
-            assert page.locator('.solo-pad').is_hidden(), 'game controls on picker'
-            for el in page.locator('.solo-portrait').all():
+                page.get_by_role('heading',name='Jingle Brawl Arcade Mode').wait_for()
+                page.locator('.arc-press').tap()
+            page.get_by_role('heading',name='Select your fighter').wait_for()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            tiles=page.locator('.sel-tile:not(.sel-random)')
+            assert tiles.count()==29, tiles.count()
+            for el in page.locator('.sel-tile').all():
+                r=el.bounding_box(); assert r['width']>=30 and r['height']>=30 and r['x']>=0 and r['x']+r['width']<=viewport['width']+1, r
+            page.wait_for_function("[...document.querySelectorAll('.sel-tile img')].filter(i=>i.loading==='eager').every(i=>i.complete&&i.naturalWidth)")
+            assert page.locator('.arc-pad').is_hidden(), 'game controls on picker'
+            page.locator('.sel-tile[data-id="ares"]').tap()
+            assert page.locator('.sel-p1 .sel-name').text_content()=='Ares'
+            page.wait_for_function("document.querySelector('.sel-p1 .sel-big').dataset.ready==='1'")
+            page.get_by_role('button',name='Fight!').tap()
+            page.wait_for_function("__solo.state.screen==='vs'")
+            assert page.locator('.vs-l .vs-name b').text_content()=='Ares'
+            assert page.locator('.vs-ladder li').count()==5
+            page.wait_for_function("__solo.state.screen==='fight'",timeout=15000)
+            assert page.locator('.hud-time').text_content()=='99'
+            assert page.locator('.hud-side[data-side=p1] .hud-name').text_content()=='Ares'
+            for el in page.locator('.arc-pad button').all():
                 rect=el.bounding_box()
-                assert rect['width']>=44 and rect['height']>=44, rect
-            assert page.evaluate("[...document.querySelectorAll('.solo-portrait img')].every(i=>i.complete&&i.naturalWidth)")
-            if viewport['width']==390:
-                page.locator('.solo-roster label').filter(has_text='Slavic').tap()
-                assert page.locator('[data-side=player] b').text_content()=='Slavic'
-                assert page.locator('[data-side=cpu] b').text_content()=='Esther'
-                page.emulate_media(reduced_motion='reduce')
-                page.wait_for_function("document.querySelector('.solo-contender i').getAnimations().length === 0")
-                page.emulate_media(reduced_motion='no-preference')
-                page.wait_for_function("document.querySelector('.solo-contender i').getAnimations().length === 1")
-                page.locator('.solo-roster label').filter(has_text='Ares').tap()
-                assert page.get_by_role('radio',name='Ares').is_checked()
-                assert page.locator('[data-side=player] b').text_content()=='Ares'
-                assert page.locator('[data-side=cpu] b').text_content()=='Slavic'
-                assert page.locator('[data-side=player] i').evaluate("e=>getComputedStyle(e).backgroundImage").endswith('/ares-idle.webp")')
-                page.wait_for_function("performance.getEntriesByType('resource').filter(r=>r.name.includes('-idle.webp')).length >= 3")
-            page.get_by_role('button',name='Start round').tap()
-            page.locator('.solo-card').wait_for(state='hidden')
-            assert page.locator('.solo-matchup').is_hidden()
-            assert page.get_by_role('group',name='Round status').is_visible()
-            assert page.get_by_role('meter',name='Your health').evaluate('e=>e.value')==100
-            assert page.get_by_role('meter',name='CPU health').evaluate('e=>e.value')==100
-            assert page.locator('.solo-clock').text_content()=='99'
-            for el in page.locator('.solo-pad button').all():
-                rect=el.bounding_box()
-                assert rect['height']>=44 and rect['width']>=44 and rect['y']+rect['height']<=viewport['height'], rect
+                assert rect['height']>=44 and rect['width']>=44 and rect['y']+rect['height']<=viewport['height']+1 and rect['x']>=0 and rect['x']+rect['width']<=viewport['width']+1, rect
             assert page.locator('[data-control=sp]').is_disabled()
             if viewport['width']==390:
                 session=page.context.new_cdp_session(page)
@@ -72,7 +55,7 @@ def test(url):
                     rect=page.locator(f'[data-control={name}]').bounding_box()
                     return {'x':round(rect['x']+rect['width']/2),'y':round(rect['y']+rect['height']/2),'id':touch_id}
                 right, jump=point('r',0), point('jump',1)
-                page.wait_for_function("Number(document.querySelector('.solo-clock').textContent)<99")
+                page.wait_for_function("__solo.game.phase==='fight'")
                 session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[right]})
                 assert page.locator('[data-control=r]').evaluate("e=>e.classList.contains('pressed')")
                 page.wait_for_timeout(130)
@@ -80,18 +63,16 @@ def test(url):
                 assert page.locator('[data-control=jump]').evaluate("e=>e.classList.contains('pressed')")
                 assert page.locator('[data-control=r]').evaluate("e=>e.classList.contains('pressed')")
                 session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-                page.wait_for_function("!document.querySelector('.solo-pad .pressed')")
-                # The airborne momentum carries the player across the approaching CPU.
-                # Ask for the turn; the fighter no longer auto-faces after crossing.
-                page.wait_for_timeout(720)
-                page.get_by_role('button',name='Move left').tap()
-                opponent=page.get_by_role('meter',name='CPU health')
-                for _ in range(18):
-                    # The CPU can stop 156 px away; a heavy punch only reaches 155 px.
-                    page.get_by_role('button',name='Heavy kick').tap()
-                    page.wait_for_timeout(280)
-                    if opponent.evaluate('e=>e.value')<100: break
-                assert opponent.evaluate('e=>e.value')<100, 'CPU was not damaged by real touch input'
+                page.wait_for_function("!document.querySelector('.arc-pad .pressed')")
+                cpu_hp="(()=>{const c=__solo.game.get('cpu');return c.hp})()"
+                for _ in range(40):
+                    if page.evaluate(cpu_hp)<100: break
+                    dx=page.evaluate("(()=>{const g=__solo.game;return g.get('cpu').x-g.get('human').x})()")
+                    if abs(dx)>150:
+                        page.get_by_role('button',name='Move right' if dx>0 else 'Move left').tap()
+                    page.get_by_role('button',name='Big kick').tap()
+                    page.wait_for_timeout(250)
+                assert page.evaluate(cpu_hp)<100, 'CPU was not damaged by real touch input'
             assert not errors and not sockets and not writes,(errors,sockets,writes)
             page.close()
         browser.close()
@@ -100,4 +81,4 @@ if __name__=='__main__':
     if len(sys.argv) != 2:
         raise SystemExit('Usage: python tests/mobile_demo.py http://127.0.0.1:8787/solo')
     test(sys.argv[1])
-    print('PASS: home entry, /solo and /solo/, three phone layouts, real touch controls, live CPU damage, and no room/WebSocket/write requests.')
+    print('PASS: home menu entry, /solo and /solo/, three phone layouts, 29-fighter select, VS, HUD, real touch controls, live CPU damage, and no room/WebSocket/write requests.')
