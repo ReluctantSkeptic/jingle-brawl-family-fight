@@ -171,7 +171,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   // ---------------------------------------------------------------- menu selection
   function placeCursor(el) {
     if (!el) return;
-    cursorEl.style.transform = `translate(${el.offsetLeft - 18}px, ${el.offsetTop + el.offsetHeight / 2 - 8}px)`;
+    cursorEl.style.left = el.offsetLeft - 4 + "px"; cursorEl.style.top = el.offsetTop + el.offsetHeight / 2 - 8 + "px";
   }
   function select(el, { focus = true, quiet = false } = {}) {
     if (!el) return;
@@ -319,6 +319,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     }
   });
   ts.addEventListener("scroll", () => { ts.scrollTop = ts.scrollLeft = 0; });
+  addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) show(h, { instant: !motionOK() }); });
   addEventListener("resize", () => placeCursor(menuItems.find((m) => m.classList.contains("is-sel"))));
 
   let start = (location.hash || "").slice(1);

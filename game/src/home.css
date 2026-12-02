@@ -84,8 +84,9 @@
 .ts[data-view="menu"] .ts-item { animation: ts-plate-in .42s cubic-bezier(.2,1.5,.4,1) calc(var(--k) * 55ms + 60ms) both; }
 @keyframes ts-plate-in { from { transform: translateX(-380px); } }
 .ts .ts-item:focus-visible, .ts .ts-fam:focus-visible, .ts .ts-back:focus-visible, .ts .ts-go:focus-visible { outline: none; }
-.ts .ts-joinform { border: 0; background: none; padding: 0; box-shadow: none; border-radius: 0; margin: 0; max-width: none; }
-.ts-cursor { left: 0; top: 0; transition: transform .16s cubic-bezier(.3,1.6,.5,1); z-index: 3; }
+.ts .ts-joinform { border: 0; background: none; padding: 0; box-shadow: none; border-radius: 0; margin: 0; max-width: none; width: auto; }
+.ts .ts-slot { padding: 0; opacity: 1; font-weight: normal; }
+.ts-cursor { left: 0; top: 0; transition: left .16s cubic-bezier(.3,1.6,.5,1), top .16s cubic-bezier(.3,1.6,.5,1); z-index: 3; }
 .ts-cursor { animation: px-cursor .5s steps(1) infinite; }
 
 /* Menu preview fighter */

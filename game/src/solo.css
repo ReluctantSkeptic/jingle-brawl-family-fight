@@ -215,19 +215,19 @@
 /* ------------------------------------------------------------------ continue */
 .arc-cont { background: #000; overflow: hidden; }
 .cont-vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 34% 70%, #3a0614 0 14%, #24030c 14% 30%, #12020a 30% 48%, #000 48%); }
-.cont-spr { position: absolute; left: 40px; bottom: 30px; filter: brightness(.45) saturate(.35) contrast(1.1); transform: scaleY(.93) skewX(-4deg); transform-origin: 50% 100%; animation: cont-breathe 2s steps(2) infinite; }
+.cont-spr { position: absolute; left: calc(50% - 280px); bottom: 30px; filter: brightness(.45) saturate(.35) contrast(1.1); transform: scaleY(.93) skewX(-4deg); transform-origin: 50% 100%; animation: cont-breathe 2s steps(2) infinite; }
 @keyframes cont-breathe { 50% { filter: brightness(.38) saturate(.3) contrast(1.1); } }
 .cont-h { position: absolute; left: 0; right: 0; top: 22px; margin: 0; text-align: center; }
 .cont-h img { width: 314px; height: 59px; animation: cont-h 1.2s steps(2) infinite; }
 @keyframes cont-h { 50% { transform: translateY(-2px); } }
-.cont-num { position: absolute; left: 380px; top: 96px; width: 160px; height: 150px; display: grid; place-items: center; }
+.cont-num { position: absolute; left: calc(50% + 60px); top: 96px; width: 160px; height: 150px; display: grid; place-items: center; }
 .cont-digit { width: 118px; height: auto; image-rendering: pixelated; }
 .cont-num.is-tick .cont-digit { animation: cont-tick .5s cubic-bezier(.3,1.8,.5,1); }
 @keyframes cont-tick { 0% { transform: scale(1.6); filter: brightness(3); } 30% { filter: brightness(1.5) hue-rotate(-30deg); } 100% { transform: scale(1); } }
-.cont-pips { position: absolute; left: 380px; top: 252px; width: 160px; display: flex; justify-content: center; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.cont-pips { position: absolute; left: calc(50% + 60px); top: 252px; width: 160px; display: flex; justify-content: center; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .cont-pips li { width: 9px; height: 6px; background: #2a0a14; box-shadow: 0 0 0 1px var(--ink); }
 .cont-pips li.is-on { background: var(--red); box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #ff9a9a; }
-.cont-btns { position: absolute; left: 330px; width: 260px; top: 284px; }
+.cont-btns { position: absolute; left: calc(50% + 10px); width: 260px; top: 284px; }
 .arc-cont .px-prompts { bottom: 6px; }
 .cont-over { position: absolute; inset: 0; background: #000; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .9s steps(9); z-index: 30; }
 .cont-over img { width: 347px; height: 63px; }
@@ -239,7 +239,7 @@
 .res-h { position: absolute; left: 0; right: 0; top: 10px; margin: 0; text-align: center; z-index: 5; }
 .res-h img { height: 56px; width: auto; }
 .arc-results.is-in .res-h img { animation: px-slam .6s cubic-bezier(.3,.9,.4,1) both; }
-.res-hero { position: absolute; left: 0; top: 60px; width: 290px; height: 250px; }
+.res-hero { position: absolute; left: calc(50% - 320px); top: 60px; width: 290px; height: 250px; }
 .res-spot { position: absolute; left: 30px; top: -60px; width: 200px; height: 300px; background: linear-gradient(rgba(255,240,180,.0), rgba(255,240,180,.22)); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
 .arc-results:not(.is-clear) .res-spot { background: linear-gradient(rgba(140,160,255,0), rgba(140,160,255,.14)); }
 .res-hero canvas { position: absolute; left: 4px; bottom: 34px; }
@@ -247,14 +247,14 @@
 .res-who { position: absolute; left: 14px; bottom: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .res-who b { font-size: 40px; font-weight: normal; line-height: .9; text-transform: uppercase; transform: skewX(-8deg); text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink); }
 .res-who span { font-size: 8px; color: var(--gold); text-transform: uppercase; text-shadow: 1px 1px 0 var(--ink); }
-.res-rank { isolation: isolate; position: absolute; left: 286px; top: 82px; width: 120px; height: 150px; display: flex; flex-direction: column; align-items: center; }
+.res-rank { isolation: isolate; position: absolute; left: calc(50% - 34px); top: 82px; width: 120px; height: 150px; display: flex; flex-direction: column; align-items: center; }
 .res-rank span { font-size: 8px; color: var(--ink); background: var(--gold); padding: 2px 4px 1px; letter-spacing: 2px; }
 .res-rank img { width: 96px; height: auto; margin-top: 6px; transform: rotate(-8deg); }
 .res-rank::before { content: ""; position: absolute; left: 50%; top: 58%; width: 190px; height: 190px; margin: -95px 0 0 -95px; z-index: -1;
   background: repeating-conic-gradient(rgba(255,210,63,.5) 0 8deg, transparent 8deg 22deg); -webkit-mask: radial-gradient(circle, #000 0 40%, transparent 41%); mask: radial-gradient(circle, #000 0 40%, transparent 41%); animation: arc-spin 10s linear infinite; }
 .arc-results.is-in .res-rank img { animation: res-stamp .5s cubic-bezier(.3,.9,.4,1) .7s both; }
 @keyframes res-stamp { 0% { transform: rotate(-8deg) scale(4); opacity: 0; } 40% { transform: rotate(-8deg) scale(.85); opacity: 1; filter: brightness(3); } 70% { transform: rotate(-8deg) scale(1.1); } 100% { transform: rotate(-8deg) scale(1); } }
-.res-stats { position: absolute; left: 420px; top: 72px; width: 200px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.res-stats { position: absolute; left: calc(50% + 100px); top: 72px; width: 200px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .res-stats div { display: flex; flex-direction: column; gap: 1px; padding: 4px 8px 3px; background: linear-gradient(90deg, rgba(255,255,255,.1), transparent); box-shadow: inset 2px 0 0 var(--gold); }
 .arc-results.is-in .res-stats div { animation: res-row .3s cubic-bezier(.2,1.5,.4,1) calc(.9s + var(--k) * .12s) both; }
 @keyframes res-row { from { transform: translateX(120px); opacity: 0; } }

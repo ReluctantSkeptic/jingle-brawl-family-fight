@@ -206,6 +206,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // ------------------------------------------------------------------ game + art
   class SoloGame extends Game {
+    // The pixel HUD owns the K.O. call; keep the engine's comic pops (POW!, BONK!) but not a second K.O.
+    hurt(...a) { const r = super.hurt(...a); this.pops = this.pops.filter((p) => p.text !== "K.O.!"); return r; }
     drawHud() {} drawTag() {} drawResult() {} drawCombos() {}
     drawBanner() {} drawVersus() {}
   }
@@ -435,7 +437,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const me = game.get('human'), cpu = game.get('cpu');
     const decided = game.score[0] >= WINS || game.score[1] >= WINS;
     if (winner === 0) stats.rounds++; else if (winner === 1) stats.lost++;
-    if (reason === 'ko') { flash(.8); callout(winner < 0 ? 'Double K.O.' : 'K.O.', winner < 0 ? 'dko' : 'ko', 1700); }
+    if (reason === 'ko') { flash(.45); callout(winner < 0 ? 'Double K.O.' : 'K.O.', winner < 0 ? 'dko' : 'ko', 1700); }
     else callout('Time Over', 'time', 1600);
     await wait(1850); if (token !== roundToken) return;
     const winnerF = winner === 0 ? me : winner === 1 ? cpu : null;
