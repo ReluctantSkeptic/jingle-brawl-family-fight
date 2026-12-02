@@ -1,6 +1,7 @@
 import sys;from pathlib import Path; sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from metrics import load,cell,roster
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 def M(im,t=128): return np.asarray(im)[...,3]>=t
 def bbox(im):
@@ -47,6 +48,15 @@ def hybrid(up,lo,s=1.0,frac=0.58,lean=0.4,overlap=8,bob=0,dx_extra=0,diag=False)
         hang=int((um[sy:sy+22]&~lom[sy:sy+22]).sum())
         return hang
     wu=np.where(yy<sy,1.0,fade*keep)
+    # Arms that hang past the seam, outside the hip span, continue down instead of
+    # being cut flat: keep upper pixels there that connect to the body above the seam.
+    um=a_up[...,3]>=128
+    outside=~((xx>=hx0)&(xx<=hx1))
+    region=(um&(yy<sy))|(um&(yy>=sy)&(yy<sy+34)&outside)
+    lab,_=ndimage.label(region)
+    top=set(np.unique(lab[max(0,sy-3):sy][lab[max(0,sy-3):sy]>0]))
+    arm=np.isin(lab,list(top))&(yy>=sy)
+    wu=np.where(arm,1.0,wu)
     au=a_up[...,3]/255*wu
     A=au+lo_a*(1-au)
     rgb=(a_up[...,:3]*au[...,None]+a_lo[...,:3]*(lo_a*(1-au))[...,None])/np.maximum(A,1e-6)[...,None]
