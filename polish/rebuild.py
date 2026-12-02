@@ -89,6 +89,25 @@ LIGHT_KICK_RECOVERY = {
     "roman": (-4, -21, 0),
     "yuriy": (-10, -24, 0),
 }
+# Source row, cel index and horizontal shift for the special's first recovery cel.
+SPECIAL_RECOVERY = {
+    "abby": ("hp", 6, 0),
+    "ally_b": ("hp", 6, 3),
+    "faya": ("hp", 6, 1),
+    "grandma_kb": ("hp", 6, 4),
+    "grandma_st": ("lp", 3, 0),
+    "grandpa_st": ("hp", 6, -1),
+    "liliya": ("hp", 5, -3),
+    "matt": ("hp", 6, 4),
+    "paul": ("hp", 6, 1),
+}
+# These poses need upper-body alignment while the source shoes stay planted.
+SPECIAL_RECOVERY_LEANS = {
+    "alla_s": ("hp", 1, -10),
+    "nora": ("sp", 5, 20),
+    "roman": ("sp", 5, 18),
+    "yuriy": ("sp", 5, 20),
+}
 # Rise and unfold share a forward shift and the first y offset.
 # The remaining values place the apex cel independently.
 ORIGINAL_JUMP_OFFSETS = {
@@ -502,6 +521,31 @@ def ease_light_kick_recovery(id, meta, atlas, mirrored_tiles):
     return packed
 
 
+def ease_special_recovery(id, meta, atlas, mirrored_tiles):
+    rows = meta["directions"]["right"]
+    frames = rows["sp"]["frames"]
+    if len(frames) != 6 or meta["strike"]["sp"] != [2, 3]:
+        raise ValueError(f"{id} has unexpected special phases")
+    leans = id in SPECIAL_RECOVERY_LEANS
+    row, index, dx = (SPECIAL_RECOVERY_LEANS if leans else SPECIAL_RECOVERY)[id]
+    frame = rows[row]["frames"][index].copy()
+    source = cell(atlas, frame, meta["cell"])
+    if sole(np.asarray(source)[..., 3]) != meta["pivot"][1]:
+        raise ValueError(f"{id} special recovery is off the floor")
+    if leans:
+        top, _, floor, _ = run_landmarks(np.asarray(source))
+        shoulders = top + 84
+        pose = warp_to_ankles(source, shoulders, floor - 12, dx, 0)
+        atlas, retraction = append_mirrored_tile(atlas, pose, mirrored_tiles)
+        x, y = frame["tip"]
+        retraction["tip"] = [x + round(dx * np.interp(y, [shoulders, floor - 12], [1, 0])), y]
+        frame = retraction
+    else:
+        shift(frame, dx, 0)
+    frames[4] = frame
+    return atlas
+
+
 def tile(frame):
     return tuple(frame[key] for key in ("x", "y", "w", "h"))
 
@@ -648,6 +692,8 @@ def save_round(id, out, round_number):
             ease_punch_recovery(id, meta, atlas)
         elif round_number == 13:
             atlas = ease_light_kick_recovery(id, meta, atlas, mirrored_tiles)
+        elif round_number == 14:
+            atlas = ease_special_recovery(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -662,7 +708,7 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8, 9, 10, 11, 13):
+        if round_number in (7, 8, 9, 10, 11, 13) or (round_number == 14 and id in SPECIAL_RECOVERY_LEANS):
             atlas.save(duel_path, quality=90, method=6)
         else:
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
@@ -683,7 +729,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 14), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 15), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
@@ -694,6 +740,7 @@ if __name__ == "__main__":
         11: RUN_REFINEMENTS.keys() | JUMP_REFINEMENTS.keys(),
         12: PUNCH_RETRACTIONS.keys(),
         13: LIGHT_KICK_RECOVERY.keys(),
+        14: SPECIAL_RECOVERY.keys() | SPECIAL_RECOVERY_LEANS.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")

@@ -472,3 +472,37 @@ All 26 tests and the production build passed. Three Wrangler duels verified that
 - Ally B and Alla S still snap into the first knee lift in the light kick. That startup transition measures 0.435 for each and lasts only about one 60 Hz tick per cel. Ally B, Alla S, and Roman still have the largest recovery diffs in this group, mainly as the kicking shoe comes down.
 - Ally B, Alla S, and Roman still jump from the extended special punch straight to guard. The right-facing release-to-guard diffs measure 0.443, 0.375, and 0.362, respectively. The release cels have longer screen holds than the regular punch.
 - Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa, Ares, and Vasily still have abrupt changes in their authored run poses. Abby, Ally B, and Liliya still have quick leg folds in the heavy-kick recovery.
+
+## Round 14 · 2026-12-02 04:03–04:10 PST
+
+This was invocation 6 of 12. The branch already contained 13 completed rounds, so this entry uses the next repository round number. Measured and reviewed all 29 fighters in both facings. Inspected their ordered frames and played all 638 rows before and after at 2× in Chromium. Scratch review under `polish/tmp/round_14/` includes 29 baseline and 13 revised contact sheets, 286 revised row GIFs, and 52 paired special-punch GIFs at 1× and 2×. [Roster metrics](polish/review/round_14_metrics.txt) · [Combined contact sheet](polish/review/round_14.png)
+
+Smoothed the first special-punch recovery cel for 13 fighters. Nine use existing atlas tiles with horizontal alignment. Four use their own wind-up or guard with a rigid upper-body translation that tapers above the ankles. Each revised sole reaches y=203. The two startup cels, both active cels and their contact tips, and final guard keep their original placement. The game still charges for 850 ms and then draws four 135 ms cels during release. The frame counts, `strike` windows, and stored `ms` arrays match the baseline.
+
+| Fighter | Recovery source and right-facing shift | Peak pixel diff | Peak head x step, px | Peak sole x step, px |
+| --- | --- | ---: | ---: | ---: |
+| Abby | Heavy-punch retraction, 0 px | 0.361 → 0.273 | 24.40 → 15.63 | 16.23 → 10.81 |
+| Alla S | Heavy-punch wind-up, upper body −10 px | 0.376 → 0.337 | 24.90 → 17.30 | 25.02 → 13.11 |
+| Ally B | Heavy-punch retraction, +3 px | 0.443 → 0.376 | 30.33 → 18.37 | 17.51 → 11.60 |
+| Faya | Heavy-punch retraction, +1 px | 0.263 → 0.230 | 26.79 → 14.26 | 35.91 → 15.09 |
+| Grandma KB | Heavy-punch retraction, +4 px | 0.307 → 0.253 | 24.49 → 14.32 | 19.88 → 10.22 |
+| Grandma ST | Late jab, 0 px | 0.270 → 0.264 | 21.39 → 18.28 | 12.63 → 12.45 |
+| Grandpa ST | Heavy-punch retraction, −1 px | 0.314 → 0.220 | 33.62 → 15.19 | 14.87 → 13.56 |
+| Liliya | Original follow-through, −3 px | 0.304 → 0.277 | 26.93 → 23.93 | 13.13 → 15.91 |
+| Matt | Heavy-punch retraction, +4 px | 0.319 → 0.289 | 33.32 → 23.81 | 14.48 → 12.46 |
+| Nora | Guard, upper body +20 px | 0.345 → 0.306 | 25.70 → 20.00 | 11.37 → 7.21 |
+| Paul | Heavy-punch retraction, +1 px | 0.311 → 0.230 | 31.33 → 13.97 | 9.14 → 6.73 |
+| Roman | Guard, upper body +18 px | 0.362 → 0.285 | 33.74 → 18.00 | 11.95 → 8.86 |
+| Yuriy | Guard, upper body +20 px | 0.314 → 0.271 | 30.19 → 20.00 | 7.82 → 11.99 |
+
+The table measures the right facing from the last active cel through guard. Positive x moves toward the opponent. Sole x measures the mean opaque x in the bottom five rows. Across both facings, mean peak pixel diff fell from **0.330 to 0.278**, mean peak head x step from **28.24 to 17.93 px**, and mean peak sole x step from **16.15 to 11.54 px**. Liliya and Yuriy have a larger peak sole step. Nora's largest vertical head step rose from 4 to 7 px. The roster score held at **97.631**. Its diff-spike penalty starts above a 2× ratio.
+
+`polish/rebuild.py --round 14` regenerated the left references from the right. Verification checked mirrored silhouettes and placements, exact alpha and original atlas coordinates, and rigid head and shoe blocks for the four warped poses. Nine duel WebPs matched byte for byte. The other four grew by 0.66–1.98%. At q90, the highest mean opaque RGB drift was 1.11/255 across reused tiles and 2.53/255 in a new cel. The 13 staged 768×1248 picker previews matched the original bytes because the special is outside the picker row set. Luna use was zero.
+
+All 26 unit tests and the production build passed. Three local Wrangler duels tested Alla S against Ally B, Roman against Yuriy, and Matt against Liliya. Each controller triggered its fighter's special effect. Chromium drew both startup cels and all four release cels in order at the expected offsets, and drew 4,144 frame references across the roster. The duels recorded zero console errors, page errors, or failed HTTP responses. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Ally B and Alla S still have the sharpest special-punch recoveries at 0.376 and 0.337, mainly when the front arm folds. The first jump into Ally B's special strike still measures about 0.418. Liliya's and Matt's horizontal head changes remain the largest in the revised recoveries.
+- Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right wrap changes his head and arm angle abruptly. Ares and Vasily still snap into and out of their authored tuck poses.
+- Abby, Ally B, and Liliya still fold the kicking leg sharply in heavy-kick recovery. In the light kick, Ally B and Alla S still snap into the first knee lift. Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose.
