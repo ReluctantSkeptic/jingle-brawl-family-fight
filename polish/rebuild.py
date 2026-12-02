@@ -243,9 +243,7 @@ def run_landmarks(image):
 
 
 def run_bridge(source, neighbor, progress, move_shoe):
-    pixels = np.asarray(source)
-    height, width = pixels.shape[:2]
-    top, crown, floor, shoe = run_landmarks(pixels)
+    top, crown, floor, shoe = run_landmarks(np.asarray(source))
     next_top, next_crown, next_floor, next_shoe = run_landmarks(np.asarray(neighbor))
     if floor != next_floor:
         raise ValueError("Run bridge endpoints must share the same floor")
@@ -253,9 +251,14 @@ def run_bridge(source, neighbor, progress, move_shoe):
     head_dx = round((next_crown - crown) * progress)
     shoe_dx = round((next_shoe - shoe) * progress) if move_shoe else 0
     shoulders, ankle = min(top + 86, 149), floor - 12
+    return warp_to_ankles(source, shoulders, ankle, head_dx, dy, shoe_dx)
 
+
+def warp_to_ankles(source, shoulders, ankle, head_dx, dy, shoe_dx=0):
     # Translate the head rigidly and taper through the torso and legs. A
     # nearest-pixel sample keeps the source colors and avoids blended outlines.
+    pixels = np.asarray(source)
+    height, width = pixels.shape[:2]
     rows = np.interp(np.arange(height), [0, shoulders + dy, ankle, height],
                      [-dy, shoulders, ankle, height])
     dx = np.interp(rows, [0, shoulders, ankle], [head_dx, head_dx, shoe_dx])
@@ -264,8 +267,8 @@ def run_bridge(source, neighbor, progress, move_shoe):
     valid = (0 <= x) & (x < width) & (0 <= y) & (y < height)
     result = pixels[y.clip(0, height - 1), x.clip(0, width - 1)]
     result[~valid] = 0
-    if sole(result[..., 3]) != floor:
-        raise ValueError("Run bridge moved the contacting shoe off the floor")
+    if sole(result[..., 3]) != sole(pixels[..., 3]):
+        raise ValueError("Pose warp moved the contacting shoe off the floor")
     return Image.fromarray(result)
 
 
@@ -322,6 +325,27 @@ def ease_jump_transitions(id, meta, atlas, mirrored_tiles):
     for frame, offset in zip((rise, tuck, unfold), air_shifts, strict=True):
         shift(frame, *offset)
     frames[0], frames[-1] = eased, eased.copy()
+    return atlas
+
+
+def ease_fail_transitions(id, meta, atlas, mirrored_tiles):
+    frames = meta["directions"]["right"]["fail"]["frames"]
+    if len(frames) != 8 or frames[:2] != [frames[0]] * 2 or frames[2:] != [frames[-1]] * 6:
+        raise ValueError(f"{id} does not have a two-pose defeat sequence")
+    floor = meta["pivot"][1]
+    start, end = frames[0].copy(), frames[-1].copy()
+    for frame in (start, end):
+        shift(frame, 0, floor - sole(np.asarray(cell(atlas, frame, meta["cell"]))[..., 3]))
+    standing, seated = (cell(atlas, frame, meta["cell"]) for frame in (start, end))
+    top, crown, _, _ = run_landmarks(np.asarray(standing))
+    end_top, end_crown, _, _ = run_landmarks(np.asarray(seated))
+    dx, dy = round((end_crown - crown) / 3), round((end_top - top) / 3)
+    bend = warp_to_ankles(standing, top + 78, floor - 12, dx, dy)
+    settle = warp_to_ankles(seated, end_top + 78, floor - 12, -dx, -dy)
+    atlas, bend = append_mirrored_tile(atlas, bend, mirrored_tiles)
+    atlas, settle = append_mirrored_tile(atlas, settle, mirrored_tiles)
+    # Results screens enter at cel 3. Keep the original seated pose from there on.
+    frames[:] = [start, bend, settle, *(end.copy() for _ in range(5))]
     return atlas
 
 
@@ -458,6 +482,8 @@ def save_round(id, out, round_number):
             atlas = add_run_bridge(id, meta, atlas, mirrored_tiles)
         elif round_number == 8:
             atlas = ease_jump_transitions(id, meta, atlas, mirrored_tiles)
+        elif round_number == 9:
+            atlas = ease_fail_transitions(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -472,9 +498,9 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8):
+        if round_number in (7, 8, 9):
             atlas.save(duel_path, quality=90, method=6)
-            row = "run" if round_number == 7 else "jump"
+            row = {7: "run", 8: "jump", 9: "fail"}[round_number]
             with Image.open(duel_path) as packed:
                 picker_preview(id, meta, packed.convert("RGBA"), (row,)).save(preview_path, quality=90, method=6)
         elif round_number == 3:
@@ -483,7 +509,7 @@ def save_round(id, out, round_number):
             picker_preview(id, meta, atlas, ("run",)).save(preview_path, quality=90, method=6)
         else:
             preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
-        if round_number not in (7, 8):
+        if round_number not in (7, 8, 9):
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
@@ -494,7 +520,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 9), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 10), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),

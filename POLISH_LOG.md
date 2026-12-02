@@ -288,3 +288,37 @@ All 26 tests and the production build passed. Three local Playwright duels verif
 - Grandpa ST, Yuriy and Roman still repeat the same leading leg in their runs. Vasily's right run and Ares's authored runs still switch sharply between tuck and extension. Check the supporting shoe against the head at the transition before adjusting either crop.
 - Abby's big-kick landing still snaps into retraction. Alla S and Liliya also swing quickly from the extended landing into retraction. Their recovery can be revised independently of the active cels.
 - Several of the 13 mirrored fail rows jump straight from standing to a low crouch. Their hold is visible in the 2× GIFs. A same-fighter settling pose would make that fall read more clearly.
+
+## Round 09 · 2026-12-02 03:30–03:36 PST
+
+Measured all 29 fighters in both facings. The baseline matches round 08. Reviewed the ordered GIF frames across the roster and played all 638 final row GIFs in Chromium at 512×416. Scratch reviews under `polish/tmp/round_09/` include 29 baseline contact sheets, 638 baseline GIFs, 13 revised contact sheets, 286 revised GIFs and 52 paired defeat comparisons at 1× and 2×. The combined sheet shows the first four defeat cels at the same game times before and after. [Roster metrics](polish/review/round_09_metrics.txt) · [Contact sheet](polish/review/round_09.png)
+
+Thirteen fighters now bend and settle into defeat. The two new cels come from each fighter's own standing and seated poses. The upper 78 px, including the face, translate as one piece and the warp tapers to each pose's original shoes. The eight-cel row still plays at 9 fps during a KO. The results screen enters at cel 3 and still shows the original seated pose.
+
+| Fighter | Max sole error, px | Peak crown y step, px | Peak head x step, px | Peak adjacent pixel diff |
+| --- | ---: | ---: | ---: | ---: |
+| Abby | 1 → 0 | 41 → 14 | 0.65 → 0.65 | 0.315 → 0.236 |
+| Alla S | 1 → 0 | 48 → 16 | 2.63 → 1.00 | 0.406 → 0.334 |
+| Ally B | 0 → 0 | 30 → 10 | 3.94 → 1.94 | 0.331 → 0.286 |
+| Faya | 1 → 0 | 37 → 12 | 5.27 → 2.00 | 0.257 → 0.204 |
+| Grandma KB | 2 → 0 | 34 → 11 | 3.74 → 1.74 | 0.254 → 0.186 |
+| Grandma ST | 3 → 0 | 42 → 14 | 5.48 → 2.00 | 0.285 → 0.211 |
+| Grandpa ST | 1 → 0 | 37 → 12 | 1.03 → 1.03 | 0.274 → 0.196 |
+| Liliya | 2 → 0 | 39 → 13 | 8.88 → 3.00 | 0.360 → 0.285 |
+| Matt | 1 → 0 | 42 → 14 | 4.08 → 2.08 | 0.273 → 0.223 |
+| Nora | 0 → 0 | 36 → 12 | 1.22 → 1.22 | 0.339 → 0.282 |
+| Paul | 1 → 0 | 34 → 12 | 1.42 → 1.42 | 0.279 → 0.235 |
+| Roman | 2 → 0 | 55 → 18 | 3.57 → 1.57 | 0.335 → 0.290 |
+| Yuriy | 2 → 0 | 37 → 12 | 4.37 → 2.37 | 0.311 → 0.255 |
+
+The table shows right-facing logical-cell measurements. The other facing also improved on peak crown step and pixel diff for every edited fighter. In the right-facing rows, mean peak crown step fell from **39.4 to 13.1 px** and mean peak pixel diff fell from **0.309 to 0.248**. The roster score held at **97.626**. Its formula exempts defeat soles and scores excess diff ratios, so it does not capture the absolute improvements here.
+
+`polish/rebuild.py --round 9` appended the new cels and their exact mirrored silhouettes and rebuilt the two defeat rows in each of the 13 matching 768×1248 picker previews. Verification confirmed original crop coordinates and alpha, rigid head translation, unchanged shoe alpha within each warp, and identical metadata for all other rows, including attack timing and strike tips. At q90, the highest mean opaque RGB drift was 1.60/255 in reused atlas pixels, 4.38/255 in a translated upper-body block and 1.86/255 in a reused preview row. Each duel WebP grew by at most 3.9%. Luna use was zero.
+
+All 26 `npm test` cases and `npm run build` passed. Three local Wrangler duels tested Grandpa ST against Grandma ST, Roman against Yuriy, and Matt against Liliya. A controller jab triggered each KO. Chromium drew all four distinct defeat poses at the expected placement in both facings and decoded and drew all 4,144 roster frame references. The duels produced zero console errors, page errors or failed HTTP responses. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Alla S, Roman and Ally B still have the sharpest changes between the bend and the seated pose. The knees and hands change together in that step. Among the authored defeat rows, Bella, Esty and Gracy have the highest adjacent diff spikes.
+- Grandpa ST, Yuriy and Roman still repeat the same leading leg in their runs. Vasily's right run still snaps from tuck to extension. Kibitskiy Grandpa and Ares have the largest horizontal silhouette jumps in the run pass. Check their supporting shoe and head separately on each authored facing.
+- Grandma ST and Grandpa ST still have the sharpest jump takeoffs. Abby's big-kick recovery and the landings for Alla S and Liliya still change pose abruptly.
