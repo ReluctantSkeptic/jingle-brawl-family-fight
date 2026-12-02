@@ -403,3 +403,38 @@ All 26 tests and the production build passed. Four local Wrangler duels checked 
 - Kibitskiy Grandpa's right run still changes head angle and arm position abruptly at the wrap. Ares still jumps into the tucked run pose, and Vasily's right run still snaps when the front leg extends. Their approved crops limit what placement shifts can fix.
 - Yuriy, Roman, and Grandpa ST still repeat the same leading leg. The wrap now reads more smoothly, but the repeated support pattern still looks like sliding at 2×.
 - Liliya has the largest remaining height step of the five revised jumps at 18 px. Ally B's knee and arm changes account for the highest jump pixel diff in this group. The heavier kick recoveries for Abby, Ally B, and Liliya still have abrupt lower-leg changes.
+
+
+## Round 12 · 2026-12-02 03:50–03:56 PST
+
+This was invocation 4 of 12. The checkout contained 11 completed rounds, so this entry uses the next repository round number. The baseline matches the end of round 11. Measured and reviewed all 29 fighters in both facings. Played all 638 baseline and 638 final row GIFs in Chromium at 2×, checked their ordered frames, and compared the revised big punches side by side in both facings. Scratch review in `polish/tmp/round_12/` contains 29 baseline contact sheets, 13 revised contact sheets, 286 revised row GIFs, and 52 paired GIFs at 1× and 2×. [Roster metrics](polish/review/round_12_metrics.txt) · [Combined contact sheet](polish/review/round_12.png)
+
+Thirteen fighters now retract from the big punch into guard through a pose already present in their own sheet. The old middle recovery cel put the arms down and shifted the chest backward before jumping back into guard. Each new cel uses a jab recovery or the original big-punch wind-up, aligned horizontally to ease the weight shift. Each recovery still uses three 80 ms cels. The strike keeps its 170 ms startup and 100 ms active window, with the original active placements and contact tips. All three recovery soles stay at y=203.
+
+| Fighter | Retraction source and right-facing x shift | Peak recovery diff | Peak crown x step, px | Peak sole x step, px |
+| --- | --- | ---: | ---: | ---: |
+| Abby | Punch wind-up, −5 px | 0.425 → 0.273 | 35.68 → 15.63 | 19.94 → 13.03 |
+| Alla S | Jab recovery, +4 px | 0.435 → 0.283 | 36.35 → 16.21 | 32.42 → 14.26 |
+| Ally B | Jab recovery, +5 px | 0.471 → 0.330 | 45.21 → 18.09 | 25.47 → 13.76 |
+| Faya | Jab recovery, +6 px | 0.335 → 0.237 | 39.91 → 16.68 | 37.20 → 21.81 |
+| Grandma KB | Jab recovery, 0 px | 0.375 → 0.218 | 42.02 → 14.17 | 34.14 → 15.54 |
+| Grandma ST | Jab recovery, +1 px | 0.369 → 0.199 | 35.99 → 13.49 | 23.36 → 6.49 |
+| Grandpa ST | Jab recovery, 0 px | 0.351 → 0.226 | 43.08 → 17.44 | 21.22 → 14.56 |
+| Liliya | Jab recovery, +2 px | 0.386 → 0.230 | 44.20 → 16.81 | 23.97 → 9.79 |
+| Matt | Jab recovery, 0 px | 0.384 → 0.250 | 52.59 → 19.81 | 22.85 → 8.46 |
+| Nora | Jab recovery, +5 px | 0.444 → 0.260 | 39.29 → 22.24 | 16.82 → 15.01 |
+| Paul | Jab recovery, +6 px | 0.361 → 0.239 | 40.10 → 21.03 | 10.84 → 5.73 |
+| Roman | Jab recovery, +3 px | 0.421 → 0.257 | 51.15 → 25.02 | 9.66 → 7.79 |
+| Yuriy | Punch wind-up, −5 px | 0.387 → 0.262 | 44.51 → 17.39 | 19.88 → 16.16 |
+
+The table shows the right facing. Positive x moves forward. The sole step tracks the mean opaque x position in the bottom five rows, where touchdown and switching which shoe supports the pose can both change the measurement. Across both facings, mean peak recovery diff fell from **0.396 to 0.251**, mean peak crown x step from **42.31 to 18.00 px**, and mean peak sole x step from **22.91 to 12.49 px**. Abby's peak vertical crown step rose from 3 to 7 px as she returns through the lower lunge. The roster score held at **97.630**, where motion penalties only count excess diff ratios.
+
+`polish/rebuild.py --round 12` regenerated the left frame references from the right and reused the existing packed tiles. The duel WebPs and 768×1248 picker previews matched byte for byte in staging. Big punch is outside the picker row set. Verification checked mirrored alpha and placement, the single edited frame reference per facing, and the original timing, active tips, guard, and other rows. Luna use was zero.
+
+All 26 tests and the production build passed. Three local Wrangler duels checked Alla S, Abby, Roman, Yuriy, Matt, and Liliya. All six landed a big punch and drew each of its three recovery cels at the expected offsets. Both facings were exercised. Chromium drew all 4,144 frame references across the roster. The duels recorded zero console errors, page errors, or failed HTTP responses. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Ally B has the sharpest revised big-punch recovery at 0.330. The hair, forearm, and front leg still change together from the extension to the retraction. Roman and Nora still have the largest horizontal head steps in their revised recoveries.
+- Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa, Ares, and Vasily still have sharp run pose changes. A different support pose is needed to improve the repeated stride, and the authored crops limit what alignment can fix.
+- Abby and Ally B still fold the kicking leg quickly from full extension on landing, and Liliya's big-kick retraction still snaps into the crouch. Alla S, Roman, and Ally B still have an abrupt bend into the seated defeat pose.

@@ -57,6 +57,22 @@ KICK_RECOVERY_SHIFTS = {
     "roman": ((25, 0), (15, 0), (-11, -8)),
     "yuriy": ((25, 0), (-12, -8), (-9, -4)),
 }
+# Same-fighter retraction source row, cel index and horizontal alignment.
+PUNCH_RETRACTIONS = {
+    "abby": ("hp", 1, -5),
+    "alla_s": ("lp", 4, 4),
+    "ally_b": ("lp", 4, 5),
+    "faya": ("lp", 4, 6),
+    "grandma_kb": ("lp", 4, 0),
+    "grandma_st": ("lp", 4, 1),
+    "grandpa_st": ("lp", 4, 0),
+    "liliya": ("lp", 4, 2),
+    "matt": ("lp", 4, 0),
+    "nora": ("lp", 4, 5),
+    "paul": ("lp", 4, 6),
+    "roman": ("lp", 4, 3),
+    "yuriy": ("hp", 1, -5),
+}
 # Rise and unfold share a forward shift and the first y offset.
 # The remaining values place the apex cel independently.
 ORIGINAL_JUMP_OFFSETS = {
@@ -422,6 +438,19 @@ def ease_kick_recovery(id, meta, atlas, mirrored_tiles):
     return atlas
 
 
+def ease_punch_recovery(id, meta, atlas):
+    rows = meta["directions"]["right"]
+    frames = rows["hp"]["frames"]
+    if len(frames) != 8 or meta["strike"]["hp"] != [3, 4]:
+        raise ValueError(f"{id} has unexpected big-punch phases")
+    row, index, dx = PUNCH_RETRACTIONS[id]
+    retraction = rows[row]["frames"][index].copy()
+    shift(retraction, dx, 0)
+    if retraction["oy"] + sole(np.asarray(crop(atlas, retraction))[..., 3]) != meta["pivot"][1]:
+        raise ValueError(f"{id} big-punch retraction is off the floor")
+    frames[6] = retraction
+
+
 def tile(frame):
     return tuple(frame[key] for key in ("x", "y", "w", "h"))
 
@@ -564,6 +593,8 @@ def save_round(id, out, round_number):
             atlas = ease_kick_recovery(id, meta, atlas, mirrored_tiles)
         elif round_number == 11:
             atlas = refine_jump_transitions(id, meta, atlas, mirrored_tiles)
+        elif round_number == 12:
+            ease_punch_recovery(id, meta, atlas)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -599,7 +630,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 12), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 13), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
@@ -608,6 +639,7 @@ if __name__ == "__main__":
         7: ORIGINAL_RUN_X.keys() | RUN_BRIDGES.keys(),
         8: JUMP_TRANSITIONS.keys(),
         11: RUN_REFINEMENTS.keys() | JUMP_REFINEMENTS.keys(),
+        12: PUNCH_RETRACTIONS.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
