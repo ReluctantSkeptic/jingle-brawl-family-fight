@@ -182,7 +182,7 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
 test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => {
   const read = async (url) => JSON.parse(await readFile(new URL("../public" + url, import.meta.url), "utf8"));
   const index = await read("/img/duel/index.json");
-  assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).filter(id=>id!=="ally_b").sort());
+  assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).sort());
   assert.ok((await readFile(new URL("../public/img/atlas/ally_b.webp",import.meta.url))).length>1000,"unchanged-generation Ally B legacy art is retained as fallback");
   t.mock.method(globalThis, "fetch", async (url) => ({ ok: true, json: () => read(url) }));
   const originalImage = globalThis.Image;
