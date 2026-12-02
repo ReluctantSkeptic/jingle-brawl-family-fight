@@ -8,7 +8,7 @@
     "deploy": "npm run build && wrangler deploy",
     "dry-run": "npm run build && wrangler deploy --dry-run",
     "login": "wrangler login",
-    "test": "node --test tests/room.test.js tests/round.test.js tests/audio.test.js tests/sprite-jump.test.js tests/direction-input.test.js",
+    "test": "node --test tests/room.test.js tests/round.test.js tests/audio.test.js tests/sprite-jump.test.js tests/direction-input.test.js tests/spacing.test.js",
     "test:e2e": "python tests/e2e_fight_atlas.py"
   },
   "type": "module",
