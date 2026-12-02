@@ -14,6 +14,7 @@ PREVIEWS = {
     "liliya", "matt", "nora", "paul", "roman", "yuriy",
 }
 PICKER_ROWS = {"idle": 0, "run": 1, "wave": 2, "jump": 3, "fail": 4}
+KICK_RETRACTION_X = {"ally_b": -8, "grandma_kb": 0, "grandma_st": -2, "grandpa_st": 1, "yuriy": -3}
 
 
 def round_one(id, meta, atlas):
@@ -29,12 +30,50 @@ def round_one(id, meta, atlas):
             dy = pivot_y - frame["oy"] - sole(np.asarray(crop(atlas, frame))[..., 3])
             dx = -1 if id == "nora" and row == "idle" and 0 < i < 5 and dy == -1 else 0
             if dx or dy:
-                frame["ox"] += dx
-                frame["oy"] += dy
-                if "tip" in frame:
-                    x, y = frame["tip"]
-                    frame["tip"] = [x + dx, y + dy]
+                shift(frame, dx, dy)
                 print(f"{id:<12} {row:<4} {i + 1}   dx={dx:+d} dy={dy:+d}")
+
+
+def shift(frame, dx, dy):
+    frame["ox"] += dx
+    frame["oy"] += dy
+    if "tip" in frame:
+        x, y = frame["tip"]
+        frame["tip"] = [x + dx, y + dy]
+
+
+def round_two(id, meta, atlas):
+    rows = meta["directions"]["right"]
+    kick = rows["hk"]
+    frames = kick["frames"]
+    if len(frames) != 9 or meta["strike"]["hk"] != [4, 5]:
+        raise ValueError(f"{id} has unexpected big-kick phases")
+    if id in KICK_RETRACTION_X:
+        # Reuse the wind-up tuck on the way down, then settle into the crouch.
+        frames[8] = frames[7]
+        frames[7] = frames[3].copy()
+        shift(frames[7], KICK_RETRACTION_X[id], 0)
+    for i in (1, 2, 6, 7, 8):
+        frame = frames[i]
+        dy = meta["pivot"][1] - frame["oy"] - sole(np.asarray(crop(atlas, frame))[..., 3])
+        shift(frame, 0, dy)
+
+    frames.append(frames[0].copy())
+    # The renderer divides the same recovery interval equally across its cels.
+    # Keep the stored recovery budget and the active split from the source row.
+    duration, remainder = divmod(sum(kick["ms"][6:]), 4)
+    kick["ms"][6:] = [duration + (i < remainder) for i in range(4)]
+
+
+def tile(frame):
+    return tuple(frame[key] for key in ("x", "y", "w", "h"))
+
+
+def mirror_frame(frame, width):
+    flipped = {**frame, "ox": width - frame["ox"] - frame["w"]}
+    if "tip" in frame:
+        flipped["tip"] = [width - 1 - frame["tip"][0], frame["tip"][1]]
+    return flipped
 
 
 def check_mirror_source(meta, atlas):
@@ -64,7 +103,7 @@ def repack(meta, atlas):
     for row, data in right.items():
         left[row] = {"frames": [], "ms": data["ms"]}
         for frame in data["frames"]:
-            x, y, w, h = (frame[key] for key in ("x", "y", "w", "h"))
+            x, y, w, h = tile(frame)
             if not (0 <= frame["ox"] <= width - w and 0 <= frame["oy"] <= height - h):
                 raise ValueError(f"{row} frame falls outside its logical cell")
             key = (x, y, w, h)
@@ -72,9 +111,7 @@ def repack(meta, atlas):
                 pixels = crop(atlas, frame)
                 tiles[key] = (pixels, [], ImageOps.mirror(pixels), [])
             _, right_refs, _, left_refs = tiles[key]
-            flipped = {**frame, "ox": width - frame["ox"] - w}
-            if "tip" in frame:
-                flipped["tip"] = [width - 1 - frame["tip"][0], frame["tip"][1]]
+            flipped = mirror_frame(frame, width)
             left[row]["frames"].append(flipped)
             right_refs.append(frame)
             left_refs.append(flipped)
@@ -122,15 +159,41 @@ def picker_preview(id, meta, packed):
     return preview
 
 
-def save_round_one(id, out):
+def save_round(id, out, round_number):
     meta, atlas = load(id)
     check_mirror_source(meta, atlas)
-    round_one(id, meta, atlas)
-    packed = repack(meta, atlas)
-    check_mirror_source(meta, packed)
-    preview = picker_preview(id, meta, packed)
-    packed.save(out / "duel" / f"{id}.webp", quality=90, method=6)
-    preview.save(out / "atlas" / f"{id}.webp", quality=90, method=6)
+    duel_path = out / "duel" / f"{id}.webp"
+    preview_path = out / "atlas" / f"{id}.webp"
+    if round_number == 1:
+        round_one(id, meta, atlas)
+        packed = repack(meta, atlas)
+        check_mirror_source(meta, packed)
+        packed.save(duel_path, quality=90, method=6)
+        picker_preview(id, meta, packed).save(preview_path, quality=90, method=6)
+    else:
+        right, left = (meta["directions"][side] for side in ("right", "left"))
+        mirrored_tiles = {
+            tile(r): tile(l)
+            for row, data in right.items()
+            for r, l in zip(data["frames"], left[row]["frames"], strict=True)
+        }
+        round_two(id, meta, atlas)
+        for row, data in right.items():
+            mirrored = []
+            for frame in data["frames"]:
+                if not (0 <= frame["ox"] <= meta["cell"][0] - frame["w"]
+                        and 0 <= frame["oy"] <= meta["cell"][1] - frame["h"]):
+                    raise ValueError(f"{id}/{row} frame falls outside its logical cell")
+                flipped = mirror_frame(frame, meta["cell"][0])
+                flipped.update(zip(("x", "y", "w", "h"), mirrored_tiles[tile(frame)], strict=True))
+                mirrored.append(flipped)
+            left[row] = {"frames": mirrored, "ms": data["ms"]}
+
+        # All cels already have mirrored tiles in the packed WebP. Reuse those
+        # pixels and the unchanged picker rows to avoid another lossy encode.
+        check_mirror_source(meta, atlas)
+        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
+        preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
     )
@@ -140,10 +203,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
+    parser.add_argument("--round", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
     if unknown := set(args.fighters) - PREVIEWS:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
     (args.out / "duel").mkdir(parents=True, exist_ok=True)
     (args.out / "atlas").mkdir(parents=True, exist_ok=True)
     for id in args.fighters or sorted(PREVIEWS):
-        save_round_one(id, args.out)
+        save_round(id, args.out, args.round)
