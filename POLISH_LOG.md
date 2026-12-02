@@ -171,3 +171,41 @@ All 26 tests and the production build passed. Three local Wrangler duels verifie
 - Abby still has a 52 px head step from landing to retraction. Yuriy's and Matt's largest recovery head steps remain close to 48 px. Alla S and Liliya have the largest remaining peak recovery pixel diffs among the revised kicks.
 - Faya and Paul shift far back on the first active big-kick cel. Their original active boot tips are near the pivot on that cel, and the second active cel reaches farther. Any placement change there needs a contact comparison at several distances to preserve when a hit lands.
 - Grandma ST and Grandpa ST still have visible head-height pops between airborne jump poses.
+
+## Round 06 · 2026-12-01 23:08–23:14 PST
+
+Measured all 29 fighters in both facings before and after. Reviewed the roster contact sheets and compared the jump transitions. Scratch reviews in `polish/tmp/round_06/` include 638 baseline GIFs, 29 baseline contact sheets, 352 post-edit GIFs at 2× and 64 paired full-arc jump GIFs at 1× and 2×. The combined sheet samples the same simulation ticks from each edited right-facing jump. [Roster metrics](polish/review/round_06_metrics.txt) · [Contact sheet](polish/review/round_06.png)
+
+Aligned the three airborne cels in the 16 original jump sheets. Their art offsets added an extra rise and fall on top of the game's jump arc. Lowering those cels eased the step at takeoff and on return to guard. Small horizontal shifts eased the sideways movement into and out of the tuck. Both takeoff and landing soles measure y=203.
+
+| Fighter | Rise, tuck, unfold x shifts, px | Rise, tuck, unfold y shifts, px | Peak vertical screen step, px | Peak upper-silhouette x step, px | Peak adjacent cel diff |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ares | +8, +2, +8 | +16, +16, +16 | 28 → 8 | 19.6 → 11.6 | 0.314 → 0.256 |
+| Bella | +8, −8, +8 | +16, +16, +16 | 31 → 11 | 22.6 → 14.6 | 0.317 → 0.295 |
+| Elizabeth | +8, −5, +8 | +16, +16, +16 | 38 → 18 | 18.7 → 10.7 | 0.352 → 0.282 |
+| Em | +8, −2, +8 | +16, +16, +16 | 28 → 8 | 15.5 → 7.5 | 0.315 → 0.283 |
+| Esther | +8, −8, +8 | +13, +8, +13 | 23 → 6 | 27.6 → 19.6 | 0.358 → 0.334 |
+| Esty | +8, −7, +8 | +16, +16, +16 | 28 → 8 | 20.2 → 12.2 | 0.304 → 0.257 |
+| Gracy | +8, −8, +8 | +12, +14, +12 | 21 → 6 | 30.2 → 22.2 | 0.422 → 0.396 |
+| Grandpa | +8, −4, +8 | +16, +16, +16 | 33 → 13 | 27.3 → 19.3 | 0.349 → 0.300 |
+| Harper | +8, −7, +8 | +12, +12, +12 | 21 → 6 | 19.0 → 11.0 | 0.351 → 0.309 |
+| Inna | +8, −6, +8 | +16, +16, +16 | 28 → 8 | 20.7 → 12.7 | 0.269 → 0.233 |
+| Mars | +8, 0, +8 | +16, +15, +16 | 30 → 10 | 14.7 → 6.7 | 0.279 → 0.241 |
+| Phoebe | +8, −5, +8 | +15, +14, +15 | 25 → 6 | 17.2 → 9.2 | 0.276 → 0.252 |
+| Remi | +8, −8, +8 | +13, +16, +13 | 23 → 6 | 21.0 → 13.0 | 0.315 → 0.295 |
+| Shiloh | +8, 0, +8 | +13, +16, +13 | 23 → 6 | 11.4 → 3.4 | 0.321 → 0.290 |
+| Slavic | +8, −4, +8 | +16, +16, +16 | 33 → 13 | 17.9 → 9.9 | 0.289 → 0.241 |
+| Vasily | +8, −4, +8 | +13, +16, +13 | 23 → 6 | 17.3 → 9.3 | 0.254 → 0.229 |
+
+The table shows the right facing. Positive x moves forward and positive y moves down. The vertical step measures the top of the opaque silhouette at the four internal jump transitions with 60 Hz physics at 1.25× scale. Its mean peak dropped from **27.3 to 8.7 px**. Both facings improved at 30, 60 and 120 Hz. The horizontal measure tracks the opaque pixels in the top 42 rows of each cel. The peak horizontal step and pixel diff fell in both facings for every edited fighter. The roster score held at **97.587**. Its jump penalty measures the grounded soles and excess diff ratios.
+
+`polish/rebuild.py --round 6` applied the same y shifts and mirrored x shifts to the approved facing crops. These sheets have separately authored left and right poses, so the rebuild preserves both sets of art. The staged duel WebPs matched the source bytes. The validator confirmed geometry bounds, original frame crops and order, attack timing and strike tips. All picker previews retained their source bytes. Luna use was zero.
+
+All 26 tests and the production build passed. Three local Playwright duels checked all five jump cels and their canvas offsets for Ares, Inna, Esther, Vasily, Elizabeth and Bella. A jab landed in each duel, and Chromium drew 4,144 frame references across the roster. The duels produced zero console errors, page errors or failed HTTP responses. Stopped Wrangler and restored the generated app bundles.
+
+### Remaining motion issues
+
+- Roman, Yuriy and Grandpa ST still have the harshest run seams. Their repeated lead leg needs a passing pose. Vasily's right run still snaps between tucked and extended poses.
+- Elizabeth has the largest remaining vertical step of the 16 revised jumps at 18 px. Gracy and Esther still shift sideways between the rise and the apex. Those transitions now have the largest pixel differences in this group.
+- Grandma ST and Grandpa ST still pop between jump cels. Their raised hands can affect the silhouette measurement at the apex. Track the head separately when revisiting those jumps.
+- Abby's big-kick landing still snaps into retraction. Alla S and Liliya still have the highest peak recovery diffs in the revised kick group.

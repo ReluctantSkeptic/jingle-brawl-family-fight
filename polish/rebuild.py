@@ -41,6 +41,26 @@ KICK_RECOVERY_X = {
     "roman": (12, 12, -12),
     "yuriy": (4, 0, -5),
 }
+# Rise and unfold share a forward shift and the first y offset.
+# The remaining values place the apex cel independently.
+ORIGINAL_JUMP_OFFSETS = {
+    "ares": (16, 2, 16),
+    "bella": (16, -8, 16),
+    "elizabeth": (16, -5, 16),
+    "em": (16, -2, 16),
+    "esther": (13, -8, 8),
+    "esty": (16, -7, 16),
+    "gracy": (12, -8, 14),
+    "grandpa": (16, -4, 16),
+    "harper": (12, -7, 12),
+    "inna": (16, -6, 16),
+    "mars": (16, 0, 15),
+    "phoebe": (15, -5, 14),
+    "remi": (13, -8, 16),
+    "shiloh": (13, 0, 16),
+    "slavic": (16, -4, 16),
+    "vasily": (13, -4, 16),
+}
 
 
 def round_one(id, meta, atlas):
@@ -143,6 +163,23 @@ def round_five(id, meta):
     # Keep the planted sole height and align the landing, retraction and crouch.
     for frame, dx in zip(frames[6:9], KICK_RECOVERY_X[id], strict=True):
         shift(frame, dx, 0)
+
+
+def align_original_jump(id, meta, atlas):
+    rise_y, tuck_x, tuck_y = ORIGINAL_JUMP_OFFSETS[id]
+    width, height = meta["cell"]
+    floor = meta["pivot"][1]
+    # Preserve both authored facings. Mirror the alignment offsets.
+    for facing, sign in (("right", 1), ("left", -1)):
+        frames = meta["directions"][facing]["jump"]["frames"]
+        if len(frames) != 5:
+            raise ValueError(f"{id}/{facing} has unexpected jump cels")
+        for frame, (dx, dy) in zip(frames[1:4], ((8, rise_y), (tuck_x, tuck_y), (8, rise_y)), strict=True):
+            shift(frame, sign * dx, dy)
+            bottom = frame["oy"] + sole(np.asarray(crop(atlas, frame))[..., 3])
+            if not (0 <= frame["ox"] <= width - frame["w"] and 0 <= frame["oy"] <= height - frame["h"]
+                    and bottom <= floor):
+                raise ValueError(f"{id}/{facing} jump placement exceeds the logical cell or floor")
 
 
 def tile(frame):
@@ -255,6 +292,9 @@ def save_round(id, out, round_number):
     elif round_number == 4 and id in RUN_GROUND_LIMIT:
         ground_original_run(id, meta, atlas)
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
+    elif round_number == 6:
+        align_original_jump(id, meta, atlas)
+        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     else:
         right, left = (meta["directions"][side] for side in ("right", "left"))
         mirrored_tiles = {
@@ -299,9 +339,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=(1, 2, 3, 4, 5), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 7), default=1)
     args = parser.parse_args()
-    supported = {4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(), 5: KICK_RECOVERY_X.keys()}.get(args.round, PREVIEWS)
+    supported = {
+        4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
+        5: KICK_RECOVERY_X.keys(),
+        6: ORIGINAL_JUMP_OFFSETS.keys(),
+    }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
     (args.out / "duel").mkdir(parents=True, exist_ok=True)
