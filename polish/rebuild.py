@@ -101,6 +101,26 @@ ORIGINAL_RUN_X = {
     "slavic": (0, 5, -1, 0) * 2,
     "vasily": (0, 5, 1, -1, -3, 4, 4, 0),
 }
+RUN_REFINEMENTS = {
+    "ares": (0, 1, 1, 0) * 2,
+    "elizabeth": (0, 0, 0, 1, 0, 0, 0, 0),
+    "esther": (0, 0, -1, -1, 0, 0, -1, 0),
+    "esty": (0, 0, 0, 1, 1, -1, 0, 0),
+    "grandpa": (-1, 3, 0, 0, -1, 1, 1, -1),
+    "harper": (1, 0, 0, 0, 0, 1, 0, -1),
+    "mars": (0, 0, 0, 0, 0, -1, -1, 0),
+    "phoebe": (-1, -1, 0, -1, 0, 0, 0, 1),
+    "slavic": (0, 2, 1, 1, -1, 1, 0, 0),
+    "vasily": (0, 2, 0, -1, -1, 1, 1, 0),
+}
+# Upper-body (x, y) shifts for crouch, rise and unfold. The apex stays intact.
+JUMP_REFINEMENTS = {
+    "ally_b": ((0, 0), (0, 5), (0, 2)),
+    "faya": ((0, 0), (1, 3), (0, 1)),
+    "grandma_st": ((-1, -5), (0, 8), (0, 0)),
+    "grandpa_st": ((-1, -3), (0, 6), (0, 0)),
+    "liliya": ((0, 0), (0, 6), (0, 0)),
+}
 # Crouch x and head lift, then x/y shifts for rise, tuck and unfold.
 JUMP_TRANSITIONS = {
     "abby": (-2, 9, (0, 4), (3, 11), (-1, 3)),
@@ -238,11 +258,11 @@ def align_original_jump(id, meta, atlas):
                 raise ValueError(f"{id}/{facing} jump placement exceeds the logical cell or floor")
 
 
-def align_original_run(id, meta):
+def align_original_run(id, meta, offsets):
     width = meta["cell"][0]
     for facing, sign in (("right", 1), ("left", -1)):
         frames = meta["directions"][facing]["run"]["frames"]
-        for frame, dx in zip(frames, ORIGINAL_RUN_X[id], strict=True):
+        for frame, dx in zip(frames, offsets, strict=True):
             shift(frame, sign * dx, 0)
             if not 0 <= frame["ox"] <= width - frame["w"]:
                 raise ValueError(f"{id}/{facing} run placement exceeds the logical cell")
@@ -341,6 +361,22 @@ def ease_jump_transitions(id, meta, atlas, mirrored_tiles):
     for frame, offset in zip((rise, tuck, unfold), air_shifts, strict=True):
         shift(frame, *offset)
     frames[0], frames[-1] = eased, eased.copy()
+    return atlas
+
+
+def refine_jump_transitions(id, meta, atlas, mirrored_tiles):
+    frames = meta["directions"]["right"]["jump"]["frames"]
+    if len(frames) != 5 or frames[0] != frames[-1]:
+        raise ValueError(f"{id} has unexpected jump cels")
+    # Ease the change in head height at takeoff and landing. The head and
+    # raised hands move together while the original shoe pixels stay pinned.
+    for i, (dx, dy) in zip((0, 1, 3), JUMP_REFINEMENTS[id], strict=True):
+        if dx or dy:
+            source = cell(atlas, frames[i], meta["cell"])
+            top, _, shoe, _ = run_landmarks(np.asarray(source))
+            eased = warp_to_ankles(source, top + 80, shoe - 12, dx, dy)
+            atlas, frames[i] = append_mirrored_tile(atlas, eased, mirrored_tiles)
+    frames[-1] = frames[0].copy()
     return atlas
 
 
@@ -500,7 +536,10 @@ def save_round(id, out, round_number):
         align_original_jump(id, meta, atlas)
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     elif round_number == 7 and id in ORIGINAL_RUN_X:
-        align_original_run(id, meta)
+        align_original_run(id, meta, ORIGINAL_RUN_X[id])
+        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
+    elif round_number == 11 and id in RUN_REFINEMENTS:
+        align_original_run(id, meta, RUN_REFINEMENTS[id])
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     else:
         right, left = (meta["directions"][side] for side in ("right", "left"))
@@ -523,6 +562,8 @@ def save_round(id, out, round_number):
             atlas = ease_fail_transitions(id, meta, atlas, mirrored_tiles)
         elif round_number == 10:
             atlas = ease_kick_recovery(id, meta, atlas, mirrored_tiles)
+        elif round_number == 11:
+            atlas = refine_jump_transitions(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -537,11 +578,11 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8, 9, 10):
+        if round_number in (7, 8, 9, 10, 11):
             atlas.save(duel_path, quality=90, method=6)
         else:
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
-        preview_row = {3: "jump", 4: "run", 7: "run", 8: "jump", 9: "fail"}.get(round_number)
+        preview_row = {3: "jump", 4: "run", 7: "run", 8: "jump", 9: "fail", 11: "jump"}.get(round_number)
         if preview_row:
             with Image.open(duel_path) as packed:
                 picker_preview(id, meta, packed.convert("RGBA"), (preview_row,)).save(
@@ -558,7 +599,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 11), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 12), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
@@ -566,6 +607,7 @@ if __name__ == "__main__":
         6: ORIGINAL_JUMP_OFFSETS.keys(),
         7: ORIGINAL_RUN_X.keys() | RUN_BRIDGES.keys(),
         8: JUMP_TRANSITIONS.keys(),
+        11: RUN_REFINEMENTS.keys() | JUMP_REFINEMENTS.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")

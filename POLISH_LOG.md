@@ -356,3 +356,50 @@ All 26 `npm test` cases and `npm run build` passed. Three local Wrangler duels v
 - Abby and Ally B still fold the kicking leg abruptly from the landing extension into the tuck. Liliya still has a visible step from her near-extended retraction to the planted crouch. Those transitions have the three highest recovery diffs in this pass at 0.342, 0.345 and 0.329. They need a lower-leg in-between to ease the swing further.
 - Yuriy, Roman and Grandpa ST still repeat the same leading leg in their runs. Vasily's right run snaps from tuck to extension. Ares and Kibitskiy Grandpa still have sharp authored run transitions. The direction changes must preserve their approved left and right crops.
 - Grandma ST and Grandpa ST still have the sharpest jump takeoffs among the mirrored sheets. The knee and hand changes in Alla S, Roman and Ally B's defeat transitions remain visible at 2×.
+
+## Round 11 · 2026-12-02 03:43–03:50 PST
+
+This was invocation 3 of 12. The checkout contained ten completed rounds, so this entry uses the next repository round number. The baseline matches the end of round 10. Measured and reviewed all 29 fighters in both facings. Played all 638 baseline and all 638 final row GIFs in Chromium at 2× and inspected the ordered frames. Scratch review in `polish/tmp/round_11/` contains 29 baseline contact sheets, 15 revised contact sheets, 330 revised row GIFs, and 60 paired GIFs at 1× and 2×. The paired jump GIFs sample the 60 Hz game arc. [Roster metrics](polish/review/round_11_metrics.txt) · [Combined contact sheet](polish/review/round_11.png)
+
+### Run alignment
+
+Moved the existing run cels horizontally by up to 3 px for ten fighters. The left facing applies the opposite x shift to its approved direction-specific crop. The eight-cel order and 12 fps playback remain intact. Every sole still reaches y=203. Across the 20 directional rows, mean peak crown travel fell from **5.36 to 4.75 px** and mean peak pixel diff including the wrap fell from **0.201 to 0.199**. Mean centroid jitter fell from **1.79× to 1.43×**.
+
+| Fighter | Right-facing x shifts, px | Peak crown step, px, R / L | Peak pixel diff, R / L |
+| --- | --- | --- | --- |
+| Ares | 0, +1, +1, 0, repeat | 10.42 → 9.42 / 12.10 → 11.10 | 0.243 → 0.239 / 0.251 → 0.246 |
+| Elizabeth | 0, 0, 0, +1, 0, 0, 0, 0 | 4.25 → 4.25 / 1.21 → 0.85 | 0.186 → 0.182 / 0.200 → 0.200 |
+| Esther | 0, 0, −1, −1, 0, 0, −1, 0 | 2.42 → 1.88 / 1.62 → 1.62 | 0.176 → 0.176 / 0.178 → 0.177 |
+| Esty | 0, 0, 0, +1, +1, −1, 0, 0 | 2.10 → 1.37 / 1.40 → 1.12 | 0.193 → 0.189 / 0.151 → 0.151 |
+| Kibitskiy Grandpa | −1, +3, 0, 0, −1, +1, +1, −1 | 13.09 → 13.09 / 9.09 → 7.09 | 0.273 → 0.272 / 0.234 → 0.224 |
+| Harper | +1, 0, 0, 0, 0, +1, 0, −1 | 3.70 → 3.10 / 4.04 → 2.38 | 0.228 → 0.228 / 0.260 → 0.260 |
+| Mars | 0, 0, 0, 0, 0, −1, −1, 0 | 5.04 → 5.04 / 7.97 → 7.97 | 0.167 → 0.167 / 0.210 → 0.210 |
+| Phoebe | −1, −1, 0, −1, 0, 0, 0, +1 | 2.24 → 1.43 / 1.82 → 1.28 | 0.160 → 0.157 / 0.168 → 0.162 |
+| Slavic | 0, +2, +1, +1, −1, +1, 0, 0 | 5.69 → 4.79 / 5.42 → 5.42 | 0.180 → 0.180 / 0.179 → 0.179 |
+| Vasily | 0, +2, 0, −1, −1, +1, +1, 0 | 10.90 → 10.90 / 2.60 → 0.87 | 0.212 → 0.212 / 0.175 → 0.174 |
+
+Harper and Slavic have smoother left-facing centroid changes even though their peak full-body centroid steps rose by 0.57 and 0.30 px, respectively. Mars's left-facing centroid jitter fell from 1.73× to 1.00×. Phoebe's wrap diff dropped from 0.140 to 0.127 on the right and 0.140 to 0.135 on the left. All ten duel WebPs retained their original bytes.
+
+### Jump takeoff and landing
+
+Eased the changes between crouch, rise, apex, and unfold using each fighter's existing cels. The head and upper body translate together. The shift tapers to zero above the shoe block and the apex keeps its original crop. Both grounded soles remain on y=203. Mean peak head-height step at cel changes fell from **22.8 to 15.4 px at 60 Hz**. Each jump also improved at 30 and 120 Hz, where the means fell from 39.8 to 33.0 px and 14.8 to 8.0 px, respectively.
+
+| Fighter | Crouch, rise, unfold x/y shifts, px | Peak screen head-height step at 60 Hz, px | Peak pixel diff |
+| --- | --- | --- | --- |
+| Ally B | (0, 0), (0, +5), (0, +2) | 21 → 16 | 0.329 → 0.327 |
+| Faya | (0, 0), (+1, +3), (0, +1) | 19 → 16 | 0.206 → 0.205 |
+| Grandma ST | (−1, −5), (0, +8), (0, 0) | 29 → 13 | 0.281 → 0.281 |
+| Grandpa ST | (−1, −3), (0, +6), (0, 0) | 24 → 14 | 0.227 → 0.218 |
+| Liliya | (0, 0), (0, +6), (0, 0) | 21 → 18 | 0.233 → 0.228 |
+
+The jump table shows right-facing measurements. Left-facing height steps matched and peak diffs agreed within 0.001. The comparable roster score rose from **97.626 to 97.630**. Its jump penalty uses floor error and diff ratios, so the separate height measurement captures the takeoff change.
+
+`polish/rebuild.py --round 11` rebuilt the five jump atlases and their 768×1248 picker previews. The validator checked original coordinates and alpha, pixel-exact head and shoe alpha, and mirrored alpha silhouettes and placements. The highest mean opaque RGB drift at q90 was 0.83/255 in the reused duel pixels, 4.82/255 in a translated head and upper-body block, and 1.40/255 in a picker preview. The five duel WebPs grew by 2.1–4.4%. Attack metadata, frame counts, and gameplay code match the pre-round state. Luna use was zero.
+
+All 26 tests and the production build passed. Four local Wrangler duels checked the run placements of Ares, Vasily, Kibitskiy Grandpa, and Phoebe and all five jump cels for Grandma ST, Grandpa ST, Faya, and Liliya. A controller jab landed in each duel. Chromium drew all 4,144 frame references across the 29 fighters and both facings. The duels recorded zero console errors, page errors, or failed HTTP responses. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Kibitskiy Grandpa's right run still changes head angle and arm position abruptly at the wrap. Ares still jumps into the tucked run pose, and Vasily's right run still snaps when the front leg extends. Their approved crops limit what placement shifts can fix.
+- Yuriy, Roman, and Grandpa ST still repeat the same leading leg. The wrap now reads more smoothly, but the repeated support pattern still looks like sliding at 2×.
+- Liliya has the largest remaining height step of the five revised jumps at 18 px. Ally B's knee and arm changes account for the highest jump pixel diff in this group. The heavier kick recoveries for Abby, Ally B, and Liliya still have abrupt lower-leg changes.
