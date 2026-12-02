@@ -67,3 +67,37 @@ All 26 `npm test` cases and `npm run build` passed. Three Wrangler duels verifie
 - Yuriy, Roman and Grandpa ST still have the strongest run seams. Their four repeated run cels hold the same leading leg. Fixing the stride will need a convincing same-fighter passing pose.
 - Alla S still has the largest post-landing pixel jump among the edited kicks, at 0.476 from the lowered extension to the crouch. Nora and Liliya have similar jumps at 0.437. The transition from the airborne active pose to the first landing cel also remains abrupt, especially for Liliya and Roman.
 - Vasily's run still snaps between tucked and extended poses. The independently authored left and right artwork calls for particular care. In the original wave rows, much of the silhouette-centroid shift comes from the arm. Use the torso and planted shoe to distinguish real body drift from the wave.
+
+## Round 03 · 2026-12-01 22:46–22:53 PST
+
+Measured 29 fighters and reviewed contact sheets for both facings. The [roster metrics](polish/review/round_03_metrics.txt) include both passes. The [combined contact sheet](polish/review/round_03.png) samples the same ticks from each edited fighter’s jump before and after. Scratch reviews include 638 baseline GIFs, 29 baseline contact sheets, 2× post-edit rows for the 13 edited fighters, and 1× and 2× full-arc comparisons in both facings under `polish/tmp/round_03/`.
+
+Realigned the rise, tuck and unfold cels so their head heights ease from the crouch toward standing height and back. The existing jump physics supplies the rest of the lift. Rise and unfold target the midpoint between standing and the corresponding grounded crouch. Atlas bounds and the pivot cap the downward shifts. The original cels remain intact, and the takeoff and landing soles stay at y=203 in both facings.
+
+| Fighter | Rise, tuck, unfold shifts, px | Peak on-screen head step, px | Peak adjacent cel diff |
+| --- | ---: | ---: | ---: |
+| Abby | +22, +14, +9 | 56 → 28 | 0.387 → 0.288 |
+| Alla S | +19, +14, −14 | 58 → 34 | 0.438 → 0.385 |
+| Ally B | +11, +6, +4 | 57 → 43 | 0.404 → 0.367 |
+| Faya | +13, +13, +2 | 58 → 42 | 0.297 → 0.255 |
+| Grandma KB | +24, +14, −6 | 61 → 31 | 0.322 → 0.279 |
+| Grandma ST | +13, +13, −3 | 68 → 52 | 0.339 → 0.292 |
+| Grandpa ST | +13, +13, +2 | 63 → 47 | 0.311 → 0.279 |
+| Liliya | +9, +9, −2 | 56 → 44 | 0.336 → 0.296 |
+| Matt | +24, +14, +3 | 63 → 33 | 0.326 → 0.300 |
+| Nora | +15, +14, +6 | 56 → 37 | 0.409 → 0.338 |
+| Paul | +19, +14, −4 | 59 → 36 | 0.330 → 0.306 |
+| Roman | +23, +14, −2 | 66 → 37 | 0.366 → 0.346 |
+| Yuriy | +17, +14, +4 | 58 → 37 | 0.319 → 0.281 |
+
+Positive shifts move a cel down. The table shows the right-facing results and both measures improved in both facings. Head step uses the top of the opaque hair silhouette over consecutive 60 Hz simulation ticks at each of the four jump-row pose changes, at the game’s 1.25× sprite scale. It excludes the transition back to idle. The comparable roster score held at **97.558**. Its penalties do not capture the change in vertical travel between airborne cels.
+
+`polish/rebuild.py --round 3` regenerated mirrored placements, reused the byte-identical packed duel WebPs, and rebuilt the two jump rows in the 13 matching picker previews. Verification confirmed exact preview alpha and a worst per-preview mean absolute RGB difference of 2.07/255 on opaque pixels in other rows after q90 encoding. Total preview bytes decreased from 2,078,960 to 2,027,774. Duel frame counts, timing and strike data matched the source. Luna use was zero.
+
+All 26 tests and the production build passed. Three local duels covered Roman, Nora, Grandma ST, Yuriy, Liliya and Matt. Playwright verified all five jump cels at their expected canvas offsets in the exercised facings and a landed jab in each duel. Chromium drew 4,144 frame references across the roster. No console errors, page errors or failed HTTP responses appeared during the duels. Stopped Wrangler and restored the generated app bundles.
+
+### Remaining motion issues
+
+- Yuriy, Roman and Grandpa ST still have the strongest run seams. Look for a same-fighter passing pose that gives the planted shoe somewhere to go between the repeated lead-leg cels.
+- Grandma ST, Grandpa ST and Liliya still have 44–52 px jumps at a pose change. Their rise cels extend far down in the logical cell and cap placement. The crouch-to-guard transition after landing can also snap.
+- Revisit the original run cels with 2 px floor drift and the biggest big-kick landing gaps from round 02. Keep the authored left and right poses on the 16 original sheets when evaluating alignments.

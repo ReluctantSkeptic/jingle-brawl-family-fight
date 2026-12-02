@@ -65,6 +65,25 @@ def round_two(id, meta, atlas):
     kick["ms"][6:] = [duration + (i < remainder) for i in range(4)]
 
 
+def round_three(meta, atlas):
+    rows = meta["directions"]["right"]
+    takeoff, rise, tuck, unfold, land = rows["jump"]["frames"]
+    idle_top = rows["idle"]["frames"][0]["oy"]
+    _, height = meta["cell"]
+    pivot_y = meta["pivot"][1]
+
+    # World physics already moves the fighter up and down. Ease the artwork
+    # between the planted crouches and the standing head height, while keeping
+    # the entire airborne cel inside the logical cell.
+    def place(frame, top):
+        bottom = sole(np.asarray(crop(atlas, frame))[..., 3])
+        frame["oy"] = min(top, pivot_y - bottom, height - frame["h"])
+
+    place(rise, (takeoff["oy"] + idle_top) // 2)
+    place(unfold, (land["oy"] + idle_top) // 2)
+    place(tuck, min(idle_top, rise["oy"], unfold["oy"]))
+
+
 def tile(frame):
     return tuple(frame[key] for key in ("x", "y", "w", "h"))
 
@@ -138,14 +157,15 @@ def repack(meta, atlas):
     return packed
 
 
-def picker_preview(id, meta, packed):
+def picker_preview(id, meta, packed, rows_to_rebuild=PICKER_ROWS):
     path = DUEL.parent / "atlas" / f"{id}.webp"
     with Image.open(path) as source:
         preview = source.convert("RGBA")
     if preview.size != (768, 1248):
         raise ValueError(f"{id} preview has unexpected dimensions {preview.size}")
     for facing, rows in meta["directions"].items():
-        for row, i in PICKER_ROWS.items():
+        for row in rows_to_rebuild:
+            i = PICKER_ROWS[row]
             y = (i + (7 if facing == "left" else 0)) * 104
             preview.paste((0, 0, 0, 0), (0, y, 768, y + 104))
             for j, frame in enumerate(rows[row]["frames"]):
@@ -177,7 +197,10 @@ def save_round(id, out, round_number):
             for row, data in right.items()
             for r, l in zip(data["frames"], left[row]["frames"], strict=True)
         }
-        round_two(id, meta, atlas)
+        if round_number == 2:
+            round_two(id, meta, atlas)
+        else:
+            round_three(meta, atlas)
         for row, data in right.items():
             mirrored = []
             for frame in data["frames"]:
@@ -189,11 +212,13 @@ def save_round(id, out, round_number):
                 mirrored.append(flipped)
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
-        # All cels already have mirrored tiles in the packed WebP. Reuse those
-        # pixels and the unchanged picker rows to avoid another lossy encode.
+        # All cels already have mirrored tiles in the packed WebP.
         check_mirror_source(meta, atlas)
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
-        preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
+        if round_number == 3:
+            picker_preview(id, meta, atlas, ("jump",)).save(preview_path, quality=90, method=6)
+        else:
+            preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
     )
@@ -203,7 +228,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--round", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     if unknown := set(args.fighters) - PREVIEWS:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
