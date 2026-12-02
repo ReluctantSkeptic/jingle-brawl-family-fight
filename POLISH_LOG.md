@@ -590,3 +590,63 @@ All 26 tests and the production build passed. Four local Wrangler duels checked 
 - Ally B still has the highest revised light-kick wind-up diff at 0.344 and the sharpest heavy-kick recovery at 0.338. The arms fold inward during retraction and open again on touchdown. Abby shows a smaller version of that arm change. Faya, Paul, and Yuriy still have a head step of about 24 px as the light kick leans into contact.
 - Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right-facing wrap changes his head and arm angle abruptly. Ares and Vasily still snap into and out of their authored tucks.
 - Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose. Elizabeth and Esty have a sharp last drop in their authored defeat rows. Grandma ST and Grandpa ST still have large vertical changes in the heavy-kick wind-up.
+
+## Directional regeneration · Round 01 · 2026-12-02
+
+Inspected **all 174 right-facing idle cels from 29 fighters** at 2× nearest-neighbor, with run 0 and jab 0 beside each loop. The duel atlases match the `58040b6` baseline. Measured all 11 animation rows in both facings. [Marked 2× idle and run sheet](polish/review/regen/before_sheet.png) · [Idle and run measurements](polish/review/regen/idle_before.csv) · [Head-size report](polish/review/headsize_before.md) · [Chart](polish/review/headsize_before.png) · [Checked head boxes](polish/review/headsize_before_boxes.png)
+
+The biggest problems are visible at play scale. Remi loses the front hand, Inna has two strips of midriff, Elizabeth carries a ghost arm, and Harper's broken sash reads like an extra hand. Several otherwise readable idles still carry the run arm swing or a three-quarter head. All 29 are **B**. A uniform scale preserves those defects.
+
+- All 174 idles reach y=203, with **156 cels** showing a **1–6 px** difference between the two sole heights. Esther and Vasily have the 6 px gaps. All 174 left counterparts match the flipped right geometry and alpha. These checks use the last row with at least three pixels at alpha ≥128 and compare the two substantial components in the bottom 26 rows for the shoe spread.
+- All 29 have less dark outline coverage in idle than in run, by a median **4.1 percentage points**. Ally S drops from **79% to 60%**. Median soft alpha across fighters is **4.0%** in idle and **0%** in run. Esther has up to **24 detached pixels**, Inna **16**, and Elizabeth **6**. Components use alpha ≥128 with 8-neighbor connectivity. Outline coverage is the share of boundary pixels with luma below 70. Soft alpha counts alpha 1–254 among pixels with positive alpha.
+- Idle palette distance is higher than run for all 29, by a median **0.056** on a 0–1 scale. The CSV measures Hellinger distance from the fighter's pooled run palette using 32-value RGB bins. It also records pixels changed by a one-pixel alpha close/open divided by the boundary length. Waist cuts can create straight edges that score smooth. The visible defect decides the verdict.
+
+### Head size and height
+
+The neutral roster median is **85 px head height and 189 px figure height**. Neutral heads span **71–107 px**. Remi's high bun counts in the silhouette. In the right-facing run rows, Remi's median reaches **118 px** and Mars's reaches **110 px**. Some defeat art enlarges the head. It stays in the measurements and outside the neutral benchmark.
+
+Use **84 px** as the shared comparison target, 1 px from the roster median, with starting points of **82 px** for adults and grandparents, **84 px** for older kids and **86 px** for younger kids. Aim for **72–96 px**, expect **68–100 px** across difficult poses, and use **59–109 px** as the whole-pixel hard band. The 189 px figure median puts adults around **189–203 px** within the cell, with children around **132–170 px** in age order. A shorter figure with a similarly sized head keeps the youngest fighters visually distinct.
+
+The updated local brief in `polish/SOL_REGEN_PROMPT.md` assigns height and head normalization to `polish/normalize_heights.py` on `art/height-normalize`. The bands above are audit benchmarks. For idle generation, use the current run scale and the fighter-specific ratios below. Review idle 0 beside jab 0 before accepting the pose. Run and guard already differ by **24 px for Mars**, **17 px for Esther**, and **16 px for Remi**. Inspect those handoffs with the measured boxes visible.
+
+As a sizing projection, scaling Ares to 81% would put the neutral head and figure near **77 / 159 px**. Elizabeth at 86% would put them near **74 / 163 px**, while some heavy-kick and defeat cels would be near **56 and 116 px**. Grandma KB's pointing punch has a checked 55 px head in the source. Mars, Grandpa KB and Vasily also have visually confirmed oversized defeat cels. These poses need individual review during normalization because a single scale preserves their relative sizes. The scale projections were calculated from the original art and metadata.
+
+Grandparent roles come from the roster. The other age labels are visual and approximate, informed by the tiers in the updated brief. Esther is grouped with adults. Ally B and Esty are provisional older kids. Vasily reads as an adult in the art and has a tentative shorter tier in the brief. HUD faces, win portraits, and picker portraits are separate assets. The animated picker uses its own action atlas. Duel ratios apply to the duel sheets. The rendered size differences can be checked separately if the preview atlas is rebuilt later.
+
+### Ranked fixes
+
+B calls for a new idle of this fighter in profile, with both arms drawn. Run values are right-facing medians in source pixels. Jab values give the checked head height of the first guard cel. Start with Remi, Inna, Elizabeth and Harper.
+
+| Rank | Fighter | Plan | Run head / figure | Jab 0 head, px | Visible issue |
+| ---: | --- | :---: | ---: | ---: | --- |
+| 1 | Remi | B | 118 / 200 (59%) | 102 | Front hand disappears into a clipped sleeve. A straight cut truncates the rear hand and snaps through the blouse under both arms. |
+| 2 | Inna | B | 80 / 180 (44%) | 81 | Two strips of exposed midriff are separated by a hard seam. A stray dark square and orange hand pixels sit at hip level. |
+| 3 | Elizabeth | B | 97 / 200 (48%) | 85 | A horizontal ghost of the original rear arm survives under the ponytail. A dark isolated sliver hangs below the lead fist. |
+| 4 | Harper | B | 95 / 200 (48%) | 87 | The sash breaks into two sideways strips beneath the hands. The forward waist strip reads like an extra hand. |
+| 5 | Ares | B | 103.5 / 200 (52%) | 95 | Skin-colored fragments protrude from both sides of the shirt at the same height. The ear and both eyes carry a three-quarter turn. |
+| 6 | Yuriy | B | 93 / 184 (51%) | 92 | A second skin-colored hand shape sticks out below the real rear arm. The shoulder has a square splice and the lead cuff has a red fringe. |
+| 7 | Slavic | B | 86.5 / 179 (48%) | 86 | A box-shaped hole under the swinging rear arm leaves a shelf of old sweatshirt. The drawstring edge breaks into dark pixels. |
+| 8 | Mars | B | 110 / 200 (55%) | 86 | A second orange hand protrudes under the near arm. Both eyes are visible and the old guard legs retain different sole heights. |
+| 9 | Phoebe | B | 94 / 200 (47%) | 85 | An extra red sleeve bar sticks out below the lead fist. The hoodie has two hems and the far eye reads at three-quarter. |
+| 10 | Gracie | B | 89.5 / 200 (45%) | 87 | The sweater has a doubled lower band with cutoff hair or hand-colored fragments on both sides. The rear shoe rides above the lead sole. |
+| 11 | Grandpa ST | B | 91.5 / 187 (49%) | 80 | Rectangular bites under both jacket sleeves make the arms look cut at the splice. The rear fist swings well behind the jacket. |
+| 12 | Grandma ST | B | 80.5 / 188 (43%) | 74 | The underside of the lead sleeve ends in a flat ledge and a dangling diagonal. The rear arm swings back with a second notch beneath it. |
+| 13 | Paul | B | 85 / 186 (46%) | 81 | The lead forearm has a square cut and a dangling corner. A dark line protrudes below the backpack as the rear fist swings back. |
+| 14 | Faya | B | 71 / 188 (38%) | 66 | A square bite cuts into the rear hand and wrist. Green and brown stair-steps show along the windblown hair ends. |
+| 15 | Esther | B | 95 / 200 (48%) | 78 | Isolated dark pixels hang below the hair and rear cuff. Layered jacket and belt shapes break across the hips, and the rear shoe is high. |
+| 16 | Bella | B | 100 / 200 (50%) | 88 | An orange sliver bridges the square chest and the forward fist. The two-eye smile and tucked rear arm still read like a run. |
+| 17 | Ally B | B | 81 / 186.5 (43%) | 66 | The lead sleeve has a flat, squared underside where it meets the waist. Both eyes and the rear running arm remain visible. |
+| 18 | Ally S | B | 73.5 / 185.5 (40%) | 70 | The rear hand breaks into squared fingers. The waistband steps at the front and both eyes remain visible. |
+| 19 | Esty | B | 96 / 200 (48%) | 80 | Coat folds and belt hardware repeat across a horizontal seam. Both hands read, with two eyes and a square coat front. |
+| 20 | Shiloh | B | 104 / 200 (52%) | 95 | The lead cuff has a clipped flat edge and the skirt edge steps near the hip. The far eye is still a thin visible sliver. |
+| 21 | Abby | B | 80 / 185 (43%) | 78 | A dark strip interrupts the shirt at the lead hip. The back fist trails and the face remains clearly three-quarter. |
+| 22 | Nora | B | 84 / 188.5 (45%) | 87 | A duplicate light shirt wedge sticks out under the lead elbow. Fine fringe follows the hair and the lifted lead sole is visible. |
+| 23 | Grandma KB | B | 74 / 188.5 (39%) | 61 | A golden cuff or sweater tab protrudes at the forward hem. A flat section of sleeve and the trailing fist retain the running pose. |
+| 24 | Grandpa KB | B | 103 / 200 (52%) | 88 | A doubled dark-blue fold wraps across the waist. Both hands read, with the rear fist held back and the far eye visible. |
+| 25 | Roman | B | 79 / 186.5 (42%) | 72 | The back sleeve starts with a straight shoulder ledge and the lower front hem ends in a square step. The rear fist remains in a running swing. |
+| 26 | Em | B | 86 / 200 (43%) | 83 | Both hands survive, but the rear fist trails into a jagged hair and shirt join. The face and upper chest still show a three-quarter turn. |
+| 27 | Matt | B | 83 / 186.5 (45%) | 74 | Both hands read. The black wedge under the lead arm and the flat shoulder transition stand out against the plaid at 2×. |
+| 28 | Liliya | B | 74.5 / 185.5 (40%) | 70 | Small jagged tips remain where the loose hair and rear sleeve meet. The rear fist hangs low and the far eye stays visible. |
+| 29 | Vasily | B | 95 / 200 (48%) | 83 | The near sleeve ends in a flat step and carries a small dark-orange lip below the fist. The rear shoe sits higher and the torso stays square. |
+
+Luna calls were **zero**. The audit added measurements and review images. All **33** tests passed, including 108 px spacing coverage. The production build passed in a scratch copy using the same source and dependencies. The next round starts with the first generation batch.

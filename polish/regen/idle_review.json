@@ -1,0 +1,482 @@
+{
+  "remi": {
+    "name": "Remi",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "Front hand disappears into a clipped sleeve. A straight cut truncates the rear hand and snaps through the blouse under both arms.",
+    "marks": [
+      [
+        73,
+        119
+      ],
+      [
+        24,
+        121
+      ]
+    ]
+  },
+  "inna": {
+    "name": "Inna",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "Two strips of exposed midriff are separated by a hard seam. A stray dark square and orange hand pixels sit at hip level.",
+    "marks": [
+      [
+        61,
+        113
+      ],
+      [
+        78,
+        111
+      ],
+      [
+        27,
+        111
+      ]
+    ]
+  },
+  "elizabeth": {
+    "name": "Elizabeth",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "A horizontal ghost of the original rear arm survives under the ponytail. A dark isolated sliver hangs below the lead fist.",
+    "marks": [
+      [
+        27,
+        115
+      ],
+      [
+        96,
+        122
+      ]
+    ]
+  },
+  "harper": {
+    "name": "Harper",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "The sash breaks into two sideways strips beneath the hands. The forward waist strip reads like an extra hand.",
+    "marks": [
+      [
+        27,
+        117
+      ],
+      [
+        97,
+        117
+      ]
+    ]
+  },
+  "ares": {
+    "name": "Ares",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "Skin-colored fragments protrude from both sides of the shirt at the same height. The ear and both eyes carry a three-quarter turn.",
+    "marks": [
+      [
+        23,
+        119
+      ],
+      [
+        72,
+        117
+      ]
+    ]
+  },
+  "yuriy": {
+    "name": "Yuriy",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "A second skin-colored hand shape sticks out below the real rear arm. The shoulder has a square splice and the lead cuff has a red fringe.",
+    "marks": [
+      [
+        31,
+        116
+      ],
+      [
+        31,
+        80
+      ],
+      [
+        81,
+        113
+      ]
+    ]
+  },
+  "slavic": {
+    "name": "Slavic",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "A box-shaped hole under the swinging rear arm leaves a shelf of old sweatshirt. The drawstring edge breaks into dark pixels.",
+    "marks": [
+      [
+        27,
+        107
+      ],
+      [
+        80,
+        120
+      ]
+    ]
+  },
+  "mars": {
+    "name": "Mars",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "A second orange hand protrudes under the near arm. Both eyes are visible and the old guard legs retain different sole heights.",
+    "marks": [
+      [
+        26,
+        111
+      ],
+      [
+        71,
+        66
+      ]
+    ]
+  },
+  "phoebe": {
+    "name": "Phoebe",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "An extra red sleeve bar sticks out below the lead fist. The hoodie has two hems and the far eye reads at three-quarter.",
+    "marks": [
+      [
+        87,
+        117
+      ],
+      [
+        58,
+        127
+      ]
+    ]
+  },
+  "gracy": {
+    "name": "Gracie",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "The sweater has a doubled lower band with cutoff hair or hand-colored fragments on both sides. The rear shoe rides above the lead sole.",
+    "marks": [
+      [
+        29,
+        124
+      ],
+      [
+        99,
+        126
+      ],
+      [
+        27,
+        192
+      ]
+    ]
+  },
+  "grandpa_st": {
+    "name": "Grandpa ST",
+    "age": "grandparent",
+    "inferred": false,
+    "idle_note": "Rectangular bites under both jacket sleeves make the arms look cut at the splice. The rear fist swings well behind the jacket.",
+    "marks": [
+      [
+        34,
+        109
+      ],
+      [
+        91,
+        111
+      ]
+    ]
+  },
+  "grandma_st": {
+    "name": "Grandma ST",
+    "age": "grandparent",
+    "inferred": false,
+    "idle_note": "The underside of the lead sleeve ends in a flat ledge and a dangling diagonal. The rear arm swings back with a second notch beneath it.",
+    "marks": [
+      [
+        81,
+        108
+      ],
+      [
+        31,
+        109
+      ]
+    ]
+  },
+  "paul": {
+    "name": "Paul",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "The lead forearm has a square cut and a dangling corner. A dark line protrudes below the backpack as the rear fist swings back.",
+    "marks": [
+      [
+        96,
+        111
+      ],
+      [
+        29,
+        122
+      ]
+    ]
+  },
+  "faya": {
+    "name": "Faya",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "A square bite cuts into the rear hand and wrist. Green and brown stair-steps show along the windblown hair ends.",
+    "marks": [
+      [
+        28,
+        109
+      ],
+      [
+        10,
+        55
+      ]
+    ]
+  },
+  "esther": {
+    "name": "Esther",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "Isolated dark pixels hang below the hair and rear cuff. Layered jacket and belt shapes break across the hips, and the rear shoe is high.",
+    "marks": [
+      [
+        26,
+        114
+      ],
+      [
+        69,
+        127
+      ],
+      [
+        23,
+        186
+      ]
+    ]
+  },
+  "bella": {
+    "name": "Bella",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "An orange sliver bridges the square chest and the forward fist. The two-eye smile and tucked rear arm still read like a run.",
+    "marks": [
+      [
+        82,
+        111
+      ],
+      [
+        75,
+        63
+      ]
+    ]
+  },
+  "ally_b": {
+    "name": "Ally B",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "The lead sleeve has a flat, squared underside where it meets the waist. Both eyes and the rear running arm remain visible.",
+    "marks": [
+      [
+        95,
+        107
+      ],
+      [
+        88,
+        60
+      ]
+    ]
+  },
+  "alla_s": {
+    "name": "Ally S",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "The rear hand breaks into squared fingers. The waistband steps at the front and both eyes remain visible.",
+    "marks": [
+      [
+        24,
+        108
+      ],
+      [
+        77,
+        106
+      ]
+    ]
+  },
+  "esty": {
+    "name": "Esty",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "Coat folds and belt hardware repeat across a horizontal seam. Both hands read, with two eyes and a square coat front.",
+    "marks": [
+      [
+        67,
+        116
+      ],
+      [
+        78,
+        54
+      ]
+    ]
+  },
+  "shiloh": {
+    "name": "Shiloh",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "The lead cuff has a clipped flat edge and the skirt edge steps near the hip. The far eye is still a thin visible sliver.",
+    "marks": [
+      [
+        88,
+        119
+      ],
+      [
+        21,
+        136
+      ]
+    ]
+  },
+  "abby": {
+    "name": "Abby",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "A dark strip interrupts the shirt at the lead hip. The back fist trails and the face remains clearly three-quarter.",
+    "marks": [
+      [
+        87,
+        116
+      ],
+      [
+        90,
+        59
+      ]
+    ]
+  },
+  "nora": {
+    "name": "Nora",
+    "age": "younger-kid",
+    "inferred": true,
+    "idle_note": "A duplicate light shirt wedge sticks out under the lead elbow. Fine fringe follows the hair and the lifted lead sole is visible.",
+    "marks": [
+      [
+        84,
+        117
+      ],
+      [
+        84,
+        187
+      ]
+    ]
+  },
+  "grandma_kb": {
+    "name": "Grandma KB",
+    "age": "grandparent",
+    "inferred": false,
+    "idle_note": "A golden cuff or sweater tab protrudes at the forward hem. A flat section of sleeve and the trailing fist retain the running pose.",
+    "marks": [
+      [
+        83,
+        112
+      ],
+      [
+        95,
+        108
+      ]
+    ]
+  },
+  "grandpa": {
+    "name": "Grandpa KB",
+    "age": "grandparent",
+    "inferred": false,
+    "idle_note": "A doubled dark-blue fold wraps across the waist. Both hands read, with the rear fist held back and the far eye visible.",
+    "marks": [
+      [
+        55,
+        124
+      ],
+      [
+        90,
+        54
+      ]
+    ]
+  },
+  "roman": {
+    "name": "Roman",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "The back sleeve starts with a straight shoulder ledge and the lower front hem ends in a square step. The rear fist remains in a running swing.",
+    "marks": [
+      [
+        26,
+        68
+      ],
+      [
+        78,
+        113
+      ]
+    ]
+  },
+  "em": {
+    "name": "Em",
+    "age": "older-kid",
+    "inferred": true,
+    "idle_note": "Both hands survive, but the rear fist trails into a jagged hair and shirt join. The face and upper chest still show a three-quarter turn.",
+    "marks": [
+      [
+        32,
+        117
+      ],
+      [
+        77,
+        58
+      ]
+    ]
+  },
+  "matt": {
+    "name": "Matt",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "Both hands read. The black wedge under the lead arm and the flat shoulder transition stand out against the plaid at 2×.",
+    "marks": [
+      [
+        82,
+        109
+      ],
+      [
+        28,
+        77
+      ]
+    ]
+  },
+  "liliya": {
+    "name": "Liliya",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "Small jagged tips remain where the loose hair and rear sleeve meet. The rear fist hangs low and the far eye stays visible.",
+    "marks": [
+      [
+        44,
+        100
+      ],
+      [
+        96,
+        44
+      ]
+    ]
+  },
+  "vasily": {
+    "name": "Vasily",
+    "age": "adult",
+    "inferred": true,
+    "idle_note": "The near sleeve ends in a flat step and carries a small dark-orange lip below the fist. The rear shoe sits higher and the torso stays square.",
+    "marks": [
+      [
+        28,
+        115
+      ],
+      [
+        28,
+        190
+      ]
+    ]
+  }
+}
