@@ -253,3 +253,38 @@ All 26 tests and the production build passed. Three local Playwright duels check
 - The 12 revised runs still repeat the same leading leg. They need a credible passing pose to fully resolve the foot slide. Grandpa ST's last-to-first change in head angle and Yuriy's extension into cel 3 are still visible.
 - Vasily's right-facing tuck-to-extension change still snaps. Ares and Kibitskiy Grandpa also show abrupt head and foot shifts in the authored runs. Review the supporting foot separately from the swinging leg before any further alignment.
 - Grandma ST and Grandpa ST still pop in the jump arc. Abby's big-kick recovery and the landings for Alla S and Liliya remain the sharpest attack transitions carried over from round 06.
+
+## Round 08 · 2026-12-01 23:24–23:32 PST
+
+Measured all 29 fighters and both facings before and after. Scratch review includes 638 baseline GIFs at 2×, 29 baseline contact sheets with floor guides, 286 revised GIFs at 2×, 13 revised contact sheets and 52 paired jump GIFs at 1× and 2×. The roster review used ordered frames from the 2× GIFs and Chromium playback at native GIF size. The combined sheet shows the same 60 Hz simulation ticks before and after each edit. [Roster metrics](polish/review/round_08_metrics.txt) · [Contact sheet](polish/review/round_08.png)
+
+Eased 13 jumps from guard through takeoff, tuck, unfold and landing. Each fighter's existing crouch supplies both grounded poses. Its head and upper body translate together, with the lift tapering to zero above the shoes. Small placement shifts on the three airborne cels ease the step between poses. Both grounded soles remain at y=203.
+
+| Fighter | Crouch x shift and lift, px | Rise, tuck, unfold x/y shifts, px | Peak vertical step, px | Peak horizontal head step, px | Peak adjacent diff |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Abby | −2, 9 | (0, +4), (+3, +11), (−1, +3) | 28 → 12 | 2.68 → 1.05 | 0.288 → 0.269 |
+| Alla S | −1, 12 | (+1, +4), (+1, +11), (−5, +2) | 34 → 14 | 5.62 → 2.31 | 0.385 → 0.344 |
+| Ally B | −4, 14 | (+1, +4), (+1, +8), (−1, −2) | 43 → 21 | 3.70 → 1.00 | 0.367 → 0.329 |
+| Faya | −3, 14 | (0, +4), (+1, +7), (−3, −1) | 42 → 19 | 3.90 → 1.87 | 0.255 → 0.206 |
+| Grandma KB | −5, 13 | (0, +2), (0, +14), (−5, +4) | 31 → 12 | 5.02 → 3.28 | 0.282 → 0.252 |
+| Grandma ST | −4, 14 | (0, +4), (+3, +9), (−3, 0) | 52 → 29 | 6.61 → 3.85 | 0.292 → 0.281 |
+| Grandpa ST | −5, 14 | (0, +4), (+1, +8), (−2, 0) | 47 → 24 | 4.19 → 2.19 | 0.279 → 0.227 |
+| Liliya | −3, 14 | (−1, +4), (+3, +7), (−1, −5) | 44 → 22 | 2.86 → 0.93 | 0.296 → 0.233 |
+| Matt | 0, 14 | (+3, +3), (+3, +14), (−5, +3) | 31 → 11 | 7.14 → 2.27 | 0.300 → 0.283 |
+| Nora | 0, 11 | (+1, +4), (−2, +8), (0, +1) | 37 → 18 | 1.33 → 1.20 | 0.338 → 0.324 |
+| Paul | −1, 14 | (+3, +4), (+5, +11), (−2, +2) | 36 → 14 | 6.38 → 1.26 | 0.306 → 0.256 |
+| Roman | 0, 14 | (0, +2), (0, +14), (−5, +3) | 37 → 16 | 8.51 → 5.09 | 0.346 → 0.322 |
+| Yuriy | −4, 13 | (0, +4), (+2, +8), (+1, −1) | 36 → 16 | 2.32 → 0.35 | 0.281 → 0.245 |
+
+The table shows right-facing measurements. Positive x moves forward and positive y moves down. The vertical step tracks the top of the head in the center of the cel through six pose changes, including the transitions into and out of guard. It includes 60 Hz jump physics and the game's 1.25× sprite scale. Mean peak vertical step fell from **38.3 to 17.5 px**. Every edited jump improved in both facings at 30, 60 and 120 Hz. Mean peak pixel diff fell from **0.309 to 0.275** on the right, with an improvement for every edited jump on the left as well. The roster score held at **97.626** since the jump score measures floor error and excess diff ratios.
+
+`polish/rebuild.py --round 8` packed the new crouches and their mirrors into the existing atlases and rebuilt the 13 matching picker jump rows at 768×1248. The validator confirmed original crop coordinates and alpha, unchanged attack timing and strike tips, and exact mirrored placements and silhouettes. At q90, the highest mean opaque RGB drift was 1.63/255 across the reused duel pixels, 4.15/255 in the translated head and upper-body region, and 1.86/255 in a reused picker row. Atlas size rose by at most 1.7%. Luna use was zero.
+
+All 26 tests and the production build passed. Three local Playwright duels verified the five jump cels and canvas offsets for Grandma ST, Grandpa ST, Roman, Yuriy, Matt and Liliya. A jab landed in each duel. Chromium drew 4,144 frame references across the 29 fighters. The duels recorded zero console errors, page errors or failed HTTP responses. Wrangler stopped and the tracked app bundles match their pre-round versions.
+
+### Remaining motion issues
+
+- Grandma ST and Grandpa ST still have the largest revised takeoff steps at 29 px and 24 px. Their rise shoes reach the logical cell edge, so another downward crop shift would clip them. Liliya is next at 22 px.
+- Grandpa ST, Yuriy and Roman still repeat the same leading leg in their runs. Vasily's right run and Ares's authored runs still switch sharply between tuck and extension. Check the supporting shoe against the head at the transition before adjusting either crop.
+- Abby's big-kick landing still snaps into retraction. Alla S and Liliya also swing quickly from the extended landing into retraction. Their recovery can be revised independently of the active cels.
+- Several of the 13 mirrored fail rows jump straight from standing to a low crouch. Their hold is visible in the 2× GIFs. A same-fighter settling pose would make that fall read more clearly.

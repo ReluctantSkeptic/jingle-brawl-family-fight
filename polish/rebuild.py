@@ -85,6 +85,22 @@ ORIGINAL_RUN_X = {
     "slavic": (0, 5, -1, 0) * 2,
     "vasily": (0, 5, 1, -1, -3, 4, 4, 0),
 }
+# Crouch x and head lift, then x/y shifts for rise, tuck and unfold.
+JUMP_TRANSITIONS = {
+    "abby": (-2, 9, (0, 4), (3, 11), (-1, 3)),
+    "alla_s": (-1, 12, (1, 4), (1, 11), (-5, 2)),
+    "ally_b": (-4, 14, (1, 4), (1, 8), (-1, -2)),
+    "faya": (-3, 14, (0, 4), (1, 7), (-3, -1)),
+    "grandma_kb": (-5, 13, (0, 2), (0, 14), (-5, 4)),
+    "grandma_st": (-4, 14, (0, 4), (3, 9), (-3, 0)),
+    "grandpa_st": (-5, 14, (0, 4), (1, 8), (-2, 0)),
+    "liliya": (-3, 14, (-1, 4), (3, 7), (-1, -5)),
+    "matt": (0, 14, (3, 3), (3, 14), (-5, 3)),
+    "nora": (0, 11, (1, 4), (-2, 8), (0, 1)),
+    "paul": (-1, 14, (3, 4), (5, 11), (-2, 2)),
+    "roman": (0, 14, (0, 2), (0, 14), (-5, 3)),
+    "yuriy": (-4, 13, (0, 4), (2, 8), (1, -1)),
+}
 
 
 def round_one(id, meta, atlas):
@@ -253,6 +269,23 @@ def run_bridge(source, neighbor, progress, move_shoe):
     return Image.fromarray(result)
 
 
+def append_mirrored_tile(atlas, image, mirrored_tiles):
+    box = image.getchannel("A").getbbox()
+    image = image.crop(box)
+    w, h = image.size
+    # Append one shelf so existing tiles keep their coordinates. Even x/y
+    # boundaries and a gutter isolate each facing during WebP encoding.
+    x, y = 2, atlas.height + atlas.height % 2 + 2
+    mirror_x = x + w + w % 2 + 2
+    packed = Image.new("RGBA", (atlas.width, y + h + 2))
+    packed.paste(atlas)
+    packed.paste(image, (x, y))
+    packed.paste(ImageOps.mirror(image), (mirror_x, y))
+    frame = dict(x=x, y=y, w=w, h=h, ox=box[0], oy=box[1])
+    mirrored_tiles[tile(frame)] = (mirror_x, y, w, h)
+    return packed, frame
+
+
 def add_run_bridge(id, meta, atlas, mirrored_tiles):
     run = meta["directions"]["right"]["run"]
     frames = run["frames"]
@@ -261,23 +294,35 @@ def add_run_bridge(id, meta, atlas, mirrored_tiles):
     source, progress, move_shoe = RUN_BRIDGES[id]
     bridge = run_bridge(cell(atlas, frames[source], meta["cell"]),
                         cell(atlas, frames[3 - source], meta["cell"]), progress, move_shoe)
-    box = bridge.getchannel("A").getbbox()
-    bridge = bridge.crop(box)
-    w, h = bridge.size
-
-    # Append one shelf so existing tiles keep their coordinates. Even x/y
-    # boundaries and a gutter isolate each facing during WebP encoding.
-    x, y = 2, atlas.height + atlas.height % 2 + 2
-    mirror_x = x + w + w % 2 + 2
-    packed = Image.new("RGBA", (atlas.width, y + h + 2))
-    packed.paste(atlas)
-    packed.paste(bridge, (x, y))
-    packed.paste(ImageOps.mirror(bridge), (mirror_x, y))
-    bridge_frame = dict(x=x, y=y, w=w, h=h, ox=box[0], oy=box[1])
-    mirrored_tiles[tile(bridge_frame)] = (mirror_x, y, w, h)
+    packed, bridge_frame = append_mirrored_tile(atlas, bridge, mirrored_tiles)
     cycle = [frames[0], frames[2], frames[3], bridge_frame]
     run["frames"] = [frame.copy() for frame in cycle * 2]
     return packed
+
+
+def ease_jump_transitions(id, meta, atlas, mirrored_tiles):
+    frames = meta["directions"]["right"]["jump"]["frames"]
+    crouch, rise, tuck, unfold, land = frames
+    if crouch != land:
+        raise ValueError(f"{id} takeoff and landing cels differ")
+    dx, lift, *air_shifts = JUMP_TRANSITIONS[id]
+    height = meta["cell"][1]
+    source = np.asarray(cell(atlas, crouch, meta["cell"]))
+    # Translate the face and upper body together. Taper through the bent legs
+    # to fixed ankles and take only source pixels, with no blended outline.
+    taper_start = crouch["oy"] + 91
+    ankle = meta["pivot"][1] - 19
+    rows = np.rint(np.interp(np.arange(height), [0, taper_start - lift, ankle, height],
+                            [lift, taper_start, ankle, height])).astype(int)
+    shallower_crouch = Image.fromarray(source[rows])
+    if sole(np.asarray(shallower_crouch)[..., 3]) != meta["pivot"][1]:
+        raise ValueError(f"{id} crouch moved off the floor")
+    atlas, eased = append_mirrored_tile(atlas, shallower_crouch, mirrored_tiles)
+    shift(eased, dx, 0)
+    for frame, offset in zip((rise, tuck, unfold), air_shifts, strict=True):
+        shift(frame, *offset)
+    frames[0], frames[-1] = eased, eased.copy()
+    return atlas
 
 
 def tile(frame):
@@ -411,6 +456,8 @@ def save_round(id, out, round_number):
             round_four(id, meta)
         elif round_number == 7:
             atlas = add_run_bridge(id, meta, atlas, mirrored_tiles)
+        elif round_number == 8:
+            atlas = ease_jump_transitions(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -425,17 +472,18 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number == 7:
+        if round_number in (7, 8):
             atlas.save(duel_path, quality=90, method=6)
+            row = "run" if round_number == 7 else "jump"
             with Image.open(duel_path) as packed:
-                picker_preview(id, meta, packed.convert("RGBA"), ("run",)).save(preview_path, quality=90, method=6)
+                picker_preview(id, meta, packed.convert("RGBA"), (row,)).save(preview_path, quality=90, method=6)
         elif round_number == 3:
             picker_preview(id, meta, atlas, ("jump",)).save(preview_path, quality=90, method=6)
         elif round_number == 4:
             picker_preview(id, meta, atlas, ("run",)).save(preview_path, quality=90, method=6)
         else:
             preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
-        if round_number != 7:
+        if round_number not in (7, 8):
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
@@ -446,13 +494,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 8), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 9), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
         5: KICK_RECOVERY_X.keys(),
         6: ORIGINAL_JUMP_OFFSETS.keys(),
         7: ORIGINAL_RUN_X.keys() | RUN_BRIDGES.keys(),
+        8: JUMP_TRANSITIONS.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
