@@ -41,6 +41,22 @@ KICK_RECOVERY_X = {
     "roman": (12, 12, -12),
     "yuriy": (4, 0, -5),
 }
+# Upper-body (x, y) shifts for landing, retraction and crouch.
+KICK_RECOVERY_SHIFTS = {
+    "abby": ((25, 4), (-17, 8), (-12, -8)),
+    "alla_s": ((25, 0), (20, 4), (-2, -4)),
+    "ally_b": ((21, -4), (5, -4), (-7, -4)),
+    "faya": ((22, -4), (19, 8), (-10, -8)),
+    "grandma_kb": ((12, 0), (-5, -2), (-7, -2)),
+    "grandma_st": ((25, 0), (-6, -4), (-12, -4)),
+    "grandpa_st": ((25, 0), (-7, 0), (-12, -4)),
+    "liliya": ((25, 4), (25, 8), (-12, -8)),
+    "matt": ((25, 4), (25, 0), (-12, -4)),
+    "nora": ((17, 0), (25, 4), (-12, -8)),
+    "paul": ((21, -4), (17, -4), (-11, -8)),
+    "roman": ((25, 0), (15, 0), (-11, -8)),
+    "yuriy": ((25, 0), (-12, -8), (-9, -4)),
+}
 # Rise and unfold share a forward shift and the first y offset.
 # The remaining values place the apex cel independently.
 ORIGINAL_JUMP_OFFSETS = {
@@ -349,6 +365,27 @@ def ease_fail_transitions(id, meta, atlas, mirrored_tiles):
     return atlas
 
 
+def ease_kick_recovery(id, meta, atlas, mirrored_tiles):
+    frames = meta["directions"]["right"]["hk"]["frames"]
+    if len(frames) != 10 or meta["strike"]["hk"] != [4, 5]:
+        raise ValueError(f"{id} has unexpected big-kick phases")
+    # Move the head and shoulders together. Taper the shift above the ankles
+    # so the original shoe positions survive the landing and return to guard.
+    for i, (dx, dy) in enumerate(KICK_RECOVERY_SHIFTS[id], start=6):
+        original = frames[i]
+        source = cell(atlas, original, meta["cell"])
+        top, _, floor, _ = run_landmarks(np.asarray(source))
+        shoulders, ankle = top + 86, floor - 12
+        eased = warp_to_ankles(source, shoulders, ankle, dx, dy)
+        atlas, frame = append_mirrored_tile(atlas, eased, mirrored_tiles)
+        if "tip" in original:
+            x, y = original["tip"]
+            carry = float(np.interp(y, [shoulders, ankle], [1, 0]))
+            frame["tip"] = [x + round(dx * carry), y + round(dy * carry)]
+        frames[i] = frame
+    return atlas
+
+
 def tile(frame):
     return tuple(frame[key] for key in ("x", "y", "w", "h"))
 
@@ -484,6 +521,8 @@ def save_round(id, out, round_number):
             atlas = ease_jump_transitions(id, meta, atlas, mirrored_tiles)
         elif round_number == 9:
             atlas = ease_fail_transitions(id, meta, atlas, mirrored_tiles)
+        elif round_number == 10:
+            atlas = ease_kick_recovery(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -498,19 +537,18 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8, 9):
+        if round_number in (7, 8, 9, 10):
             atlas.save(duel_path, quality=90, method=6)
-            row = {7: "run", 8: "jump", 9: "fail"}[round_number]
+        else:
+            duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
+        preview_row = {3: "jump", 4: "run", 7: "run", 8: "jump", 9: "fail"}.get(round_number)
+        if preview_row:
             with Image.open(duel_path) as packed:
-                picker_preview(id, meta, packed.convert("RGBA"), (row,)).save(preview_path, quality=90, method=6)
-        elif round_number == 3:
-            picker_preview(id, meta, atlas, ("jump",)).save(preview_path, quality=90, method=6)
-        elif round_number == 4:
-            picker_preview(id, meta, atlas, ("run",)).save(preview_path, quality=90, method=6)
+                picker_preview(id, meta, packed.convert("RGBA"), (preview_row,)).save(
+                    preview_path, quality=90, method=6
+                )
         else:
             preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
-        if round_number not in (7, 8, 9):
-            duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
     )
@@ -520,7 +558,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 10), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 11), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
