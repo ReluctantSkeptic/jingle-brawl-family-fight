@@ -540,3 +540,53 @@ All 26 tests and the production build passed. Local Wrangler duels checked Alla 
 - Paul and Faya still lean back sharply into the first active heavy-kick pose. Their largest horizontal head steps are 51 and 42 px. Grandma ST and Grandpa ST still have the largest vertical steps during the wind-up at 23 and 21 px. Abby, Ally B, and Liliya still fold the kicking leg sharply after landing.
 - Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right wrap and the tucks in Ares's and Vasily's runs still have abrupt changes in their approved poses.
 - Ally B and Alla S still have a sharp first knee lift in the light kick. Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose. Elizabeth and Esty have a particularly sharp final drop in their authored defeat rows.
+
+## Round 16 · 2026-12-02 04:18–04:28 PST
+
+This was invocation 8 of 12. The checkout already had 15 completed rounds, so this entry uses the next repository round number. The baseline matches the end of round 15. Measured all 29 fighters, inspected their ordered frames, and played all 638 directional row GIFs at 2× in Chromium before and after the edits. The scratch folder `polish/tmp/round_16/` contains 29 baseline contact sheets, 13 revised contact sheets, and 40 before-and-after comparisons at each of 1× and 2×. The GIF exporter now uses a 20 ms minimum delay because Chromium plays a 10 ms GIF cel at 100 ms. It takes the extra time out of longer holds to keep the loop duration. The 49 ms light-kick wind-up consequently takes 60 ms in the review GIF. Game timing is unchanged. [Roster metrics](polish/review/round_16_metrics.txt) · [Combined contact sheet](polish/review/round_16.png)
+
+### Light-kick lift and extension
+
+Realigned the two existing wind-up cels for 13 fighters. The head and shoulders translate together as the weight shifts onto the supporting heel. The heel spans at most **0.77 px** horizontally from knee lift to contact. Each edited sole reaches y=203, and the original active pose and tip are retained. Across both facings, mean peak adjacent pixel diff fell from **0.379 to 0.305**, mean peak horizontal head step from **36.24 to 19.44 px**, and mean support-heel span from **4.53 to 0.42 px**. Heel measurements start with the single-support pose. The head and pixel measurements start from guard.
+
+| Fighter | Peak pixel diff | Peak head x step, px | Support-heel span, px |
+| --- | ---: | ---: | ---: |
+| Abby | 0.377 → 0.324 | 26.35 → 16.35 | 7.24 → 0.24 |
+| Alla S | 0.435 → 0.322 | 32.11 → 12.20 | 2.95 → 0.45 |
+| Ally B | 0.436 → 0.344 | 31.88 → 16.46 | 3.85 → 0.35 |
+| Faya | 0.323 → 0.288 | 40.55 → 24.55 | 1.94 → 0.45 |
+| Grandma KB | 0.370 → 0.284 | 35.82 → 18.25 | 7.57 → 0.44 |
+| Grandma ST | 0.374 → 0.285 | 42.78 → 19.83 | 5.88 → 0.34 |
+| Grandpa ST | 0.324 → 0.253 | 32.88 → 21.74 | 2.63 → 0.37 |
+| Liliya | 0.391 → 0.320 | 39.90 → 18.96 | 10.81 → 0.19 |
+| Matt | 0.344 → 0.282 | 35.38 → 20.14 | 1.47 → 0.47 |
+| Nora | 0.410 → 0.328 | 35.53 → 15.61 | 7.79 → 0.50 |
+| Paul | 0.390 → 0.295 | 48.35 → 23.74 | 3.61 → 0.39 |
+| Roman | 0.396 → 0.336 | 35.65 → 21.08 | 1.65 → 0.76 |
+| Yuriy | 0.354 → 0.308 | 33.98 → 23.80 | 1.47 → 0.54 |
+
+### Heavy-kick takeoff and recovery
+
+Faya and Paul lean back before leaving the floor, so the tilt into the first strike pose takes place across more of the wind-up. The soles in those edited poses keep their source placements. Abby, Ally B, Grandpa ST, and Yuriy pass through their own lower extension before bringing the kicking leg to the floor. Liliya now passes through a tuck before planting both shoes. Abby, Grandpa ST, and Liliya also have small changes to their upper-body alignment in the landing crouch. The edited recovery soles remain at y=203.
+
+| Fighter | Phase | Peak pixel diff | Peak head x step, px |
+| --- | --- | ---: | ---: |
+| Abby | Recovery | 0.342 → 0.327 | 9.46 → 5.48 |
+| Ally B | Recovery | 0.345 → 0.338 | 2.41 → 2.41 |
+| Faya | Wind-up | 0.347 → 0.290 | 42.37 → 22.23 |
+| Grandpa ST | Recovery | 0.271 → 0.255 | 9.65 → 8.29 |
+| Liliya | Recovery | 0.329 → 0.288 | 7.60 → 5.49 |
+| Paul | Wind-up | 0.370 → 0.306 | 51.06 → 28.12 |
+| Yuriy | Recovery | 0.287 → 0.261 | 9.90 → 9.04 |
+
+The tables show right-facing measurements. Peak pixel diffs improved in both facings for all edited rows. The comparable roster score held at **97.631/100**. Most of these changes sit below its 2× diff-spike threshold.
+
+`polish/rebuild.py --round 16` packed the revised cels and their mirrors. Verification checked mirrored alpha and placement, the original crop coordinates and alpha, pixel-exact head and shoe translations before encoding, and the original frame counts, guard cels, strike windows, active tips, and `ms` arrays. At q90, mean opaque RGB drift was at most 1.10/255 in reused atlas pixels and 2.61/255 in a revised cel. The duel WebPs grew by 3.17–8.37%. Both kicks are outside the picker row set, and the 13 staged picker previews matched the original bytes. Luna use was zero.
+
+All 26 tests and the production build passed. Four local Wrangler duels checked Abby, Ally B, Alla S, Yuriy, Faya, Paul, Matt, and Liliya. Each fighter landed both kicks. The browser drew their active cels and every edited heavy-kick cel for the tested fighters at the expected offsets. The live capture missed one of the two roughly 16 ms light-kick cels on Alla S and on Matt. The separate canvas check drew all 4,144 roster frame references in both facings. The four duels recorded zero console errors, page errors, or failed HTTP responses. Wrangler stopped and the generated app bundles were restored.
+
+### Remaining motion issues
+
+- Ally B still has the highest revised light-kick wind-up diff at 0.344 and the sharpest heavy-kick recovery at 0.338. The arms fold inward during retraction and open again on touchdown. Abby shows a smaller version of that arm change. Faya, Paul, and Yuriy still have a head step of about 24 px as the light kick leans into contact.
+- Yuriy, Roman, and Grandpa ST still repeat the same leading leg in their runs. Kibitskiy Grandpa's right-facing wrap changes his head and arm angle abruptly. Ares and Vasily still snap into and out of their authored tucks.
+- Alla S, Roman, and Ally B still bend abruptly into the seated defeat pose. Elizabeth and Esty have a sharp last drop in their authored defeat rows. Grandma ST and Grandpa ST still have large vertical changes in the heavy-kick wind-up.

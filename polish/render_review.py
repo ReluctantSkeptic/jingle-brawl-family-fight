@@ -83,12 +83,17 @@ def paint(image, floor=None):
 def gif(frames, ms, path, scale):
     rendered = [paint(frame).resize((frame.width * scale, frame.height * scale), Image.Resampling.NEAREST)
                 for frame in frames]
-    # GIF stores 10 ms units. Round cumulative time to preserve playback speed.
+    # Browsers play a 10 ms GIF delay at 100 ms. Use at least 20 ms per cel
+    # and recover the difference on longer holds to keep the loop on time.
     delays = []
-    elapsed = 0
-    for delay in ms:
+    elapsed = used = 0
+    budget = max(20 * len(ms), 10 * round(sum(ms) / 10))
+    for i, delay in enumerate(ms):
         elapsed += delay
-        delays.append(max(10, 10 * round(elapsed / 10) - sum(delays)))
+        latest = budget - 20 * (len(ms) - i - 1)
+        stop = max(used + 20, min(latest, 10 * round(elapsed / 10)))
+        delays.append(stop - used)
+        used = stop
     rendered[0].save(path, save_all=True, append_images=rendered[1:],
                      duration=delays, loop=0, disposal=2)
 
