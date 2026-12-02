@@ -50,3 +50,7 @@ sprite-lab/pack/*
 !sprite-lab/pack/hatch-pet-skill/
 sprite-lab/chars/*.png
 sprite-lab/chars/*.jpg
+
+polish/tmp/
+.polish_tmp/
+STOP
