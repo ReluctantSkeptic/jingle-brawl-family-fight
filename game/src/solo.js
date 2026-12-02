@@ -1,35 +1,38 @@
 // ARCADE 1P: title -> select -> VS -> best of 3 -> next CPU (5-fighter ladder)
-// or continue -> final results. Runs fully client side; uses the shared engine.
+// or continue -> ending card. Runs fully client side; uses the shared engine.
+// The whole front end sits on the fixed arcade board (pixelkit.js): 640x360,
+// or 360x640 on portrait phones, scaled as one piece.
 import { directionInput } from "./directionInput.js";
 import { BY_ID, FAMILIES, FAMILY_ROSTERS } from "./roster.js";
 import { STAGES } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
+import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi } from "./pixelkit.js";
+import { ArcadeHud } from "./arcadeHud.js";
 
 const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
 const STEP = 1 / 60;
-const LADDER = 5, WINS = 2, CONTINUE_FROM = 9;
+const LADDER = 5, WINS = 2, CONTINUE_FROM = 9, SELECT_TIME = 99;
 const attacks = new Set(['lp', 'hp', 'lk', 'hk', 'sp']);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const motionOK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Every fighter the multiplayer fight can render, once, in party order.
 export const SOLO_ROSTER = [...new Set([...FAMILY_ROSTERS.stasyuk, ...FAMILY_ROSTERS.kibitskiy])].map((id) => BY_ID[id]).filter(Boolean);
 const dupes = new Set(SOLO_ROSTER.map((c) => c.name).filter((n, i, a) => a.indexOf(n) !== i));
 const familyOf = (c) => c.families.length > 1 ? "Both families" : FAMILIES[c.families[0]]?.short + " family";
 const subtitle = (c) => (c.title && c.title !== "Coming Soon" ? c.title : familyOf(c));
-const plateName = (c) => dupes.has(c.name) ? `${c.name}` : c.name;
 const tagFor = (c) => dupes.has(c.name) ? (FAMILIES[c.families[0]]?.short || "") : "";
+const famClass = (c) => c.families.length > 1 ? "is-both" : c.families[0] === "kibitskiy" ? "is-kb" : "is-st";
 
 // Gentle CPU: slower reactions early, a little smarter up the ladder.
 const CPU_LEVELS = [
-  { think: 1.35, chain: 0, special: 0, jump: .03, label: "Easy" },
-  { think: 1.2, chain: .1, special: .15, jump: .04, label: "Easy" },
-  { think: 1.05, chain: .2, special: .22, jump: .05, label: "Normal" },
-  { think: .95, chain: .28, special: .28, jump: .06, label: "Normal" },
-  { think: .85, chain: .35, special: .32, jump: .07, label: "Boss" },
+  { think: 1.35, chain: 0, special: 0, jump: .03 },
+  { think: 1.2, chain: .1, special: .15, jump: .04 },
+  { think: 1.05, chain: .2, special: .22, jump: .05 },
+  { think: .95, chain: .28, special: .28, jump: .06 },
+  { think: .85, chain: .35, special: .32, jump: .07 },
 ];
 
 async function loadSheet(root) {
@@ -56,221 +59,220 @@ async function loadSheet(root) {
 
 function tile(c, i) {
   const tag = tagFor(c);
-  return `<button type="button" class="sel-tile${c.art === "placeholder" ? " is-soon" : ""}" data-id="${c.id}" data-i="${i}" role="option" aria-selected="false" aria-label="${esc(c.name)}${tag ? " (" + esc(tag) + ")" : ""}">
-    <img src="${portraitUrl(c.id)}" alt="" draggable="false" decoding="async" loading="${i < 12 ? "eager" : "lazy"}">
-    <b>${esc(c.name)}</b>${tag ? `<em>${esc(tag)}</em>` : ""}
+  return `<button type="button" class="sel-tile ${famClass(c)}${c.art === "placeholder" ? " is-soon" : ""}" data-id="${c.id}" data-i="${i}" role="option" aria-selected="false" aria-label="${esc(c.name)}${tag ? " (" + esc(tag) + ")" : ""}">
+    <img src="${portraitUrl(c.id)}" alt="" draggable="false" decoding="async" loading="${i < 12 ? "eager" : "lazy"}">${tag ? `<em>${esc(tag.slice(0, 2).toUpperCase())}</em>` : ""}
   </button>`;
 }
-
-function callText(text) {
-  return `<span class="co-ex" aria-hidden="true">${esc(text)}</span><span class="co-fg">${esc(text)}</span>`;
-}
-
-function hudSide(side) {
-  return `<div class="hud-side" data-side="${side}">
-    <div class="hud-face"><img alt="" draggable="false"></div>
-    <div class="hud-bar"><i class="hud-lag"></i><i class="hud-hp"></i><i class="hud-gloss"></i></div>
-    <div class="hud-plate"><b class="hud-name"></b><span class="hud-pips"><i></i><i></i></span></div>
-    <div class="hud-sp"><i></i><span>Special</span></div>
-    <div class="hud-combo" aria-live="polite"><b></b><span>Hits</span><em></em></div>
-  </div>`;
-}
+const img = (name, cls = "", alt = "") => `<img class="${cls}" src="${UI}${name}.png" alt="${alt}" draggable="false">`;
+const padBtn = (control, row, label, aria, cls = "") => `<button type="button" data-control="${control}" class="pad-b ${cls}" style="--row:${row}"${aria ? ` aria-label="${aria}"` : ""}><b>${label}</b></button>`;
 
 export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   const root = document.getElementById('app');
   document.body.className = 'page-solo';
   await loadSheet(root);
   const coarse = matchMedia('(pointer: coarse)').matches;
-  root.innerHTML = `<main class="arc" data-screen="title" data-touch="${coarse ? 1 : 0}">
-    <div class="arc-bg" aria-hidden="true"><i class="arc-bg-img"></i><i class="arc-rays"></i><i class="arc-shade"></i></div>
-    <div class="arc-snow" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<b style="--x:${(i * 37) % 100};--d:${7 + (i % 6)};--s:${3 + (i % 4) * 2};--delay:${-(i * .81).toFixed(2)}"></b>`).join("")}</div>
+  root.innerHTML = `<div class="px-stage arc-stage">
+  <main class="px-board arc" data-screen="title" data-touch="${coarse ? 1 : 0}">
+    <div class="arc-bg" aria-hidden="true"><canvas class="arc-backdrop"></canvas><i class="arc-tint"></i></div>
+    <canvas class="arc-snow" aria-hidden="true"></canvas>
 
     <section class="arc-screen arc-title" aria-label="Arcade mode">
-      <h1 class="arc-logo"><span class="arc-l1">Jingle Brawl</span><span class="arc-l2">Arcade Mode</span></h1>
-      <p class="arc-sub">5 rivals · best of 3 rounds · 1 player vs CPU</p>
-      <button type="button" class="arc-press" data-act="start"><span>${coarse ? "Tap to start" : "Press start"}</span></button>
-      <a class="arc-home" href="/#menu"><i aria-hidden="true">◀</i> Main menu</a>
+      <canvas class="arc-rays" aria-hidden="true"></canvas>
       <canvas class="arc-tspr arc-tspr-l" aria-hidden="true"></canvas><canvas class="arc-tspr arc-tspr-r" aria-hidden="true"></canvas>
+      <h1 class="arc-logo" aria-label="Jingle Brawl Arcade Mode">${img("logo", "arc-logo-img")}<span class="arc-mode" aria-hidden="true">ARCADE MODE</span></h1>
+      <button type="button" class="arc-press" data-act="start"><span class="px-blink">${coarse ? "TAP TO START" : "PRESS START"}</span></button>
+      <a class="arc-home px-plate" href="/#menu"><b>◀</b> MENU</a>
+      <p class="arc-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     </section>
 
     <section class="arc-screen arc-select" aria-labelledby="sel-h">
+      <i class="sel-bg px-stripes" aria-hidden="true"></i>
       <header class="sel-head">
-        <a class="arc-home" href="/#menu" data-act="back"><i aria-hidden="true">◀</i> Back</a>
-        <h2 id="sel-h"><span>Select your fighter</span></h2>
-        <span class="sel-count">${SOLO_ROSTER.length} fighters</span>
+        <a class="arc-home px-plate" href="/#menu" data-act="back"><b>◀</b> BACK</a>
+        <h2 id="sel-h" class="px-title" data-t="Select your fighter"><span>Select your fighter</span></h2>
+        <div class="sel-timer px-frame" aria-hidden="true"><b class="px-jy">99</b></div>
       </header>
       <div class="sel-p sel-p1">
         <span class="sel-badge">1P</span>
+        <i class="sel-floor" aria-hidden="true"></i>
         <canvas class="sel-big" aria-hidden="true"></canvas>
-        <div class="sel-plate"><b class="sel-name"></b><span class="sel-title"></span><span class="sel-special"><i>Special</i><em></em></span></div>
+        <div class="sel-plate"><b class="sel-name px-jy"></b><span class="sel-title"></span><span class="sel-special"><i>SP</i><em></em></span></div>
       </div>
       <div class="sel-p sel-cpu">
         <span class="sel-badge">CPU</span>
+        <i class="sel-floor" aria-hidden="true"></i>
         <canvas class="sel-big" aria-hidden="true"></canvas>
         <div class="sel-mystery" aria-hidden="true">?</div>
-        <div class="sel-plate"><b class="sel-name">CPU</b><span class="sel-title">5 rivals await</span></div>
+        <div class="sel-plate"><b class="sel-name px-jy">CPU</b><span class="sel-title">5 rivals await</span></div>
       </div>
-      <div class="sel-grid" role="listbox" aria-label="Fighters">${SOLO_ROSTER.map(tile).join("")}<button type="button" class="sel-tile sel-random" data-id="random" role="option" aria-label="Random fighter"><span aria-hidden="true">?</span><b>Random</b></button></div>
-      <footer class="sel-foot">
-        <p class="arc-keys">${coarse ? "Tap a fighter · tap again or press FIGHT" : "<span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Back</span>"}</p>
-        <button type="button" class="sel-go" data-act="confirm">Fight! <i aria-hidden="true">▶</i></button>
-      </footer>
+      <div class="sel-grid" role="listbox" aria-label="Fighters">${SOLO_ROSTER.map(tile).join("")}<button type="button" class="sel-tile sel-random" data-id="random" role="option" aria-label="Random fighter"><span aria-hidden="true">?</span></button></div>
+      <p class="sel-stage" aria-hidden="true"><i>STAGE</i><b class="px-jy">${esc(STAGES[0].label)}</b></p>
+      <button type="button" class="sel-go px-plate is-red" data-act="confirm" aria-label="Fight!"><b class="px-jy">FIGHT!</b></button>
+      ${coarse ? "" : prompts([["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["ESC", "BACK"]])}
+      <i class="sel-lock" aria-hidden="true"></i>
     </section>
 
     <section class="arc-screen arc-vs" aria-live="polite" aria-label="Versus">
+      <div class="vs-half vs-hl" aria-hidden="true"><i class="vs-lines"></i></div>
+      <div class="vs-half vs-hr" aria-hidden="true"><i class="vs-lines"></i></div>
+      <i class="vs-seam" aria-hidden="true"></i>
       <p class="vs-stage"></p>
-      <div class="vs-side vs-l"><canvas aria-hidden="true"></canvas><div class="vs-name"><b></b><span></span></div></div>
-      <div class="vs-side vs-r"><canvas aria-hidden="true"></canvas><div class="vs-name"><b></b><span></span></div></div>
-      <div class="vs-mark" aria-hidden="true">${callText("VS")}</div>
+      <div class="vs-side vs-l"><img class="vs-face" alt="" draggable="false"><canvas aria-hidden="true"></canvas><div class="vs-name"><b class="px-jy"></b><span></span></div></div>
+      <div class="vs-side vs-r"><img class="vs-face" alt="" draggable="false"><canvas aria-hidden="true"></canvas><div class="vs-name"><b class="px-jy"></b><span></span></div></div>
+      <div class="vs-mark" aria-hidden="true">${img("vs")}</div>
       <ol class="vs-ladder" aria-label="Ladder"></ol>
-      <p class="vs-tip"></p>
     </section>
 
     <section class="arc-fight" aria-label="Fight">
       <div class="arc-view">
-        <canvas width="1920" height="1080" aria-label="Jingle Brawl arena"></canvas>
-        <div class="arc-hud" aria-hidden="true">
-          ${hudSide("p1")}
-          <div class="hud-mid"><b class="hud-time">99</b><span class="hud-round">Round 1</span></div>
-          ${hudSide("cpu")}
-        </div>
-        <div class="arc-callouts" aria-live="assertive"></div>
-        <button type="button" class="arc-pausebtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
-        <i class="arc-flash" aria-hidden="true"></i>
+        <canvas class="arc-arena" width="1920" height="1080" aria-label="Jingle Brawl arena"></canvas>
       </div>
-      <p class="arc-tipbar" aria-hidden="true"><span>Jab</span><i>▶</i><span>Kick</span><i>▶</i><span>Big Kick</span><em>= combo!</em></p>
+      <canvas class="arc-hudcv" aria-hidden="true"></canvas>
+      <div class="arc-hud px-sr" aria-hidden="true">
+        <div class="hud-side" data-side="p1"><b class="hud-name"></b></div>
+        <div class="hud-mid"><b class="hud-time">99</b><span class="hud-round">Round 1</span></div>
+        <div class="hud-side" data-side="cpu"><b class="hud-name"></b></div>
+      </div>
+      <div class="arc-callouts px-sr" aria-live="assertive"></div>
+      <button type="button" class="arc-pausebtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
+      <p class="arc-legend" aria-hidden="true">${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"]].map(([g, t]) => `<span>${g.split(" ").map((x) => glyph(x)).join("")}<b>${t}</b></span>`).join("")}</p>
       <div class="arc-pad" aria-label="Game controls">
+        <div class="pad-face" aria-hidden="true">${img("logo", "pad-logo")}<i class="pad-grill"></i><i class="pad-grill"></i></div>
         <div class="pad-move">
-          <button type="button" data-control="l" aria-label="Move left"><i class="pad-arrow"></i></button>
-          <button type="button" data-control="jump" aria-label="Jump"><i class="pad-arrow"></i><span>Jump</span></button>
-          <button type="button" data-control="r" aria-label="Move right"><i class="pad-arrow"></i></button>
+          ${padBtn("l", 5, "◀", "Move left", "pad-l")}
+          ${padBtn("jump", 5, "▲", "Jump", "pad-j")}
+          ${padBtn("r", 5, "▶", "Move right", "pad-r")}
         </div>
         <div class="pad-hit">
-          <button type="button" data-control="lp" class="pad-lp"><b>Jab</b></button>
-          <button type="button" data-control="hp" class="pad-hp" aria-label="Big punch"><b>Big<br>Punch</b></button>
-          <button type="button" data-control="lk" class="pad-lk"><b>Kick</b></button>
-          <button type="button" data-control="hk" class="pad-hk" aria-label="Big kick"><b>Big<br>Kick</b></button>
-          <button type="button" data-control="sp" class="pad-sp" aria-label="Special"><i class="pad-ring"></i><b>Special</b></button>
+          ${padBtn("lp", 1, "JAB", "", "pad-lp")}
+          ${padBtn("hp", 0, "BIG P", "Big punch", "pad-hp")}
+          ${padBtn("lk", 3, "KICK", "", "pad-lk")}
+          ${padBtn("hk", 2, "BIG K", "Big kick", "pad-hk")}
+          <button type="button" data-control="sp" class="pad-b pad-sp" style="--row:4" aria-label="Special"><i class="pad-ring"></i><b>SP</b></button>
         </div>
       </div>
-      <p class="arc-legend" aria-hidden="true"><span><kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>↑</kbd> Jump</span><span><kbd>A</kbd> Jab</span><span><kbd>Z</kbd> Kick</span><span><kbd>S</kbd> Big Punch</span><span><kbd>X</kbd> Big Kick</span><span><kbd>C</kbd> Special</span><span><kbd>Esc</kbd> Pause</span></p>
+      <i class="arc-flash" aria-hidden="true"></i>
     </section>
 
     <section class="arc-screen arc-cont" aria-labelledby="cont-h">
+      <i class="cont-vig" aria-hidden="true"></i>
       <canvas class="cont-spr" aria-hidden="true"></canvas>
-      <h2 id="cont-h" class="cont-h">${callText("Continue?")}</h2>
-      <b class="cont-n" aria-live="polite">9</b>
-      <div class="arc-btns"><button type="button" class="arc-btn is-main" data-act="yes">Yes, rematch</button><button type="button" class="arc-btn" data-act="no">No</button></div>
+      <h2 id="cont-h" class="cont-h" aria-label="Continue?">${img("w_continue")}</h2>
+      <div class="cont-num" aria-hidden="true"><img class="cont-digit" alt="" draggable="false"></div>
+      <b class="cont-n px-sr" aria-live="polite">9</b>
+      <ol class="cont-pips" aria-hidden="true">${"<li></li>".repeat(CONTINUE_FROM + 1)}</ol>
+      <div class="arc-btns cont-btns"><button type="button" class="arc-btn px-plate is-hot" data-act="yes"><b class="px-jy">YES</b></button><button type="button" class="arc-btn px-plate" data-act="no"><b class="px-jy">NO</b></button></div>
+      ${coarse ? "" : prompts([["↵", "CONTINUE"], ["ESC", "GIVE UP"]])}
+      <div class="cont-over" aria-hidden="true">${img("w_gameover")}</div>
     </section>
 
     <section class="arc-screen arc-results" aria-labelledby="res-h">
-      <h2 id="res-h" class="res-h">${callText("Arcade Clear!")}</h2>
-      <div class="res-body">
-        <figure class="res-art"><img alt="" draggable="false"><canvas aria-hidden="true"></canvas><figcaption></figcaption></figure>
-        <dl class="res-stats"></dl>
-      </div>
-      <div class="arc-btns"><button type="button" class="arc-btn is-main" data-act="again">Play again</button><button type="button" class="arc-btn" data-act="reselect">Change fighter</button><a class="arc-btn" href="/#menu">Main menu</a></div>
+      <i class="res-bg px-stripes" aria-hidden="true"></i>
+      <h2 id="res-h" class="res-h"><img alt="Arcade Clear!" draggable="false"></h2>
+      <div class="res-hero" aria-hidden="true"><i class="res-spot"></i><canvas></canvas><p class="res-who"><b class="px-jy"></b><span></span></p></div>
+      <div class="res-rank" aria-label="Rank"><span>RANK</span><img alt="" draggable="false"></div>
+      <dl class="res-stats"></dl>
+      <div class="arc-btns res-btns"><button type="button" class="arc-btn px-plate is-hot" data-act="again"><b class="px-jy">PLAY AGAIN</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">MENU</b></a></div>
     </section>
 
     <section class="arc-screen arc-pause" aria-labelledby="pause-h">
-      <h2 id="pause-h" class="pause-h">Paused</h2>
-      <div class="arc-btns is-col"><button type="button" class="arc-btn is-main" data-act="resume">Resume</button><button type="button" class="arc-btn" data-act="restart">Restart match</button><button type="button" class="arc-btn" data-act="reselect">Change fighter</button><a class="arc-btn" href="/#menu">Quit to menu</a></div>
+      <h2 id="pause-h" class="pause-h px-title" data-t="Paused"><span>Paused</span></h2>
+      <div class="arc-btns is-col"><button type="button" class="arc-btn px-plate is-hot" data-act="resume"><b class="px-jy">RESUME</b></button><button type="button" class="arc-btn px-plate" data-act="restart"><b class="px-jy">RESTART</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">QUIT</b></a></div>
     </section>
+    <i class="px-flashbox arc-wflash" aria-hidden="true"></i>
     <p class="arc-msg" role="status"></p>
-  </main>`;
+  </main>
+</div>`;
 
   const $ = (s) => root.querySelector(s);
   const $$ = (s) => [...root.querySelectorAll(s)];
-  const arc = $('.arc'), canvas = $('.arc-view canvas'), view = $('.arc-view'), callouts = $('.arc-callouts'), msg = $('.arc-msg');
-  const setScreen = (name) => { arc.dataset.screen = name; };
+  const arc = $('.arc'), canvas = $('.arc-arena'), callouts = $('.arc-callouts'), msg = $('.arc-msg');
+  const hudCv = $('.arc-hudcv');
+  const setScreen = (name) => { arc.dataset.screen = name; arc.scrollTop = arc.scrollLeft = 0; };
+  const go = (name, swap = () => {}, color) => wipe(arc, () => { swap(); setScreen(name); }, { color });
   const touchSeen = () => { if (arc.dataset.touch !== "1") arc.dataset.touch = "1"; };
+  const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
   addEventListener('touchstart', touchSeen, { passive: true, once: true });
+  arc.addEventListener('scroll', () => { arc.scrollTop = arc.scrollLeft = 0; });
+
+  // ------------------------------------------------------------------ board
+  const snow = new PixelSnow($('.arc-snow'), { count: 60 });
+  const hudDraw = new ArcadeHud(hudCv);
+  const board = mountBoard(arc, { onChange: (o, w, h) => { snow.resize(w, h); hudDraw.layout(o); if (arc.dataset.screen === 'select') requestAnimationFrame(() => moveCursor(cursor, { sound: false })); } });
+  pixelBackdrop($('.arc-backdrop'), "/img/stage.webp", { dark: 0.55 });
+  new PixelRays($('.arc-rays'), { size: 300, alpha: 1 });
+  preloadUi(["vs", "w_continue", "w_gameover", "w_clear", "rank_S", "rank_A", "rank_B", "rank_C", ...Array.from({ length: 10 }, (_, i) => "d_" + i)]);
+  const fitCanvas = (cv) => { cv.style.width = cv.width / 3 + "px"; cv.style.height = cv.height / 3 + "px"; };
 
   // ------------------------------------------------------------------ game + art
   class SoloGame extends Game {
+    // The pixel HUD owns the K.O. call; keep the engine's comic pops (POW!, BONK!) but not a second K.O.
+    hurt(...a) { const r = super.hurt(...a); this.pops = this.pops.filter((p) => p.text !== "K.O.!"); return r; }
     drawHud() {} drawTag() {} drawResult() {} drawCombos() {}
     drawBanner() {} drawVersus() {}
   }
   const art = { sprites: {}, poses: {}, faces: {}, stage: null };
   const village = new Image(); village.src = STAGES[0].url;
   let villageReady = village.decode().then(() => true).catch(() => false), stageRetry = 0;
-  const stats = { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, started: 0, cleared: false };
+  const stats = { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, started: 0, cleared: false, continues: 0 };
   let player = null, ladder = [], stage = 0;
-  let slow = 0;
   const hooks = {
-    onCombo: (pid, n) => { const side = pid === 'human' ? 'p1' : pid === 'cpu' ? 'cpu' : null; if (side) showCombo(side, n); if (pid === 'human') stats.best = Math.max(stats.best, n); },
+    onCombo: (pid, n) => { const side = pid === 'human' ? 0 : pid === 'cpu' ? 1 : -1; if (side >= 0) hudDraw.combo(side, n); if (pid === 'human') stats.best = Math.max(stats.best, n); },
     onSpecial: (f) => { if (f.pid === 'human') stats.specials++; },
-    onHit: (_v, _d, _a, heavy) => { if (heavy) flash(.25); },
+    onHit: (_v, _d, _a, heavy) => { if (heavy) flash(.22); },
     onRoundEnd: (w) => roundOver(w),
   };
   const game = new SoloGame(canvas, art, hooks);
   game.reduceStageMotion = () => !motionOK();
 
-  // ------------------------------------------------------------------ HUD
-  const hud = Object.fromEntries(['p1', 'cpu'].map((side) => {
-    const el = $(`.hud-side[data-side=${side}]`);
-    return [side, { el, face: el.querySelector('.hud-face img'), hp: el.querySelector('.hud-hp'), lag: el.querySelector('.hud-lag'), name: el.querySelector('.hud-name'),
-      pips: [...el.querySelectorAll('.hud-pips i')], sp: el.querySelector('.hud-sp i'), spBox: el.querySelector('.hud-sp'), combo: el.querySelector('.hud-combo'), last: {} }];
-  }));
+  // ------------------------------------------------------------------ HUD (canvas + a text mirror for tests / screen readers)
+  const hudName = { p1: $('.hud-side[data-side=p1] .hud-name'), cpu: $('.hud-side[data-side=cpu] .hud-name') };
   const time = $('.hud-time'), roundLabel = $('.hud-round');
   const specialBtn = $('[data-control=sp]'), ring = $('.pad-ring');
   function setHudFighters(p, c) {
-    hud.p1.face.src = portraitUrl(p.id); hud.p1.name.textContent = p.name;
-    hud.cpu.face.src = portraitUrl(c.id); hud.cpu.name.textContent = c.name;
+    hudName.p1.textContent = p.name; hudName.cpu.textContent = c.name;
+    hudDraw.setFighters(p, c, portraitUrl);
   }
-  function syncHud() {
-    for (const [side, pid, team] of [['p1', 'human', 0], ['cpu', 'cpu', 1]]) {
-      const h = hud[side], f = game.get(pid); if (!f) continue;
-      const hp = Math.max(0, f.hp / f.maxHp), lag = Math.max(hp, game.hpLag[team]);
-      const meter = Math.round(f.meter);
-      if (h.last.hp !== hp) { h.hp.style.transform = `scaleX(${hp})`; h.el.classList.toggle('is-low', hp > 0 && hp < .25); h.last.hp = hp; }
-      if (h.last.lag !== lag) { h.lag.style.transform = `scaleX(${lag})`; h.last.lag = lag; }
-      if (h.last.m !== meter) { h.sp.style.transform = `scaleX(${meter / 100})`; h.spBox.classList.toggle('is-full', meter >= 100); h.last.m = meter; }
-      const wins = game.score[team];
-      if (h.last.w !== wins) { h.pips.forEach((p, i) => p.classList.toggle('is-won', i < wins)); h.last.w = wins; }
-    }
+  function syncHud(dt) {
+    hudDraw.draw(game, dt);
     const t = String(Math.max(0, Math.ceil(game.timer)));
-    if (time.textContent !== t) { time.textContent = t; time.classList.toggle('is-low', +t <= 10); }
+    if (time.textContent !== t) time.textContent = t;
     const m = Math.round(game.get('human')?.meter || 0);
     const lock = game.phase !== 'fight' || m < 100;
     if (specialBtn.disabled !== lock) specialBtn.disabled = lock;
     ring.style.setProperty('--m', m);
     specialBtn.classList.toggle('is-ready', m >= 100);
   }
-  const comboTimers = {};
-  function showCombo(side, n) {
-    const el = hud[side].combo;
-    el.querySelector('b').textContent = n;
-    el.querySelector('em').textContent = n >= 5 ? 'Awesome!' : n === 4 ? 'Great!' : n === 3 ? 'Nice!' : '';
-    el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on');
-    clearTimeout(comboTimers[side]); comboTimers[side] = setTimeout(() => el.classList.remove('is-on'), 1300);
-  }
   function flash(strength = .6) {
     const f = $('.arc-flash'); f.style.setProperty('--a', strength);
     f.classList.remove('is-on'); void f.offsetWidth; f.classList.add('is-on');
   }
-  function callout(text, kind, ms = 1400) {
+  function bigFlash() { kick($('.arc-wflash'), 'is-on'); }
+  function callout(text, kind, ms = 1400, n = 1) {
+    hudDraw.callout(kind, { text, ms, n });
     const el = document.createElement('div');
-    el.className = 'co co-' + kind; el.style.setProperty('--ms', ms + 'ms');
-    el.innerHTML = callText(text);
+    el.className = 'co co-' + kind; el.textContent = text;
     callouts.append(el);
     setTimeout(() => el.remove(), ms + 80);
+    if (kind === 'fight' || kind === 'ko' || kind === 'win') bigFlash();
+    if (kind === 'ko' && motionOK()) kick(arc, 'is-shake');
     return el;
   }
-  function clearCallouts() { callouts.replaceChildren(); }
+  function clearCallouts() { callouts.replaceChildren(); hudDraw.clearCalls(); }
 
   // ------------------------------------------------------------------ select
   const tiles = $$('.sel-tile'), grid = $('.sel-grid');
   const p1Big = new SpritePreview($('.sel-p1 .sel-big'), { scale: 3, face: 1 });
   const cpuBig = new SpritePreview($('.sel-cpu .sel-big'), { scale: 3, face: -1 });
-  let cursor = 0, cpuCursor = 5, selectLocked = false, cpuRoam = 0;
+  fitCanvas($('.sel-p1 .sel-big')); fitCanvas($('.sel-cpu .sel-big'));
+  let cursor = 0, cpuCursor = 5, selectLocked = false, cpuRoam = 0, selTimer = 0, selLeft = SELECT_TIME;
   function cols() { return getComputedStyle(grid).gridTemplateColumns.split(' ').length || 1; }
   function charAt(i) { const id = tiles[i]?.dataset.id; return id && id !== 'random' ? BY_ID[id] : null; }
   function paintPlate(sel, c) {
     const box = $(sel);
-    box.querySelector('.sel-name').textContent = c ? plateName(c) : 'Random';
-    box.querySelector('.sel-title').textContent = c ? subtitle(c) + (dupes.has(c.name) ? ` · ${familyOf(c)}` : '') : 'Let fate decide';
-    const sp = box.querySelector('.sel-special em'); if (sp) sp.textContent = c ? c.special : '???';
+    box.querySelector('.sel-name').textContent = c ? c.name : 'Random';
+    box.querySelector('.sel-title').textContent = c ? subtitle(c) + (dupes.has(c.name) ? ` · ${familyOf(c)}` : '') : '???';
+    const sp = box.querySelector('.sel-special em'); if (sp) { sp.textContent = c ? c.special : '???'; box.querySelector('.sel-special').hidden = !!c && c.special === c.title; }
   }
   function moveCursor(i, { sound = true } = {}) {
     cursor = (i + tiles.length) % tiles.length;
@@ -278,51 +280,67 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const c = charAt(cursor);
     paintPlate('.sel-p1', c);
     $('.sel-p1').classList.toggle('is-random', !c);
-    $('.sel-p1').classList.remove('is-swap'); void $('.sel-p1').offsetWidth; $('.sel-p1').classList.add('is-swap');
+    kick($('.sel-p1'), 'is-swap');
     if (c) p1Big.set(c.id, 'idle'); else { p1Big.art = null; p1Big.draw(0); }
     if (document.activeElement !== tiles[cursor] && arc.dataset.screen === 'select') tiles[cursor].focus({ preventScroll: true });
-    tiles[cursor].scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     void sound;
   }
   function moveCpu(i) {
     cpuCursor = (i + tiles.length) % tiles.length;
     tiles.forEach((t, k) => t.classList.toggle('is-cpu', k === cpuCursor));
   }
-  function enterSelect() {
-    selectLocked = false; clearInterval(cpuRoam);
-    setScreen('select');
+  function paintTimer() {
+    const b = $('.sel-timer b'); b.textContent = String(Math.max(0, selLeft)).padStart(2, '0');
+    $('.sel-timer').classList.toggle('is-low', selLeft <= 10);
+    if (selLeft <= 10) kick(b, 'is-tick');
+  }
+  function prepSelect() {
+    selectLocked = false; clearInterval(cpuRoam); clearInterval(selTimer);
     $('.sel-cpu').classList.remove('is-picked'); cpuBig.art = null; cpuBig.draw(0);
     paintPlate('.sel-cpu', null); $('.sel-cpu .sel-name').textContent = 'CPU'; $('.sel-cpu .sel-title').textContent = `${LADDER} rivals await`;
-    grid.classList.remove('is-locked');
+    grid.classList.remove('is-locked'); arc.classList.remove('is-locked');
     p1Big.start(); cpuBig.start();
-    moveCursor(player ? Math.max(0, tiles.findIndex((t) => t.dataset.id === player.id)) : cursor);
-    moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length));
-    cpuRoam = setInterval(() => { if (!selectLocked) moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length)); }, 1500);
+    selLeft = SELECT_TIME; paintTimer();
+  }
+  function enterSelect({ instant = false } = {}) {
+    const run = () => {
+      prepSelect();
+      setScreen('select');
+      moveCursor(player ? Math.max(0, tiles.findIndex((t) => t.dataset.id === player.id)) : cursor);
+      moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length));
+      cpuRoam = setInterval(() => { if (!selectLocked) moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length)); }, 1500);
+      selTimer = setInterval(() => {
+        if (selectLocked || arc.dataset.screen !== 'select' || document.hidden) return;
+        selLeft--; paintTimer();
+        if (selLeft <= 0) { clearInterval(selTimer); confirmSelect(null); }
+      }, 1000);
+    };
+    if (instant) run(); else wipe(arc, run);
   }
   async function confirmSelect(e) {
     if (selectLocked || arc.dataset.screen !== 'select') return;
-    unlockAudio(e);
-    selectLocked = true; clearInterval(cpuRoam); grid.classList.add('is-locked');
+    if (e) unlockAudio(e);
+    selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
     let c = charAt(cursor);
     if (!c) { const pool = SOLO_ROSTER.filter((x) => x.art !== 'placeholder'); c = pool[Math.floor(Math.random() * pool.length)]; moveCursor(tiles.findIndex((t) => t.dataset.id === c.id), { sound: false }); }
     player = c;
     tiles[cursor].classList.add('is-chosen');
+    kick($('.sel-p1'), 'is-lock'); kick($('.sel-lock'), 'is-on');
     p1Big.play('wave', true);
     buildLadder();
-    stats.wins = stats.rounds = stats.lost = stats.perfects = stats.best = stats.specials = 0; stats.cleared = false; stats.started = performance.now();
+    Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() });
     stage = 0;
     for (const id of [player.id, ladder[0].id]) loadFighter(id, art);
     // CPU roulette lands on the first rival.
     const target = tiles.findIndex((t) => t.dataset.id === ladder[0].id);
     const steps = motionOK() ? 14 : 1;
     for (let k = 0; k < steps; k++) { moveCpu(k === steps - 1 ? target : Math.floor(Math.random() * SOLO_ROSTER.length)); await wait(40 + k * k * 2.2); }
-    $('.sel-cpu').classList.add('is-picked');
+    $('.sel-cpu').classList.add('is-picked'); kick($('.sel-cpu'), 'is-lock');
     paintPlate('.sel-cpu', ladder[0]);
     cpuBig.set(ladder[0].id, 'idle');
-    await wait(650);
+    await wait(700);
     tiles[cursor].classList.remove('is-chosen');
-    p1Big.stop(); cpuBig.stop();
-    versus();
+    versus(() => { p1Big.stop(); cpuBig.stop(); });
   }
   function buildLadder() {
     const pool = shuffle(SOLO_ROSTER.filter((c) => c.id !== player.id && c.art !== 'placeholder' && c.id !== 'ally_b'));
@@ -333,71 +351,81 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !selectLocked && cursor !== i) moveCursor(i); });
     t.addEventListener('click', (e) => {
       if (selectLocked) return;
-      if (cursor === i && (e.detail !== 0 || true)) confirmSelect(e); else moveCursor(i);
+      if (cursor === i) confirmSelect(e); else moveCursor(i);
     });
   });
 
   // ------------------------------------------------------------------ versus
-  const vsL = new SpritePreview($('.vs-l canvas'), { scale: 4, face: 1 });
-  const vsR = new SpritePreview($('.vs-r canvas'), { scale: 4, face: -1 });
+  const vsL = new SpritePreview($('.vs-l canvas'), { scale: 3, face: 1 });
+  const vsR = new SpritePreview($('.vs-r canvas'), { scale: 3, face: -1 });
+  fitCanvas($('.vs-l canvas')); fitCanvas($('.vs-r canvas'));
   let vsSkip = null;
-  async function versus() {
+  async function versus(before = () => {}) {
     const rival = ladder[stage];
-    clearCallouts();
-    setScreen('vs');
-    const box = $('.arc-vs'); box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
-    $('.vs-stage').textContent = stage === LADDER - 1 ? 'Final stage' : `Stage ${stage + 1} / ${LADDER}`;
-    $('.vs-l .vs-name b').textContent = player.name; $('.vs-l .vs-name span').textContent = subtitle(player);
-    $('.vs-r .vs-name b').textContent = rival.name; $('.vs-r .vs-name span').textContent = (stage === LADDER - 1 ? 'Boss · ' : '') + subtitle(rival);
-    $('.vs-ladder').innerHTML = ladder.map((c, i) => `<li class="${i < stage ? 'is-beat' : i === stage ? 'is-now' : ''}"><img src="${portraitUrl(c.id)}" alt="${esc(c.name)}" draggable="false"><span>${i === LADDER - 1 ? 'Boss' : i + 1}</span></li>`).join("");
-    $('.vs-tip').textContent = coarse ? 'Tap JAB → KICK → BIG KICK for a combo!' : 'Combo tip: A → Z → X  (Jab → Kick → Big Kick)';
-    vsL.start(); vsR.start();
-    vsL.set(player.id, 'idle'); vsR.set(rival.id, 'idle');
     const stageEntry = STAGES[stage % 2 === 1 ? 1 : 0];
+    const fill = () => {
+      before();
+      clearCallouts();
+      arc.classList.remove('is-fighting', 'is-locked');
+      $('.vs-stage').innerHTML = `<i>${stage === LADDER - 1 ? 'FINAL STAGE' : `STAGE ${stage + 1}/${LADDER}`}</i><b class="px-jy">${esc(stageEntry.label)}</b>`;
+      $('.vs-l .vs-name b').textContent = player.name; $('.vs-l .vs-name span').textContent = subtitle(player);
+      $('.vs-r .vs-name b').textContent = rival.name; $('.vs-r .vs-name span').textContent = (stage === LADDER - 1 ? 'Boss · ' : '') + subtitle(rival);
+      $('.vs-l .vs-face').src = portraitUrl(player.id); $('.vs-r .vs-face').src = portraitUrl(rival.id);
+      $('.vs-ladder').innerHTML = ladder.map((c, i) => `<li class="${i < stage ? 'is-beat' : i === stage ? 'is-now' : ''}"><img src="${portraitUrl(c.id)}" alt="${esc(c.name)}" draggable="false"><span>${i === LADDER - 1 ? 'B' : i + 1}</span></li>`).join("");
+      vsL.start(); vsR.start();
+      vsL.set(player.id, 'idle'); vsR.set(rival.id, 'idle');
+      const box = $('.arc-vs'); box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    };
+    await go('vs', fill, 'b');
+    setTimeout(() => { if (arc.dataset.screen === 'vs' && motionOK()) { kick(arc, 'is-shake'); bigFlash(); } }, 640);
     const stageReady = stageEntry.native ? game.houseBackdrop.prepare(stageEntry.url).ready : villageReady;
     const loads = Promise.race([Promise.allSettled([loadFighter(player.id, art), loadFighter(rival.id, art), villageReady, stageReady]), wait(6000)]);
-    const minTime = wait(motionOK() ? 2600 : 900);
+    const minTime = wait(motionOK() ? 2500 : 900);
     const skip = new Promise((r) => { vsSkip = r; });
     await loads;
     await Promise.race([minTime, skip.then(() => wait(0))]);
     vsSkip = null;
-    vsL.stop(); vsR.stop();
     if (!(await villageReady)) { msg.textContent = 'Could not load the arena. Retrying…'; villageReady = new Promise((res) => { const im = new Image(); im.src = STAGES[0].url + '?retry=' + (++stageRetry); im.decode().then(() => { village.src = im.src; res(true); }).catch(() => res(false)); }); await villageReady; }
     msg.textContent = '';
     art.stage = village;
     game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded ? stageEntry.id : STAGES[0].id;
     game.stageClockStart = game.time;
-    startMatch(rival);
+    startMatch(rival, () => { vsL.stop(); vsR.stop(); });
   }
 
   // ------------------------------------------------------------------ match flow
   let rival = null, roundNo = 0, roundToken = 0, paused = false;
-  function startMatch(r) {
+  function startMatch(r, before = () => {}) {
     rival = r; roundNo = 0;
     game.score = [0, 0]; game.round = 0;
     setHudFighters(player, rival);
-    nextRound();
+    nextRound({ wipeIn: true, before });
   }
-  function nextRound() {
+  function nextRound({ wipeIn = false, before = () => {} } = {}) {
     const token = ++roundToken;
     roundNo++;
     clearControls();
     clearCallouts();
-    game.startRound([{ pid: 'human', char: player.id, name: player.name, team: 0 }, { pid: 'cpu', char: rival.id, name: rival.name, team: 1 }]);
-    for (const h of Object.values(hud)) h.last = {};
-    ai.reset();
-    setScreen('fight');
-    arc.classList.add('is-fighting');
+    hudDraw.reset();
+    const begin = () => {
+      before();
+      game.startRound([{ pid: 'human', char: player.id, name: player.name, team: 0 }, { pid: 'cpu', char: rival.id, name: rival.name, team: 1 }]);
+      ai.reset();
+      setScreen('fight');
+      arc.classList.add('is-fighting');
+      arc.classList.toggle('is-first', stage === 0 && roundNo === 1);
+      game.render(); syncHud(0);
+    };
+    if (wipeIn) wipe(arc, begin); else begin();
     const final = game.score[0] === WINS - 1 && game.score[1] === WINS - 1;
     roundLabel.textContent = final ? 'Final round' : `Round ${roundNo}`;
-    syncHud();
-    setTimeout(() => { if (token === roundToken) callout(final ? 'Final Round' : `Round ${roundNo}`, 'round', 1700); }, 250);
+    setTimeout(() => { if (token === roundToken) callout(final ? 'Final Round' : `Round ${roundNo}`, final ? 'final' : 'round', 1700, roundNo); }, wipeIn ? 520 : 250);
     watchFight(token);
   }
   function watchFight(token) {
     const tick = () => {
       if (token !== roundToken) return;
-      if (game.phase === 'fight') { callout('Fight!', 'fight', 900); flash(.35); return; }
+      if (game.phase === 'fight') { callout('Fight!', 'fight', 950); flash(.35); return; }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -409,23 +437,20 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const me = game.get('human'), cpu = game.get('cpu');
     const decided = game.score[0] >= WINS || game.score[1] >= WINS;
     if (winner === 0) stats.rounds++; else if (winner === 1) stats.lost++;
-    if (reason === 'ko') {
-      slow = motionOK() ? 1.1 : 0; flash(.8);
-      callout(winner < 0 ? 'Double K.O.' : 'K.O.', 'ko', 1600);
-    } else callout('Time Over', 'time', 1600);
-    await wait(1750); if (token !== roundToken) return;
+    if (reason === 'ko') { flash(.45); callout(winner < 0 ? 'Double K.O.' : 'K.O.', winner < 0 ? 'dko' : 'ko', 1700); }
+    else callout('Time Over', 'time', 1600);
+    await wait(1850); if (token !== roundToken) return;
     const winnerF = winner === 0 ? me : winner === 1 ? cpu : null;
     if (winnerF && winnerF.hp >= winnerF.maxHp) { if (winner === 0) stats.perfects++; callout('Perfect', 'perfect', 1500); await wait(1500); if (token !== roundToken) return; }
     if (winner < 0) { callout('Draw Game', 'draw', 1500); await wait(1600); if (token !== roundToken) return; return nextRound(); }
     if (!decided) {
       callout(winner === 0 ? `${player.name} wins` : `${rival.name} wins`, winner === 0 ? 'rwin' : 'rlose', 1500);
       await wait(1700); if (token !== roundToken) return;
-      return nextRound();
+      return nextRound({ wipeIn: true });
     }
     const won = game.score[0] >= WINS;
-    callout(won ? 'You Win!' : 'You Lose', won ? 'win' : 'lose', 2300);
-    await wait(2500); if (token !== roundToken) return;
-    arc.classList.remove('is-fighting');
+    callout(won ? 'You Win!' : 'You Lose', won ? 'win' : 'lose', 2400);
+    await wait(2600); if (token !== roundToken) return;
     if (won) {
       stats.wins++;
       if (stage >= LADDER - 1) { stats.cleared = true; return results(); }
@@ -437,47 +462,68 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // ------------------------------------------------------------------ continue
   const contSpr = new SpritePreview($('.cont-spr'), { scale: 3, face: 1 });
+  fitCanvas($('.cont-spr'));
   let contTimer = 0, contN = 0;
-  function continueScreen() {
-    setScreen('cont');
-    contN = CONTINUE_FROM;
+  function paintCont() {
     $('.cont-n').textContent = contN;
-    contSpr.set(player.id, 'fail'); contSpr.play('fail', true); contSpr.start();
-    $('[data-act=yes]').focus({ preventScroll: true });
+    const d = $('.cont-digit'); d.src = `${UI}d_${Math.max(0, contN)}.png`; kick($('.cont-num'), 'is-tick');
+    $$('.cont-pips li').forEach((li, i) => li.classList.toggle('is-on', i < contN + 1));
+  }
+  function continueScreen() {
+    go('cont', () => {
+      arc.classList.remove('is-fighting');
+      $('.arc-cont').classList.remove('is-over');
+      contN = CONTINUE_FROM; paintCont();
+      contSpr.set(player.id, 'fail'); contSpr.play('fail', true); contSpr.start();
+    }).then(() => $('[data-act=yes]').focus({ preventScroll: true }));
     clearInterval(contTimer);
     contTimer = setInterval(() => {
-      contN--;
-      const n = $('.cont-n'); n.textContent = contN; n.classList.remove('is-tick'); void n.offsetWidth; n.classList.add('is-tick');
-      if (contN <= 0) { clearInterval(contTimer); setTimeout(() => { if (arc.dataset.screen === 'cont') results(); }, 700); }
+      if (arc.dataset.screen !== 'cont') return;
+      contN--; paintCont();
+      if (contN <= 0) {
+        clearInterval(contTimer);
+        setTimeout(() => { if (arc.dataset.screen === 'cont') $('.arc-cont').classList.add('is-over'); }, 500);
+        setTimeout(() => { if (arc.dataset.screen === 'cont') results(); }, 2300);
+      }
     }, 1000);
   }
-  function continueYes() { clearInterval(contTimer); contSpr.stop(); versus(); }
-  function continueNo() { clearInterval(contTimer); contSpr.stop(); results(); }
+  function continueYes() { clearInterval(contTimer); stats.continues++; versus(() => contSpr.stop()); }
+  function continueNo() {
+    clearInterval(contTimer);
+    const box = $('.arc-cont');
+    if (!box.classList.contains('is-over') && motionOK()) { box.classList.add('is-over'); setTimeout(() => { if (arc.dataset.screen === 'cont') results(); }, 1300); }
+    else results();
+  }
 
-  // ------------------------------------------------------------------ results
-  const resSpr = new SpritePreview($('.res-art canvas'), { scale: 3, face: 1 });
+  // ------------------------------------------------------------------ results (ending card)
+  const resSpr = new SpritePreview($('.res-hero canvas'), { scale: 3, face: 1 });
+  fitCanvas($('.res-hero canvas'));
+  function rankOf() {
+    if (stats.cleared) return stats.lost === 0 && !stats.continues ? 'S' : stats.continues === 0 && stats.lost <= 2 ? 'A' : 'B';
+    return stats.wins >= 2 ? 'B' : 'C';
+  }
   function results() {
-    clearInterval(contTimer); contSpr.stop();
-    arc.classList.remove('is-fighting');
-    setScreen('results');
-    const box = $('.arc-results'); box.classList.toggle('is-clear', stats.cleared);
-    box.querySelector('.res-h').innerHTML = callText(stats.cleared ? 'Arcade Clear!' : 'Game Over');
-    const img = box.querySelector('.res-art img');
-    img.src = `/img/win/${player.id}.webp`;
-    box.querySelector('.res-art figcaption').innerHTML = `<b>${esc(player.name)}</b><span>${esc(stats.cleared ? 'Champion of Christmas' : subtitle(player))}</span>`;
-    resSpr.set(player.id, stats.cleared ? 'wave' : 'fail'); resSpr.play(stats.cleared ? 'wave' : 'fail', !stats.cleared); resSpr.start();
-    const secs = Math.round((performance.now() - stats.started) / 1000);
-    const rows = [
-      ['Rivals defeated', `${stats.wins} / ${LADDER}`],
-      ['Rounds won', stats.rounds],
-      ['Perfect rounds', stats.perfects],
-      ['Best combo', stats.best >= 2 ? `${stats.best} hits` : '—'],
-      ['Specials used', stats.specials],
-      ['Play time', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
-    ];
-    box.querySelector('.res-stats').innerHTML = rows.map(([k, v], i) => `<div style="--k:${i}"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-    box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
-    box.querySelector('[data-act=again]').focus({ preventScroll: true });
+    clearInterval(contTimer);
+    go('results', () => {
+      contSpr.stop();
+      arc.classList.remove('is-fighting');
+      const box = $('.arc-results'); box.classList.toggle('is-clear', stats.cleared);
+      const h = box.querySelector('.res-h img'); h.src = `${UI}${stats.cleared ? 'w_clear' : 'w_gameover'}.png`; h.alt = stats.cleared ? 'Arcade Clear!' : 'Game Over';
+      box.querySelector('.res-who b').textContent = player.name;
+      box.querySelector('.res-who span').textContent = stats.cleared ? 'Champion of Christmas' : subtitle(player);
+      const rank = rankOf();
+      const r = box.querySelector('.res-rank img'); r.src = `${UI}rank_${rank}.png`; r.alt = rank; box.querySelector('.res-rank').dataset.rank = rank;
+      resSpr.set(player.id, stats.cleared ? 'wave' : 'fail'); resSpr.play(stats.cleared ? 'wave' : 'fail', !stats.cleared); resSpr.start();
+      const secs = Math.round((performance.now() - stats.started) / 1000);
+      const rows = [
+        ['RIVALS', `${stats.wins}/${LADDER}`],
+        ['BEST COMBO', stats.best >= 2 ? `${stats.best}` : '-', stats.best >= 2 ? 'HITS' : ''],
+        ['TIME', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
+      ];
+      if (stats.perfects) rows.splice(2, 0, ['PERFECT', String(stats.perfects)]);
+      box.querySelector('.res-stats').innerHTML = rows.map(([k, v, u], i) => `<div style="--k:${i}"><dt>${k}</dt><dd class="px-jy">${v}${u ? `<small>${u}</small>` : ''}</dd></div>`).join("");
+      box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    }).then(() => $('[data-act=again]').focus({ preventScroll: true }));
   }
 
   // ------------------------------------------------------------------ pause
@@ -523,7 +569,6 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // ------------------------------------------------------------------ controls
   const arrows = directionInput((input) => game.setInput('human', input));
-  const pressed = new Set();
   function clearControls() {
     arrows.clear(); game.releaseInput('human');
     for (const b of root.querySelectorAll('.arc-pad .pressed')) b.classList.remove('pressed');
@@ -545,7 +590,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       button.setPointerCapture?.(ev.pointerId); button.classList.add('pressed');
       if (ev.pointerType === 'touch') { touchSeen(); navigator.vibrate?.(8); }
       if (move === 'l' || move === 'r') arrows.press(`pointer:${ev.pointerId}`, move);
-      else action(move);
+      else { action(move); if (move !== 'jump') setTimeout(() => { if (!arrows.has(move)) button.classList.remove('pressed'); }, 110); }
     });
     for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(e, stop);
     button.addEventListener('click', (ev) => { if (ev.detail === 0) action(move); });
@@ -570,7 +615,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       return;
     }
     if (!down) return;
-    if (screen === 'title' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); unlockAudio(ev); enterSelect(); return; }
+    if (screen === 'title' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); unlockAudio(ev); bigFlash(); enterSelect(); return; }
     if (screen === 'title' && k === 'Escape') { location.assign('/#menu'); return; }
     if (screen === 'select') {
       if (selectLocked) return;
@@ -578,11 +623,14 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -n, ArrowDown: n }[k];
       if (delta) { ev.preventDefault(); let i = cursor + delta; if (i < 0) i += Math.ceil(tiles.length / n) * n; if (i >= tiles.length) i = delta > 0 && Math.abs(delta) > 1 ? i % n : i % tiles.length; moveCursor(Math.min(i, tiles.length - 1)); return; }
       if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A') { ev.preventDefault(); confirmSelect(ev); return; }
-      if (k === 'Escape' || k === 'Backspace') { ev.preventDefault(); setScreen('title'); p1Big.stop(); cpuBig.stop(); clearInterval(cpuRoam); $('[data-act=start]').focus({ preventScroll: true }); return; }
+      if (k === 'Escape' || k === 'Backspace') { ev.preventDefault(); backToTitle(); return; }
     }
     if (screen === 'vs' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); vsSkip?.(); return; }
+    if (screen === 'cont' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); if (document.activeElement?.dataset?.act !== 'no') continueYes(); else continueNo(); return; }
+    if (screen === 'cont' && k === 'Escape') { ev.preventDefault(); continueNo(); return; }
     if (screen === 'pause' && (k === 'Escape' || k === 'p' || k === 'P')) { ev.preventDefault(); pause(false); return; }
   }
+  function backToTitle() { clearInterval(cpuRoam); clearInterval(selTimer); wipe(arc, () => { setScreen('title'); p1Big.stop(); cpuBig.stop(); $('[data-act=start]').focus({ preventScroll: true }); }, { color: 'b' }); }
   addEventListener('keydown', onKey);
   addEventListener('keyup', onKey);
   addEventListener('blur', clearControls);
@@ -591,13 +639,13 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   root.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
-    if (act === 'back') { e.preventDefault(); setScreen('title'); p1Big.stop(); cpuBig.stop(); clearInterval(cpuRoam); return; }
+    if (act === 'back') { e.preventDefault(); backToTitle(); return; }
     unlockAudio(e);
-    if (act === 'start') enterSelect();
+    if (act === 'start') { bigFlash(); enterSelect(); }
     else if (act === 'confirm') confirmSelect(e);
     else if (act === 'yes') continueYes();
     else if (act === 'no') continueNo();
-    else if (act === 'again') { resSpr.stop(); stage = 0; buildLadder(); Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, started: performance.now() }); versus(); }
+    else if (act === 'again') { stage = 0; buildLadder(); Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() }); versus(() => resSpr.stop()); }
     else if (act === 'reselect') { resSpr.stop(); roundToken++; paused = false; arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); }
     else if (act === 'pause') pause(true);
     else if (act === 'resume') pause(false);
@@ -608,15 +656,14 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   let previous, acc = 0, alive = true, raf = 0;
   function frame(now) {
     if (!alive) return;
-    let dt = previous === undefined || document.hidden ? 0 : Math.min(.1, (now - previous) / 1000);
+    const dt = previous === undefined || document.hidden ? 0 : Math.min(.1, (now - previous) / 1000);
     previous = now;
     const live = arc.dataset.screen === 'fight' && !paused;
     if (live) {
-      if (slow > 0) { slow -= dt; dt *= .3; }
       acc += dt;
       while (acc >= STEP) { ai.step(STEP); game.step(STEP); acc -= STEP; }
       game.render();
-      syncHud();
+      syncHud(dt);
     }
     raf = requestAnimationFrame(frame);
   }
@@ -629,11 +676,14 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // Two random rivals square off on the title card.
   const titlePool = shuffle(SOLO_ROSTER.filter((c) => c.art !== 'placeholder' && c.id !== 'ally_b'));
-  const titleSpr = [new SpritePreview($('.arc-tspr-l'), { scale: 3, face: 1 }), new SpritePreview($('.arc-tspr-r'), { scale: 3, face: -1 })];
+  const titleSpr = [new SpritePreview($('.arc-tspr-l'), { scale: 2, face: 1 }), new SpritePreview($('.arc-tspr-r'), { scale: 2, face: -1 })];
+  fitCanvas($('.arc-tspr-l')); fitCanvas($('.arc-tspr-r'));
   const titleOn = () => { titleSpr.forEach((t, i) => { t.set(titlePool[i].id); t.start(); }); };
   const titleOff = () => titleSpr.forEach((t) => t.stop());
-  new MutationObserver(() => { if (arc.dataset.screen === 'title') titleOn(); else titleOff(); }).observe(arc, { attributes: true, attributeFilter: ['data-screen'] });
+  new MutationObserver(() => { if (arc.dataset.screen === 'title') { titleOn(); kick($('.arc-logo'), 'is-slam'); } else titleOff(); }).observe(arc, { attributes: true, attributeFilter: ['data-screen'] });
+  fontsReady.then(() => { if (arc.dataset.screen === 'fight') syncHud(0); });
+  void board;
 
   const fromMenu = /[?&]arcade\b/.test(location.search);
-  if (fromMenu) enterSelect(); else { titleOn(); setScreen('title'); $('[data-act=start]').focus({ preventScroll: true }); }
+  if (fromMenu) enterSelect({ instant: true }); else { titleOn(); setScreen('title'); kick($('.arc-logo'), 'is-slam'); $('[data-act=start]').focus({ preventScroll: true }); }
 }
