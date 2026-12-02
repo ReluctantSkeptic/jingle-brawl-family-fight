@@ -209,3 +209,47 @@ All 26 tests and the production build passed. Three local Playwright duels check
 - Elizabeth has the largest remaining vertical step of the 16 revised jumps at 18 px. Gracy and Esther still shift sideways between the rise and the apex. Those transitions now have the largest pixel differences in this group.
 - Grandma ST and Grandpa ST still pop between jump cels. Their raised hands can affect the silhouette measurement at the apex. Track the head separately when revisiting those jumps.
 - Abby's big-kick landing still snaps into retraction. Alla S and Liliya still have the highest peak recovery diffs in the revised kick group.
+
+## Round 07 · 2026-12-01 23:15–23:24 PST
+
+Measured all 29 fighters in both facings before and after. The baseline matches round 06. Reviewed the roster contact sheets and the revised run transitions at 1× and 2×. Scratch files in `polish/tmp/round_07/` include 638 game-speed baseline GIFs, 29 full contact sheets and 72 before-and-after run GIFs. [Roster metrics](polish/review/round_07_metrics.txt) · [Contact sheet](polish/review/round_07.png)
+
+For 12 runs, replaced the near-duplicate second cel in each repeat with an in-between at the end of the stride. The in-between uses the same fighter's first or fourth cel. It translates the original head pixels together and eases the torso and legs toward the next pose while keeping the contacting shoe on y=203. The eight-cel row still plays at 12 fps. Across both facings, the mean peak adjacent diff fell from **0.173 to 0.146** and the mean wrap diff fell from **0.173 to 0.126**. Mean peak sole x travel fell from **7.65 to 6.04 px**.
+
+| Fighter | In-between source | Peak adjacent diff | Wrap diff | Peak sole x step, px |
+| --- | --- | ---: | ---: | ---: |
+| Abby | First cel | 0.168 → 0.145 | 0.168 → 0.111 | 6.16 → 6.16 |
+| Alla S | First cel, eased the shoe | 0.209 → 0.170 | 0.209 → 0.165 | 9.38 → 6.00 |
+| Ally B | First cel | 0.216 → 0.188 | 0.216 → 0.123 | 8.77 → 5.51 |
+| Faya | First cel, eased the shoe | 0.111 → 0.088 | 0.111 → 0.085 | 9.31 → 6.00 |
+| Grandma KB | Fourth cel | 0.150 → 0.121 | 0.150 → 0.114 | 5.83 → 5.83 |
+| Grandma ST | First cel, eased the shoe | 0.141 → 0.115 | 0.141 → 0.114 | 11.98 → 8.50 |
+| Grandpa ST | Fourth cel | 0.186 → 0.167 | 0.186 → 0.167 | 6.34 → 6.34 |
+| Liliya | First cel, eased the shoe | 0.195 → 0.166 | 0.195 → 0.133 | 7.60 → 6.00 |
+| Matt | Fourth cel, eased the shoe | 0.183 → 0.145 | 0.183 → 0.140 | 5.28 → 3.00 |
+| Paul | Fourth cel | 0.152 → 0.126 | 0.152 → 0.121 | 6.92 → 6.92 |
+| Roman | Fourth cel | 0.173 → 0.133 | 0.173 → 0.131 | 4.37 → 4.37 |
+| Yuriy | First cel, eased the shoe | 0.189 → 0.181 | 0.189 → 0.106 | 9.84 → 7.84 |
+
+Values above show the right facing. Both facings improved on peak and wrap diff for all 12. The sole step measures the center of opaque pixels in the lowest five rows. The largest horizontal crown step rose by 0.08 px for Faya and 0.15 px for Liliya. Both had smaller shoe steps and lower peak diffs.
+
+On six original runs, applied horizontal shifts to the existing cels. The x shifts below mirror across facings. Both sets of hand-approved crops and their vertical offsets were preserved. Crown step uses the upper silhouette to distinguish body drift from the legs and arms. Remi and Shiloh retain 1 px of floor variance in the right facing. All other revised run rows measure zero.
+
+| Fighter | Right-facing x shifts, px | Peak crown step, px | Peak adjacent diff |
+| --- | --- | --- | --- |
+| Inna | −3, 0, +2, 0, repeat | R 2.88 → 0.77 / L 3.13 → 0.45 | R 0.215 → 0.213 / L 0.192 → 0.184 |
+| Mars | 0, −2, 0, −2, 0, −1, −1, 0 | R 5.28 → 5.04 / L 9.97 → 7.97 | R 0.168 → 0.167 / L 0.221 → 0.210 |
+| Remi | 0, +1, 0, 0, +2, 0, 0, 0 | R 2.92 → 1.92 / L 8.33 → 6.33 | R 0.147 → 0.147 / L 0.215 → 0.215 |
+| Shiloh | −1, −2, 0, 0, −2, −2, 0, +1 | R 2.41 → 1.98 / L 4.97 → 3.97 | R 0.156 → 0.146 / L 0.189 → 0.182 |
+| Slavic | 0, +5, −1, 0, repeat | R 10.69 → 5.69 / L 10.31 → 5.42 | R 0.206 → 0.180 / L 0.204 → 0.179 |
+| Vasily | 0, +5, +1, −1, −3, +4, +4, 0 | R 10.90 → 10.90 / L 8.32 → 2.60 | R 0.220 → 0.212 / L 0.196 → 0.175 |
+
+The comparable roster score rose from **97.587 to 97.626**. `polish/rebuild.py --round 7` regenerated mirrored frame placements for the 12 in-between runs and added the new tiles below the existing atlas so every old crop kept its coordinates. The validator confirmed exact original alpha and a worst mean opaque RGB drift of 1.64/255 after q90 encoding. Rebuilt the 12 matching picker run previews at 768×1248. The worst mean opaque RGB drift in a reused preview row was 1.96/255. The six original duel WebPs remained byte-identical. Frame counts, timing and strike tips matched the inputs. Luna use was zero.
+
+All 26 tests and the production build passed. Three local Playwright duels checked run assembly in the normal game for Roman, Yuriy, Grandpa ST, Vasily, Faya and Remi. Each duel included a landed jab. Chromium drew 4,144 frame references across the roster. The duels produced zero console errors, page errors or failed HTTP responses. Stopped Wrangler and restored the generated app bundles.
+
+### Remaining motion issues
+
+- The 12 revised runs still repeat the same leading leg. They need a credible passing pose to fully resolve the foot slide. Grandpa ST's last-to-first change in head angle and Yuriy's extension into cel 3 are still visible.
+- Vasily's right-facing tuck-to-extension change still snaps. Ares and Kibitskiy Grandpa also show abrupt head and foot shifts in the authored runs. Review the supporting foot separately from the swinging leg before any further alignment.
+- Grandma ST and Grandpa ST still pop in the jump arc. Abby's big-kick recovery and the landings for Alla S and Liliya remain the sharpest attack transitions carried over from round 06.

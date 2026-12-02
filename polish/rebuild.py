@@ -61,6 +61,30 @@ ORIGINAL_JUMP_OFFSETS = {
     "slavic": (16, -4, 16),
     "vasily": (13, -4, 16),
 }
+# Source cel index, progress toward the other end of the seam, and whether
+# the bridge also brings the contacting shoe toward its next position.
+RUN_BRIDGES = {
+    "abby": (0, 0.75, False),
+    "alla_s": (0, 0.60, True),
+    "ally_b": (0, 0.60, False),
+    "faya": (0, 0.60, True),
+    "grandma_kb": (3, 0.75, False),
+    "grandma_st": (0, 0.65, True),
+    "grandpa_st": (3, 0.60, False),
+    "liliya": (0, 0.65, True),
+    "matt": (3, 0.60, True),
+    "paul": (3, 0.50, False),
+    "roman": (3, 0.65, False),
+    "yuriy": (0, 0.25, True),
+}
+ORIGINAL_RUN_X = {
+    "inna": (-3, 0, 2, 0) * 2,
+    "mars": (0, -2, 0, -2, 0, -1, -1, 0),
+    "remi": (0, 1, 0, 0, 2, 0, 0, 0),
+    "shiloh": (-1, -2, 0, 0, -2, -2, 0, 1),
+    "slavic": (0, 5, -1, 0) * 2,
+    "vasily": (0, 5, 1, -1, -3, 4, 4, 0),
+}
 
 
 def round_one(id, meta, atlas):
@@ -182,6 +206,80 @@ def align_original_jump(id, meta, atlas):
                 raise ValueError(f"{id}/{facing} jump placement exceeds the logical cell or floor")
 
 
+def align_original_run(id, meta):
+    width = meta["cell"][0]
+    for facing, sign in (("right", 1), ("left", -1)):
+        frames = meta["directions"][facing]["run"]["frames"]
+        for frame, dx in zip(frames, ORIGINAL_RUN_X[id], strict=True):
+            shift(frame, sign * dx, 0)
+            if not 0 <= frame["ox"] <= width - frame["w"]:
+                raise ValueError(f"{id}/{facing} run placement exceeds the logical cell")
+
+
+def run_landmarks(image):
+    alpha = image[..., 3]
+    ys, xs = np.nonzero(alpha >= 128)
+    top = int(np.flatnonzero((alpha >= 128).sum(axis=1) >= 3)[0])
+    head = xs[(ys >= ys.min() + 8) & (ys < ys.min() + 40)].mean()
+    floor = sole(alpha)
+    shoe = xs[(ys >= floor - 4) & (ys <= floor)].mean()
+    return top, head, floor, shoe
+
+
+def run_bridge(source, neighbor, progress, move_shoe):
+    pixels = np.asarray(source)
+    height, width = pixels.shape[:2]
+    top, crown, floor, shoe = run_landmarks(pixels)
+    next_top, next_crown, next_floor, next_shoe = run_landmarks(np.asarray(neighbor))
+    if floor != next_floor:
+        raise ValueError("Run bridge endpoints must share the same floor")
+    dy = round((next_top - top) * progress)
+    head_dx = round((next_crown - crown) * progress)
+    shoe_dx = round((next_shoe - shoe) * progress) if move_shoe else 0
+    shoulders, ankle = min(top + 86, 149), floor - 12
+
+    # Translate the head rigidly and taper through the torso and legs. A
+    # nearest-pixel sample keeps the source colors and avoids blended outlines.
+    rows = np.interp(np.arange(height), [0, shoulders + dy, ankle, height],
+                     [-dy, shoulders, ankle, height])
+    dx = np.interp(rows, [0, shoulders, ankle], [head_dx, head_dx, shoe_dx])
+    y = np.rint(rows).astype(int)[:, None]
+    x = np.rint(np.arange(width) - dx[:, None]).astype(int)
+    valid = (0 <= x) & (x < width) & (0 <= y) & (y < height)
+    result = pixels[y.clip(0, height - 1), x.clip(0, width - 1)]
+    result[~valid] = 0
+    if sole(result[..., 3]) != floor:
+        raise ValueError("Run bridge moved the contacting shoe off the floor")
+    return Image.fromarray(result)
+
+
+def add_run_bridge(id, meta, atlas, mirrored_tiles):
+    run = meta["directions"]["right"]["run"]
+    frames = run["frames"]
+    if len(frames) != 8 or frames[:4] != frames[4:]:
+        raise ValueError(f"{id} does not have a repeated four-cel run")
+    source, progress, move_shoe = RUN_BRIDGES[id]
+    bridge = run_bridge(cell(atlas, frames[source], meta["cell"]),
+                        cell(atlas, frames[3 - source], meta["cell"]), progress, move_shoe)
+    box = bridge.getchannel("A").getbbox()
+    bridge = bridge.crop(box)
+    w, h = bridge.size
+
+    # Append one shelf so existing tiles keep their coordinates. Even x/y
+    # boundaries and a gutter isolate each facing during WebP encoding.
+    x, y = 2, atlas.height + atlas.height % 2 + 2
+    mirror_x = x + w + w % 2 + 2
+    packed = Image.new("RGBA", (atlas.width, y + h + 2))
+    packed.paste(atlas)
+    packed.paste(bridge, (x, y))
+    packed.paste(ImageOps.mirror(bridge), (mirror_x, y))
+    bridge_frame = dict(x=x, y=y, w=w, h=h, ox=box[0], oy=box[1])
+    mirrored_tiles[tile(bridge_frame)] = (mirror_x, y, w, h)
+    cycle = [frames[0], frames[2], frames[3], bridge_frame]
+    run["frames"] = [frame.copy() for frame in cycle * 2]
+    return packed
+
+
 def tile(frame):
     return tuple(frame[key] for key in ("x", "y", "w", "h"))
 
@@ -295,6 +393,9 @@ def save_round(id, out, round_number):
     elif round_number == 6:
         align_original_jump(id, meta, atlas)
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
+    elif round_number == 7 and id in ORIGINAL_RUN_X:
+        align_original_run(id, meta)
+        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     else:
         right, left = (meta["directions"][side] for side in ("right", "left"))
         mirrored_tiles = {
@@ -308,6 +409,8 @@ def save_round(id, out, round_number):
             round_three(meta, atlas)
         elif round_number == 4:
             round_four(id, meta)
+        elif round_number == 7:
+            atlas = add_run_bridge(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -321,15 +424,19 @@ def save_round(id, out, round_number):
                 mirrored.append(flipped)
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
-        # All cels already have mirrored tiles in the packed WebP.
         check_mirror_source(meta, atlas)
-        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
-        if round_number == 3:
+        if round_number == 7:
+            atlas.save(duel_path, quality=90, method=6)
+            with Image.open(duel_path) as packed:
+                picker_preview(id, meta, packed.convert("RGBA"), ("run",)).save(preview_path, quality=90, method=6)
+        elif round_number == 3:
             picker_preview(id, meta, atlas, ("jump",)).save(preview_path, quality=90, method=6)
         elif round_number == 4:
             picker_preview(id, meta, atlas, ("run",)).save(preview_path, quality=90, method=6)
         else:
             preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
+        if round_number != 7:
+            duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
         json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
     )
@@ -339,12 +446,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 7), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 8), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
         5: KICK_RECOVERY_X.keys(),
         6: ORIGINAL_JUMP_OFFSETS.keys(),
+        7: ORIGINAL_RUN_X.keys() | RUN_BRIDGES.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
