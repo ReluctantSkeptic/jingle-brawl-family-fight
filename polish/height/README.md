@@ -11,8 +11,9 @@ head sizes close across the roster. It is deterministic and re-runnable.
    everyone else is scaled down (never up), so no art is upsampled.
 3. Scales every frame of every row uniformly about the feet pivot (128,203): premultiplied Lanczos,
    then binary alpha at 50%, a light unsharp mask and a darkened 1 px edge, so the outline stays crisp
-   with no halo or grey fringe. ox/oy and every strike `tip` scale about the pivot. Left = exact
-   mirror of right (`ox_l = 256 - ox - w`, `tip_l = 255 - tip_x`). `strike` and `ms` timing are unchanged.
+   with no halo or grey fringe. ox/oy and every strike `tip` scale about the pivot. Each facing is
+   scaled from its own art (16 sheets have separately drawn left frames; the other 13 are mirrors and
+   stay exact mirrors: `ox_l = 256 - ox - w`, `tip_l = 255 - tip_x`). `strike` and `ms` are unchanged.
 4. Reach floor (data only): if a normal's farthest tip ends up closer than `reach_floor` (44 cell px)
    in front of the pivot, that move's tips are pushed forward to 44, so every normal still connects at
    the 108 px body spacing (`tests/spacing.test.js`). Recorded in the json as `norm.reach_floor`.
@@ -28,6 +29,7 @@ Picker previews, HUD faces and win art are not touched. No game code changed.
     py polish/normalize_heights.py --src <folder>        # a folder of <id>.webp/.json + index.json
     py polish/normalize_heights.py --measure             # report only
     py polish/height/lineup.py --before git:58040b6      # before/after lineups -> polish/review/height
+    py polish/height/consistency.py --src git:58040b6      # head/body consistency per row vs run
     py polish/height/e2e_demo.py http://127.0.0.1:8787 polish/review/height/e2e   # demo mode, 0 errors
 
 ### On Sol's regenerated sheets (branch art/sol-directional-regen)

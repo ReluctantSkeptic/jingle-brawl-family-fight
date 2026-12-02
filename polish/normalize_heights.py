@@ -3,7 +3,8 @@
 
 Reads UNNORMALIZED duel sheets (default: git revision 58040b6), scales each fighter's whole sheet
 uniformly about the feet pivot (128,203) to its tier height (polish/height/tiers.json), scales
-ox/oy/tip, applies a small strike-reach floor in data, mirrors left from right exactly, repacks
+ox/oy/tip, applies a small strike-reach floor in data, scales each facing from its own art (exact
+mirrors stay exact mirrors), repacks
 the atlas and writes game/public/img/duel/<id>.webp/.json. Picker previews, HUD faces and win art
 are not touched. Also writes a head-size before/after report.
 
@@ -141,50 +142,58 @@ def encode(atlas, src_bytes):
 
 
 def normalize(fid, meta, atlas, s, reach_floor):
-    R = meta["directions"]["right"]
-    tiles, cache, new_rows = {}, {}, {}
-    for row, r in R.items():
-        frames = []
-        for f in r["frames"]:
-            key = (f["x"], f["y"], f["w"], f["h"], f["ox"], f["oy"])
-            if key not in cache:
-                tile = atlas.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
-                if s == 1.0:
-                    cache[key] = (tile, f["ox"], f["oy"])
-                else:
-                    cache[key] = scale_tile(tile, f["ox"], f["oy"], s)
-                tiles[("R",) + key] = cache[key][0]
-                tiles[("L",) + key] = ImageOps.mirror(cache[key][0])
-            t, nox, noy = cache[key]
-            nf = {"key": key, "w": t.width, "h": t.height, "ox": nox, "oy": noy}
-            if "tip" in f:
-                nf["tip"] = [round(PX + (f["tip"][0] - PX) * s), round(PY + (f["tip"][1] - PY) * s)]
-            frames.append(nf)
-        new_rows[row] = {"frames": frames, "ms": r.get("ms")}
+    """Scale both facings. Each left frame is scaled from its OWN source art (mirrored into
+    right-facing space, scaled with the same pivot maths, mirrored back), so sheets whose left art
+    was a mirror stay exact mirrors, and sheets with separately drawn left art keep it."""
+    tiles, cache, rows = {}, {}, {"right": {}, "left": {}}
+    for d in ("right", "left"):
+        for row, r in meta["directions"][d].items():
+            frames = []
+            for f in r["frames"]:
+                key = (d, f["x"], f["y"], f["w"], f["h"], f["ox"], f["oy"])
+                if key not in cache:
+                    tile = atlas.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+                    ox = f["ox"] if d == "right" else 256 - f["ox"] - f["w"]
+                    if d == "left":
+                        tile = ImageOps.mirror(tile)
+                    t, nox, noy = (tile, ox, f["oy"]) if s == 1.0 else scale_tile(tile, ox, f["oy"], s)
+                    if d == "left":
+                        t, nox = ImageOps.mirror(t), 256 - nox - t.width
+                    cache[key] = (t, nox, noy); tiles[key] = t
+                t, nox, noy = cache[key]
+                nf = {"key": key, "w": t.width, "h": t.height, "ox": nox, "oy": noy}
+                if "tip" in f:
+                    tx = f["tip"][0] if d == "right" else 255 - f["tip"][0]
+                    tx = round(PX + (tx - PX) * s)
+                    nf["tip"] = [tx if d == "right" else 255 - tx, round(PY + (f["tip"][1] - PY) * s)]
+                frames.append(nf)
+            rows[d][row] = {"frames": frames, "ms": r.get("ms")}
     floors = {}
     for mv in REACH_MOVES:
-        tipped = [f for f in new_rows[mv]["frames"] if "tip" in f]
+        tipped = [f for f in rows["right"][mv]["frames"] if "tip" in f]
         if not tipped:
             continue
         reach = max(f["tip"][0] - PX for f in tipped)
         if reach < reach_floor:
-            d = reach_floor - reach; floors[mv] = d
+            dlt = reach_floor - reach; floors[mv] = dlt
             for f in tipped:
-                f["tip"][0] += d
+                f["tip"][0] += dlt
+            for f in rows["left"][mv]["frames"]:
+                if "tip" in f:
+                    f["tip"][0] -= dlt
     img, pos = pack(tiles)
     out = {k: v for k, v in meta.items() if k != "directions"}
     out["directions"] = {"right": {}, "left": {}}
-    for row, r in new_rows.items():
-        rf, lf = [], []
-        for f in r["frames"]:
-            x, y = pos[("R",) + f["key"]]; lx, ly = pos[("L",) + f["key"]]
-            a = {"x": x, "y": y, "w": f["w"], "h": f["h"], "ox": f["ox"], "oy": f["oy"]}
-            b = {"x": lx, "y": ly, "w": f["w"], "h": f["h"], "ox": 256 - f["ox"] - f["w"], "oy": f["oy"]}
-            if "tip" in f:
-                a["tip"] = list(f["tip"]); b["tip"] = [255 - f["tip"][0], f["tip"][1]]
-            rf.append(a); lf.append(b)
-        out["directions"]["right"][row] = {"frames": rf, "ms": r["ms"]}
-        out["directions"]["left"][row] = {"frames": lf, "ms": r["ms"]}
+    for d in ("right", "left"):
+        for row, r in rows[d].items():
+            fr = []
+            for f in r["frames"]:
+                x, y = pos[f["key"]]
+                a = {"x": x, "y": y, "w": f["w"], "h": f["h"], "ox": f["ox"], "oy": f["oy"]}
+                if "tip" in f:
+                    a["tip"] = list(f["tip"])
+                fr.append(a)
+            out["directions"][d][row] = {"frames": fr, "ms": r["ms"]}
     out["norm"] = {"scale": round(s, 4), "reach_floor": floors, "by": "polish/normalize_heights.py"}
     return out, img, floors
 
