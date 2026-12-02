@@ -1,7 +1,7 @@
 # Loop: runs Sol (gpt-6.2-sol, xhigh) one regen round per codex exec, at least 8 rounds.
 # Stop after the current round:  New-Item C:\Users\ystasyuk\Apps\KIDS\JingleBash_sol_regen_wt\STOP
 # Stop right now:                Stop-Process -Id (Get-Content C:\Users\ystasyuk\Apps\KIDS\JingleBash_sol_regen_logs\loop.pid); then kill the codex.exe it started
-param([int]$Rounds = 12)
+param([int]$Rounds = 12, [int]$Start = 1)
 $ErrorActionPreference = 'Continue'
 $WT   = 'C:\Users\ystasyuk\Apps\KIDS\JingleBash_sol_regen_wt'
 $LOGS = 'C:\Users\ystasyuk\Apps\KIDS\JingleBash_sol_regen_logs'
@@ -22,7 +22,7 @@ Set-Location $WT
 git config remote.origin.pushurl DISABLED-push-from-loop-only
 
 Log "loop start: rounds=$Rounds model=gpt-6.2-sol effort=xhigh wt=$WT branch=$BRANCH"
-$k = 1; $fails = 0; $credit = $false
+$k = $Start; $fails = 0; $credit = $false
 while ($k -le $Rounds) {
   if (Test-Path "$WT\STOP") { Log "STOP file found, stopping before round $k"; break }
   $before = git rev-parse HEAD
@@ -41,7 +41,7 @@ while ($k -le $Rounds) {
   Push-Location "$WT\game"; $t = cmd /c "npm test 2>&1" | Select-String '^. (pass|fail) '; Pop-Location
   $after = git rev-parse HEAD
   Log "round $k end: exit=$code commits=$(git rev-list --count "$before..$after") tests: $($t -join ' ')"
-  if (Select-String -Path $rl -Pattern 'Your workspace is out of credits|^ERROR:.*(credits|usage limit|quota)' -Quiet) {
+  if (Select-String -Path $rl -Pattern '^\s*(ERROR|Error|error)\b.{0,40}(out of credits|usage limit|quota|insufficient)|^Your workspace is out of credits' -CaseSensitive -Quiet) {
     $credit = $true; Log "credit/usage limit detected in $rl, stopping loop cleanly (round counted only if it committed)"; break
   }
   if ($before -eq $after) {

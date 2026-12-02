@@ -4,6 +4,58 @@ Hi Sol. Thank you for the motion-polish work on this game; it showed. This job i
 the same care. Be warm in your notes and rigorous in your checks. Measure everything, look at every
 frame at 2x, and don't call something clean until it is.
 
+## PRIORITY (Yuriy, 9:40 AM): do these first, in this order
+
+Yuriy reviewed the lineup: "some are missing arm sections like Ares and Mars and Harper and Remi
+and Phoebe and Elizabeth and Inna. There are sections missing from the reordering, use image gen to
+fix." He also said "Grandpa K head way larger."
+
+1. **Missing arms.** Regenerate with Luna the side-facing idle rows of **ares, mars, harper, remi,
+   phoebe, elizabeth, inna**. Their pixel-moved idles are missing arm sections. This explicitly
+   overrides any earlier rule never to generate frames for inna, em, ares or vasily, **for the idle
+   row only**. Every other row of those sheets, including Astra's fixes, stays untouched. Each idle
+   must have both arms fully present, clean edges, and the same style, outline, palette and
+   proportions as that fighter's own run frames. Round 2 already regenerated remi, inna, elizabeth
+   and harper. Re-check them at 2x for complete arms and hands, and redo any that still miss a
+   section. Then do ares, mars and phoebe.
+2. **Automatic limb check, all 29.** Write `polish/regen/limb_check.py`. Compare each idle frame's
+   silhouette and arms with the same fighter's run frames: limb area (alpha area outside the torso
+   and head core), the number of separate arm or hand blobs, and the extent of the arm regions. Flag
+   idles whose limb area or arm count is clearly lower than the run frames, plus any cut-off parts
+   (a straight alpha edge in mid-body, or detached islands). Save a labelled 2x contact sheet of the
+   flagged ones to `polish/review/regen/limb_check.png` and a table to POLISH_LOG.md. Regenerate
+   every flagged idle.
+3. **Big heads.** Grandpa K (`grandpa`) has a head far too large relative to the others, and
+   `yuriy` and `slavic` are also big-headed. Regenerate their idle with a noticeably smaller head:
+   target head height (top of hair to chin) about the roster median head-to-body ratio for their
+   body height, which is roughly 0.40 of standing height for adults. Put the ratio explicitly in the
+   Luna prompt. In later rounds, regenerate their other rows too, using their own frames as
+   references, but only if the head is still oversized next to the new idle. Keep identity, strike
+   frames, tips and timing.
+4. **Do NOT rescale fighters for height.** The deterministic normalizer (`polish/normalize_heights.py`
+   on branch `art/height-normalize`) does that afterwards. Keep each sheet's existing scale and
+   baseline.
+
+5. **Luna does all drawing, cheaply** (Yuriy: "use luna for image gen uses way less tokens"). ALL
+   image generation goes through Luna (`codex exec -m gpt-6-luna ...`). Never draw or generate
+   images with your own reasoning. Your xhigh effort is for auditing and judging. Batch several
+   fighters or poses into one Luna call where you can (for example one sheet with 3-4 fighters' key
+   poses, each in its own cell on flat cyan). Generate one strong key pose per fighter and build the
+   breathing bob from it, rather than many frames. At most 2 regenerations per fighter per round.
+6. **Full head/body consistency in every pose** (Yuriy: "the sprites must require full consistency
+   of head and body size in all poses"). Write `polish/regen/consistency_check.py`. For every
+   fighter, measure head height/width and body height/width on every frame of every row (idle, run,
+   jump, wave, lp, hp, lk, hk, sp, hit, fail) in both facings. Compare each with that fighter's
+   run-row median and flag frames that deviate by more than about 5-8% (allow for real pose changes:
+   crouch, jump tuck and kick extension change body height and width, so judge head size strictly and
+   body size by limb length and torso). Report a per-fighter table every round in POLISH_LOG.md and
+   `polish/review/regen/consistency.md`. Fix the outliers: rescale the frame about the feet pivot, or
+   regenerate it through Luna, so head and body match the fighter's run frames, with feet on y=203.
+   Every regenerated frame must match the reference head and body size of that fighter's run frames
+   exactly. Measure it after keying and scaling, and fix the scale before committing.
+
+After the priority list is clean, continue with the normal rounds below.
+
 ## Context
 
 Jingle Brawl is a family fighting game (29 fighters: kids, parents, grandparents). Repo: this folder,
