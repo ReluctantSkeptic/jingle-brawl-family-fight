@@ -23,10 +23,11 @@ const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// Body spacing (see NOTES-overlap.md). Grounded fighters keep their bodies at least
-// 2 * BODY_HALF apart: the pushbox is the same 48 px half-width the hurtbox (bodyHit,
-// normalImpact) uses, so every normal still reaches from contact distance.
-export const BODY_HALF = 48;
+// Body spacing (see NOTES-overlap.md). Grounded fighters keep their centres at least
+// 2 * BODY_HALF = 108 px apart, roughly where guard fists meet. The shortest authored
+// normal (light kick, ~113 px with normalImpact's 56 px allowance) still reaches; a test
+// enforces that for every sheet.
+export const BODY_HALF = 54;
 const PUSH_SPEED = 1500;   // max separation per second, so a landing on top eases apart instead of snapping
 const PUSH_AIR = 60;       // a fighter higher than this above the floor passes over the other
 

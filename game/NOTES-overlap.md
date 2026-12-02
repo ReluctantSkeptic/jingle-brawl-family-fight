@@ -16,8 +16,8 @@ Implemented in `src/game.js` (`separate()`, `acted()` and `drawOrder()`); tested
 - The sort is stable, so fighters with equal stamps keep their roster order.
 
 ## Soft body separation (pushbox)
-- The pushbox half-width is `BODY_HALF = 48` px, the same half-width the hurtbox uses (`bodyHit`, `normalImpact`). Grounded fighters keep their centres at least 96 px apart.
-- Every authored normal (jab, punch, kick, big kick) for all 29 sheets still connects from 96 px, because `normalImpact` accepts `tip + 56 px`. The shortest move is the light kick, at about 113 px. A test enforces this for every sheet.
+- The pushbox half-width is `BODY_HALF = 54` px. Grounded fighters keep their centres at least 108 px apart, about where two guard fists meet. The hurtbox stays at 48 px.
+- Every authored normal (jab, punch, kick, big kick) for all 29 sheets still connects from 108 px, because `normalImpact` accepts `tip + 56 px`. The shortest move is the light kick, at about 113 px. A test enforces this for every sheet.
 - At most `PUSH_SPEED * dt` (1500 px/s) is corrected per tick, so two fighters that land on top of each other ease apart instead of snapping.
 - How the push is split:
   - Normally it's split evenly. Walking into someone shoves them at half walking speed, as in classic fighting games.
