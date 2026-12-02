@@ -650,3 +650,26 @@ B calls for a new idle of this fighter in profile, with both arms drawn. Run val
 | 29 | Vasily | B | 95 / 200 (48%) | 83 | The near sleeve ends in a flat step and carries a small dark-orange lip below the fist. The rear shoe sits higher and the torso stays square. |
 
 Luna calls were **zero**. The audit added measurements and review images. All **33** tests passed, including 108 px spacing coverage. The production build passed in a scratch copy using the same source and dependencies. The next round starts with the first generation batch.
+
+## Directional regeneration · Round 02 · 2026-12-02
+
+Regenerated the four highest-ranked idles with Luna using each fighter’s own run 0, run 3 and jab 0 at 4× on cyan. Remi’s two hands now read through the loop. Inna has one continuous midriff and grounded shoes. Elizabeth’s ponytail and arms are distinct, and Harper’s sash stays intact under both fists. I checked all **48 new frame references** at 2× across both facings, compared each stance with its run at 1× and 2×, and reviewed the idle-to-jab strips. [Round 02 review images and GIFs](polish/review/regen/round_02/) · [Luna prompts](polish/review/regen/round_02/luna_prompts.md) · [Selected raw PNGs](polish/review/regen/raw/)
+
+| Fighter | Idle head h × w, px | Idle head / figure | Source run head / figure | Jab 0 head, px | WebP size |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Remi | 106.5 × 97.5 | 106.5 / 199.5 (53.4%) | 118 / 200 (59.0%) | 102 | 1.188× |
+| Inna | 79.5 × 84.5 | 79.5 / 197.5 (40.3%) | 80 / 180 (44.4%) | 81 | 1.148× |
+| Elizabeth | 83.5 × 91.5 | 83.5 / 189.5 (44.1%) | 97 / 200 (48.5%) | 85 | 1.190× |
+| Harper | 89.5 × 91 | 89.5 / 199.5 (44.9%) | 95 / 200 (47.5%) | 87 | 1.207× |
+
+The table uses right-facing idle and pre-encode run medians. Jab 0 uses the checked source landmark. Inna’s standing head matches the run in absolute pixels and the running posture sits 18 px lower than idle 0. Remi and Elizabeth retain the largest run-to-idle head differences, at 11.5 and 13.5 px. Their idle heads are within 5 px of jab 0. All four idle start poses match their jab’s figure height and baseline in both facings, with foot-span centers within 0.5 px. The existing guard turns toward the camera and opens the stance. The handoff strips show that turn. The neutral roster median is still **85 px**. The report covers 4,144 frame references. I manually rechecked Inna’s left run 3 and 7 and heavy kick 5 after their landmark fits fell below the confidence threshold. [After measurements](polish/review/headsize_after.md) · [Chart](polish/review/headsize_after.png) · [Head boxes](polish/review/headsize_after_boxes.png)
+
+The first Elizabeth candidate lost the dark print on the shirt. The selected second candidate retains it on the sleeve and bodice. Luna reported a failed export on Harper’s first image and generated the saved replacement within the same CLI session. Five CLI sessions yielded five candidate PNGs. The four selected originals are 1254 × 1254 px.
+
+The builder keys the cyan border and enclosed gaps, maps opaque colors to the fighter’s run-and-guard palette, and anchors the whole pose at its original idle 0 height. The six-cel loop alternates two samples of that whole pose one pixel apart at the crown. All new frames have binary alpha, zero detached pixels, and both soles at y=203. Right-facing median edge roughness dropped from 0.248 to 0.173 for Remi, 0.228 to 0.147 for Inna, 0.183 to 0.152 for Elizabeth and 0.177 to 0.147 for Harper. The run-palette histogram distances rose by 0.09–0.13 as the new silhouettes changed the proportions of outline, skin, hair and clothing. [Per-frame idle measurements](polish/review/regen/round_02/idle_metrics.csv)
+
+`py polish/regen/build.py remi inna elizabeth harper` reproduced all eight atlas files byte for byte from `58040b6` and the selected PNGs. All other row metadata, including original crop locations, strike windows, tips and `ms`, matched the source. The non-idle alpha matched exactly. Idle pixels were flipped exactly before WebP encoding, and mirror placement and alpha match exactly in the files. Lossy encoding introduced mean opaque RGB errors of up to 3.03/255 in a retained tile and 3.72/255 between mirrored idle tiles. The duel WebPs together grew from 14,590,016 to 14,937,966 bytes, or 2.4%.
+
+All 33 Node tests passed, including every normal reaching from 108 px. The production build passed in a scratch copy with the same source and dependencies. Three localhost Playwright duels exercised Remi against Inna, Harper against Inna, and Elizabeth against Remi. Both fighters in each duel landed a jab from 108 px with zero console or page errors. The isolated local server returned the installed asset bytes before and after the duels. [Remi and Inna](polish/review/regen/round_02/duel_remi_inna.png) · [Harper and Inna](polish/review/regen/round_02/duel_harper_inna.png) · [Elizabeth and Remi](polish/review/regen/round_02/duel_elizabeth_remi.png)
+
+Twenty-five idles remain. The next four in the audit are Ares, Yuriy, Slavic and Mars. Roster-wide height and head normalization remains a separate pass.

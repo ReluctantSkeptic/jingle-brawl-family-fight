@@ -294,6 +294,13 @@ def run(duel, marks_path, output, stage):
     ids = json.loads((duel / "index.json").read_text(encoding="utf-8"))["chars"]
     people = json.loads((REGEN / "idle_review.json").read_text(encoding="utf-8"))
     marks = manual_boxes(marks_path)
+    regenerated_path = REGEN / "head_boxes_regen.tsv"
+    if stage != "before" and regenerated_path.exists():
+        regenerated = manual_boxes(regenerated_path)
+        updated_fighters = {key[0] for key in regenerated if key[2] == "idle"}
+        marks = {key: box for key, box in marks.items()
+                 if key[2] != "idle" or key[0] not in updated_fighters}
+        marks.update(regenerated)
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = dict(zip(ids, pool.map(lambda f: measure(f, duel, marks), ids), strict=True))
     measurements = {f: results[f][0] for f in ids}
