@@ -21,7 +21,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   let bots=[];
   const village=new Image();village.src=STAGES[0].url;
   let villageReady=village.decode().catch(()=>{});
-  let pool=roster.filter(c=>c.art!=="placeholder" && c.id!=="ally_b");
+  let pool=roster.filter(c=>c.art!=="placeholder");
   if(pool.length<2) pool=roster;
   const setView=(v)=>view.dataset.phase=v;
   function resize() {
