@@ -673,3 +673,110 @@ The builder keys the cyan border and enclosed gaps, maps opaque colors to the fi
 All 33 Node tests passed, including every normal reaching from 108 px. The production build passed in a scratch copy with the same source and dependencies. Three localhost Playwright duels exercised Remi against Inna, Harper against Inna, and Elizabeth against Remi. Both fighters in each duel landed a jab from 108 px with zero console or page errors. The isolated local server returned the installed asset bytes before and after the duels. [Remi and Inna](polish/review/regen/round_02/duel_remi_inna.png) · [Harper and Inna](polish/review/regen/round_02/duel_harper_inna.png) · [Elizabeth and Remi](polish/review/regen/round_02/duel_elizabeth_remi.png)
 
 Twenty-five idles remain. The next four in the audit are Ares, Yuriy, Slavic and Mars. Roster-wide height and head normalization remains a separate pass.
+
+## Directional regeneration · Round 03 · 2026-12-02
+
+Rechecked all 174 right-facing idles at 2× and all 48 Round 02 idles across both facings. Remi, Inna, Elizabeth and Harper each retain two complete arms and readable hands. Replaced 14 idle rows with Luna art, including Ares, Mars and Phoebe. I reviewed 168 new cel references at 2× across both facings and compared each new stance with its run at 1× and 2× and with the original jab handoff. [Round 03 strips, GIFs and duel screenshots](polish/review/regen/round_03/)
+
+Seven Luna calls used each fighter’s own run 0, run 3 and jab 0 at 4× on cyan. The first kids’ batch used a sleeveless top for Mars and showed Phoebe’s far eye. The first Esther, Ally B, Esty and Ally S batch showed two eyes on each fighter. Grandpa K’s first pose also showed the far eye. The selected retries read in profile and keep the clothing details and both fists. The selected raw quadrants retain their source pixels, and Grandpa’s single-pose PNG is byte-identical to the Luna output. [Prompts and decisions](polish/review/regen/round_03/luna_prompts.md) · [Selected raw PNGs](polish/review/regen/raw/)
+
+The builder keys cyan and enclosed gaps, maps the pose to its own run and guard palette, and uses a fractional whole-pose tilt where needed to level the shoes before downsampling. All new start cels preserve the original figure height. An alternate whole-pose sample sits 1 px lower at the crown. Each new cel has two soles on y=203, binary alpha and one connected silhouette. The idle-to-jab foot-span center moves at most 0.5 px in either facing. The handoff still includes the guard’s turn toward camera and shows a head-size step for the adults with smaller idle heads. Nine of the 14 right/left median edge-roughness measurements improved. [Before and after idle metrics](polish/review/regen/round_03/idle_metrics.csv)
+
+| Fighter | Prior idle head H × W / figure | New idle head H × W / figure | Source run head H × W / figure |
+| --- | ---: | ---: | ---: |
+| alla_s | 71 × 67 / 189 (37.6%) | 71.5 × 70.5 / 189.5 (37.7%) | 73.5 × 67.5 / 185.5 (39.6%) |
+| ally_b | 79 × 77 / 189 (41.8%) | 74 × 77 / 189.5 (39.1%) | 81 × 77.5 / 186.5 (43.4%) |
+| ares | 92 × 88 / 195 (47.2%) | 95.5 × 97.5 / 195.5 (48.8%) | 103.5 × 102 / 200 (51.7%) |
+| bella | 92 × 87 / 193 (47.7%) | 86.5 × 85.5 / 193.5 (44.7%) | 100 × 97.5 / 200 (50.0%) |
+| esther | 82 × 88 / 196 (41.8%) | 78.5 × 80.5 / 196.5 (39.9%) | 95 × 103.5 / 200 (47.5%) |
+| esty | 81 × 87 / 194 (41.8%) | 76.5 × 84.5 / 194.5 (39.3%) | 96 × 106.5 / 200 (48.0%) |
+| grandpa | 87 × 80 / 186 (46.8%) | 80 × 75.5 / 186.5 (42.9%) | 103 × 93.5 / 200 (51.5%) |
+| liliya | 73 × 83 / 189 (38.6%) | 74.5 × 83 / 189.5 (39.3%) | 74.5 × 83 / 185.5 (40.2%) |
+| mars | 95 × 86 / 186 (51.1%) | 91.5 × 90.5 / 186.5 (49.1%) | 110 × 100 / 200 (55.0%) |
+| paul | 87 × 75 / 189 (46.0%) | 80.5 × 75 / 189.5 (42.5%) | 85 × 74 / 186 (45.7%) |
+| phoebe | 83 × 82 / 197 (42.1%) | 87.5 × 92.5 / 197.5 (44.3%) | 94 × 93.5 / 200 (47.0%) |
+| slavic | 85 × 103 / 189 (45.0%) | 74.5 × 94.5 / 189.5 (39.3%) | 86.5 × 106.5 / 179 (48.3%) |
+| vasily | 86 × 68 / 199 (43.2%) | 87.5 × 76.5 / 199.5 (43.9%) | 95 × 75 / 200 (47.5%) |
+| yuriy | 91 × 90 / 189 (48.1%) | 78.5 × 78.5 / 189.5 (41.4%) | 93 × 90.5 / 184 (50.5%) |
+
+Values use right-facing medians in source pixels. Grandpa K moved from 46.8% to 42.9%, Yuriy from 48.1% to 41.4%, and Slavic from 45.0% to 39.3% against a requested idle target of about 40%. Mars, Esther, Esty, Bella and Ally B still exceed the 8% head review threshold against their run medians. Mars is 91.5 px in the new idle beside 110 px in the source run and 86 px in jab 0. I kept the arm repairs at the existing standing height after the profile retries. Exact run-size matching remains open. [After head measurements](polish/review/headsize_after.md) · [Chart](polish/review/headsize_after.png) · [Landmark boxes](polish/review/headsize_after_boxes.png)
+
+### Limb check
+
+Scanned 348 idle references against the corresponding run facings. The alpha test flagged 99 before and 21 after. Ares and Phoebe were visually confirmed priorities even though the alpha thresholds missed their splices. The remaining flags are Grandpa K and Remi with tucked arms against wider left run swings, and Inna’s straight contour. The 2× strips show both arms and hands intact on all three. Each visible defect flagged before the round received a Luna replacement. [Before flags at 2×](polish/review/regen/round_03/limb_check_before.png) · [Current flags at 2×](polish/review/regen/limb_check.png) · [Method and data](polish/review/regen/limb_check.md)
+
+| Fighter | Lowest area vs run | Lowest lobes / run median | Lowest reach vs run | H edge / V edge / islands, px | Flagged R / both | Reasons |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| abby | 113% | 2 / 3 | 97% | 7 / 9 / 0 | 0 / 0 | — |
+| alla_s | 84% | 3 / 2.5 | 99% | 11 / 10 / 0 | 0 / 0 | — |
+| ally_b | 84% | 3 / 2 | 88% | 8 / 14 / 0 | 0 / 0 | — |
+| ares | 74% | 2 / 2 | 96% | 9 / 13 / 0 | 0 / 0 | — |
+| bella | 84% | 3 / 2 | 89% | 8 / 8 / 0 | 0 / 0 | — |
+| elizabeth | 59% | 4 / 2.5 | 63% | 17 / 8 / 0 | 0 / 0 | — |
+| em | 85% | 2 / 2.5 | 74% | 6 / 10 / 0 | 0 / 0 | — |
+| esther | 62% | 2 / 2 | 78% | 10 / 13 / 0 | 0 / 0 | — |
+| esty | 56% | 2 / 2 | 81% | 12 / 10 / 0 | 0 / 0 | — |
+| faya | 103% | 4 / 3 | 107% | 6 / 12 / 0 | 0 / 0 | — |
+| gracy | 61% | 3 / 2.5 | 88% | 10 / 12 / 0 | 0 / 0 | — |
+| grandma_kb | 99% | 3 / 4 | 100% | 14 / 15 / 0 | 0 / 0 | — |
+| grandma_st | 101% | 2 / 3 | 92% | 11 / 12 / 0 | 0 / 0 | — |
+| grandpa | 28% | 2 / 2 | 80% | 6 / 12 / 0 | 0 / 6 | small area |
+| grandpa_st | 96% | 2 / 3.5 | 82% | 10 / 8 / 0 | 0 / 0 | — |
+| harper | 75% | 2 / 2 | 85% | 11 / 9 / 0 | 0 / 0 | — |
+| inna | 103% | 2 / 4 | 92% | 6 / 18 / 0 | 6 / 9 | straight edge |
+| liliya | 110% | 2 / 4 | 88% | 9 / 9 / 0 | 0 / 0 | — |
+| mars | 71% | 2 / 2.5 | 95% | 10 / 12 / 0 | 0 / 0 | — |
+| matt | 110% | 2 / 3.5 | 101% | 8 / 13 / 0 | 0 / 0 | — |
+| nora | 104% | 3 / 3.5 | 97% | 11 / 12 / 0 | 0 / 0 | — |
+| paul | 85% | 2 / 3 | 83% | 11 / 11 / 0 | 0 / 0 | — |
+| phoebe | 73% | 2 / 2 | 85% | 12 / 14 / 0 | 0 / 0 | — |
+| remi | 45% | 3 / 2 | 77% | 9 / 10 / 0 | 0 / 6 | small area |
+| roman | 107% | 2 / 4 | 96% | 7 / 11 / 0 | 0 / 0 | — |
+| shiloh | 77% | 2 / 2 | 93% | 12 / 8 / 0 | 0 / 0 | — |
+| slavic | 107% | 2 / 3 | 100% | 11 / 11 / 0 | 0 / 0 | — |
+| vasily | 80% | 2 / 2 | 112% | 10 / 13 / 0 | 0 / 0 | — |
+| yuriy | 97% | 2 / 4 | 89% | 8 / 10 / 0 | 0 / 0 | — |
+
+### Proportion check
+
+Measured all 4,144 cel references in 11 rows and both facings. Manually checked six hit or defeat landmarks after the first sizing pass. The consistency check measures head and body bounds and estimates upper torso thickness from the primary alpha shape. Arm overlap, hair, crouching and foreshortening affect the torso estimate, so a flagged diameter needs a visual check against limb lengths. The 8% screen flagged 3,359 references, including overlapping head and torso flags. These are review leads. The head measurements cover every cel and the report retains signed per-frame deviations. [Consistency report](polish/review/regen/consistency.md) · [Frame data](polish/review/regen/consistency_frames.csv)
+
+| Fighter | Run head H × W | Run body H × W | Run torso | Cels | Head >8% | Torso >8% | Landmark review | Flagged rows (cels) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| abby | 80 × 73 | 104.5 × 121 | 33.1 | 144 | 92 | 121 | 0 | idle 12, jump 10, wave 8, fail 16, lp 12, hp 16, lk 14, hk 20, sp 12, hit 8 |
+| alla_s | 74.5 × 68 | 112 × 118.5 | 35.7 | 144 | 48 | 110 | 0 | idle 12, jump 9, wave 8, fail 16, lp 12, hp 16, lk 10, hk 20, sp 12, hit 8, run 2 |
+| ally_b | 81 × 77.5 | 105.5 × 122 | 34.3 | 144 | 92 | 88 | 0 | idle 12, jump 10, wave 8, fail 16, lp 12, hp 16, lk 12, hk 17, sp 12, hit 8 |
+| ares | 102 × 101.5 | 97.5 × 128 | 43.1 | 142 | 56 | 49 | 0 | jump 10, wave 6, fail 16, lp 5, hp 9, lk 10, hk 10, sp 5, hit 6 |
+| bella | 99 × 96 | 100.5 × 114 | 54.2 | 142 | 106 | 121 | 0 | idle 12, run 4, jump 10, wave 7, fail 14, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| elizabeth | 98 × 99 | 102 × 122 | 44.0 | 142 | 112 | 102 | 0 | idle 12, jump 10, wave 8, fail 16, lp 11, hp 16, lk 14, hk 18, sp 12, hit 8, run 4 |
+| em | 87.5 × 84 | 112 × 127 | 48.7 | 142 | 86 | 79 | 0 | idle 4, run 10, jump 10, wave 8, fail 16, lp 10, hp 12, lk 11, hk 16, sp 9, hit 7 |
+| esther | 94.5 × 96 | 105.5 × 133 | 68.0 | 142 | 130 | 122 | 0 | idle 12, run 11, jump 10, wave 7, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| esty | 94 × 101.5 | 106 × 130 | 64.2 | 142 | 105 | 128 | 0 | idle 12, run 9, jump 10, wave 4, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| faya | 71 × 74 | 117 × 125 | 32.1 | 144 | 67 | 52 | 0 | idle 12, jump 5, wave 4, fail 16, lp 6, hp 14, lk 13, hk 13, sp 10, hit 8 |
+| gracy | 90 × 81 | 110 × 122 | 58.9 | 142 | 103 | 131 | 0 | idle 12, run 7, jump 10, wave 8, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| grandma_kb | 75.5 × 86 | 112.5 × 122.5 | 40.2 | 144 | 73 | 78 | 0 | idle 12, jump 6, wave 8, fail 16, lp 12, hp 16, lk 14, hk 17, sp 12, hit 6 |
+| grandma_st | 80.5 × 92 | 107.5 × 116 | 35.8 | 144 | 69 | 78 | 0 | idle 8, jump 9, wave 8, fail 16, lp 8, hp 14, lk 14, hk 14, sp 10, hit 3 |
+| grandpa | 101.5 × 91 | 98.5 × 126 | 66.9 | 142 | 120 | 122 | 0 | idle 12, run 6, jump 10, wave 7, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| grandpa_st | 88 × 81.5 | 97.5 × 140 | 45.6 | 144 | 60 | 75 | 0 | jump 4, wave 8, fail 16, lp 12, hp 12, lk 14, hk 10, sp 8, hit 3 |
+| harper | 94.5 × 84.5 | 105 × 128 | 55.5 | 142 | 95 | 40 | 0 | run 7, jump 8, wave 8, fail 16, lp 10, hp 14, lk 11, hk 15, sp 8, hit 6 |
+| inna | 79.5 × 79.5 | 100.5 × 113 | 26.2 | 142 | 76 | 119 | 0 | idle 12, run 2, jump 10, wave 6, fail 14, lp 12, hp 16, lk 13, hk 18, sp 12, hit 8 |
+| liliya | 74 × 83 | 111.5 × 119.5 | 29.4 | 144 | 56 | 66 | 0 | idle 6, jump 10, wave 8, fail 15, lp 8, hp 11, lk 8, hk 16, sp 7, hit 2 |
+| mars | 108 × 97 | 92 × 117 | 40.4 | 142 | 118 | 66 | 0 | idle 12, run 4, jump 10, wave 8, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8 |
+| matt | 84 × 82.5 | 101.5 × 131 | 42.1 | 144 | 78 | 73 | 0 | jump 4, wave 8, fail 15, lp 12, hp 14, lk 14, hk 18, sp 12, hit 4 |
+| nora | 84.5 × 78 | 104 × 119 | 36.9 | 144 | 32 | 88 | 0 | jump 4, wave 8, fail 16, lp 12, hp 15, lk 13, hk 13, sp 12, hit 5 |
+| paul | 84 × 76 | 100.5 × 141.5 | 47.5 | 144 | 72 | 82 | 0 | jump 10, wave 8, fail 14, lp 11, hp 14, lk 12, hk 18, sp 12, hit 2 |
+| phoebe | 91 × 89.5 | 107.5 × 128 | 51.7 | 142 | 103 | 66 | 0 | idle 6, run 9, jump 10, wave 8, fail 16, lp 10, hp 15, lk 14, hk 17, sp 12, hit 6 |
+| remi | 116 × 97 | 83 × 93 | 49.3 | 142 | 95 | 109 | 0 | idle 12, jump 10, fail 11, lp 12, hp 16, lk 14, hk 18, sp 12, hit 8, run 7, wave 2 |
+| roman | 79 × 74 | 107 × 125 | 33.8 | 144 | 65 | 88 | 0 | jump 5, wave 8, fail 16, lp 12, hp 16, lk 14, hk 18, sp 12, hit 6 |
+| shiloh | 106.5 × 103 | 93.5 × 112 | 48.5 | 142 | 114 | 61 | 0 | idle 12, run 2, jump 10, wave 8, fail 16, lp 12, hp 16, lk 14, hk 14, sp 12, hit 8 |
+| slavic | 85.5 × 105 | 92.5 × 124 | 39.2 | 142 | 72 | 124 | 0 | idle 12, run 4, jump 10, wave 8, fail 16, lp 12, hp 16, lk 13, hk 17, sp 12, hit 8 |
+| vasily | 89.5 × 72.5 | 109 × 108 | 59.3 | 142 | 58 | 100 | 0 | idle 12, run 7, jump 10, wave 4, fail 16, lp 10, hp 14, lk 14, hk 18, sp 8, hit 7 |
+| yuriy | 93 × 90.5 | 90.5 × 125.5 | 34.2 | 144 | 80 | 108 | 0 | idle 12, jump 10, wave 8, fail 16, lp 12, hp 16, lk 14, hk 16, sp 12, hit 8 |
+
+### Verification and remaining work
+
+Rebuilt all 28 changed JSON and WebP files byte for byte from the selected raw PNGs and the `58040b6` source. The verifier checked the original crops, alpha, placement, timing and strike tips for all non-idle rows. Mirrored idle alpha and placement match exactly. The lossy WebP encode introduces small color differences, with maximum mean opaque RGB error of 3.08/255 in retained tiles and 3.81/255 between mirrored idles. Individual atlas sizes are 0.989–1.249× the originals. The full duel WebP folder grew from 14,937,966 to 15,752,270 bytes.
+
+All 33 Node tests passed, including normal strike reach at 108 px, and the production build passed in a scratch copy of the game. Nine localhost Playwright duels covered all 14 edited fighters. Each fighter landed a jab from 108 px. The browser recorded zero console or page errors, and the served assets matched the working files. [Ares and Mars](polish/review/regen/round_03/duel_ares_mars.png) · [Grandpa and Liliya](polish/review/regen/round_03/duel_grandpa_liliya.png) · [Yuriy and Slavic](polish/review/regen/round_03/duel_yuriy_slavic.png)
+
+Eleven fighters still use the original directional idle. Grandma ST, Grandpa ST and Faya have visible edge cuts missed by the limb thresholds. The run and guard proportions remain visibly larger than the new adult idles in several cels. Full-pose outlier correction and roster height normalization remain open.

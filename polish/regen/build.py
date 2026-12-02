@@ -56,6 +56,14 @@ def lab(rgb):
     return cv2.cvtColor(rgb.reshape(1, -1, 3), cv2.COLOR_RGB2LAB).reshape(-1, 3)
 
 
+def level_art(art, angle):
+    # Correct minor camera tilt on the whole key pose before reducing to game resolution.
+    if angle:
+        art = art.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+        art = art.crop(art.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox())
+    return art
+
+
 def idle_cells(meta, atlas, raw):
     right = meta["directions"]["right"]
     width, height = meta["cell"]
@@ -67,7 +75,9 @@ def idle_cells(meta, atlas, raw):
     samples = [np.asarray(crop(atlas, frame)) for frame in frames]
     palette = np.unique(np.concatenate([p[p[..., 3] == 255, :3] for p in samples]), axis=0)
     tree = cKDTree(lab(palette))
-    art = key_art(raw)
+    placement = raw.with_suffix(".json")
+    angle = json.loads(placement.read_text(encoding="utf-8"))["rotation_deg"] if placement.exists() else 0
+    art = level_art(key_art(raw), angle)
     poses = []
     for bob in sorted(set(STEP)):
         h = idle_height - bob
