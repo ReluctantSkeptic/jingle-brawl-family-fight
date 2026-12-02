@@ -65,77 +65,69 @@ note it in POLISH_LOG.md and end the round.
      the roster median and the ±15% and ±30% bands).
    - Age groups: work them out from the roster data in `game/src` (names, family roles) and the
      sprites. If you're unsure about a fighter, say so in the log.
-3. **Targets.** Pick one shared target head height in px (roster median, or close to the best-looking
-   cluster) with small age tweaks. Kids may have a slightly bigger head-to-body ratio, adults a
-   slightly smaller one. Every fighter's head must land within about ±15-20% of the target (hard
-   limit ±30%). Target figure heights: adults about 1.0-1.1x the median figure height, kids about
-   0.7-0.9x, scaled by age. Write the targets, with your reasoning, into POLISH_LOG.md.
-4. **Plan per fighter.** For each of the 29, decide:
-   - **A. rescale only:** a pure uniform scale of the whole sheet puts the head in band and leaves
-     the body height sensible. Still needs a new idle if the idle is dirty.
-   - **B. regenerate:** the head-to-body proportion itself is off, or the idle is bad. Regenerate
-     with Luna. Each fighter is regenerated once: in one pass, fix the idle and the head size
-     together, never twice.
+3. **Do NOT rescale fighters or change overall height.** A deterministic normalizer
+   (`polish/normalize_heights.py` on branch `art/height-normalize`) applies the height tiers and the
+   head-size normalization afterwards. When you regenerate, keep each fighter's existing scale, match
+   the head-to-body ratio and style of that fighter's run frames, and keep head shapes consistent.
+   Keep `polish/headsize.py` as a measurement and audit tool only (report, don't act on scale).
+   Yuriy's height tiers (for context), shortest to tallest. Kids: Remi and Shiloh shortest; Nora;
+   Harper, Mars, Elizabeth; Phoebe; Ares, Bella; Em, Gracy (and Esty, a guess);
+   Abby (and Ally B, a guess); Esther is basically an adult. Adult women are mostly the same height:
+   Liliya, Alla S, Faya, Grandma KB, Grandma ST, Inna, Esther. Adult men: Grandpa ST shortest; then
+   Yuriy, Paul, Vasily (and Matt, a guess); then Grandpa KB (`grandpa`) and Slavic; Roman tallest.
+4. **Plan per fighter.** For each of the 29, decide whether the idle needs regeneration (artifacts,
+   front-facing leftovers, missing arms, or a head shape/ratio that doesn't match the fighter's own
+   run frames). Each fighter is regenerated once, never twice.
 5. Deliver `polish/review/regen/before_sheet.png` (labelled idle 0 and 3 plus run 0 per fighter at
-   2x, problems marked) and a ranked fix list in POLISH_LOG.md (worst first, with A or B and the
-   reason). Commit.
+   2x, problems marked) and a ranked fix list in POLISH_LOG.md (worst first, with the reason). Commit.
 
 ## Rounds 2 and later: fix the worst N (start with about 3-4 per round)
 
 For each fighter in the round:
 
-**Regenerate (B):**
+**Regenerate:**
 - References: only that fighter's own sprite frames from their own sheet (run cels, jab, guard and so
   on), upscaled 4x nearest on flat cyan. Never another person's image, never a portrait or photo.
 - Prompt Luna (base it on `prompt_template.md`'s style contract) for a true side profile facing
   right in a relaxed fighting stance. Ask for the same pixel-art style, outline, palette, outfit and
   identity as the run frames. Both arms present and clearly drawn, feet on a flat baseline, flat pure
-  cyan #00FFFF background, no props, no shadow. Put the head size in the prompt: the head is X% of
-  total height, per your target for this fighter.
+  cyan #00FFFF background, no props, no shadow. Give the head-to-body ratio measured on this fighter's run frames in
+  the prompt, so the new idle's head matches them.
 - Make a 6-frame breathing loop. Either generate one key pose and build a subtle bob or breathe from
   it (small y shift, 1 px chest or shoulder rise, no warping), or generate a strip and pick from it.
 - Key out the background cleanly (border-sampled key, enclosed pockets, no cyan spill, no jagged
-  fringe, binary alpha like the sheet). Then scale with the fighter's shared, target-adjusted scale,
+  fringe, binary alpha like the sheet). Then scale to match the fighter's existing run-frame scale (do not change it),
   put the feet on y=203 and match the run-frame baseline. Palette-match to the sheet's colours, and
   mirror exactly for the left-facing row.
-- If the head ratio is off for the whole sheet: do the other rows need a new image too? Prefer a
-  uniform rescale of the existing rows when it gets the head into band, and keep the idle matched to
-  them. Regenerate other rows only when no uniform scale can work. Then use the same identity lock
-  and own-frame references, regenerate whole strips (not frame by frame), and keep the strike frames
-  and timing (`ms`, strike windows) as they were.
+- Keep the strike frames and timing (`ms`, strike windows) of other rows exactly as they are.
 - Compare against the fighter's run frames side by side at 1x and 2x. Reject and regenerate anything
   that changes the face or identity, outfit, colours or style, or has missing limbs. Never patch a
   bad generation by moving pixels around. That was the old problem.
 
-**Rescale (A):** scale the whole duel sheet uniformly, every row, about the pivot so the feet stay
-on y=203. Scale the `tip` coordinates and ox/oy to match. Keep the mirrors exact. Astra's earlier
-fixes on the original rows stay as they are apart from the scale.
-
 **For every changed fighter:**
-- Only the idle row gets new art (plus the uniform scale where planned). Leave other rows untouched.
+- Only the idle row gets new art, at the existing scale. Leave other rows untouched.
 - Attack handoff: idle frame 0 into jab frame 0 must not pop (scale, baseline, position). Check it
   with a handoff strip.
 - Rebuild atlases with a script (add `polish/regen/build.py` or similar; keep it re-runnable from the
   `58040b6` originals plus the chosen raw images, so no feedback loops). Keep the duel folder size
   sensible: re-encode within about 1.25x the original size.
 - Gameplay: no game code edits. Keep `BODY_HALF` 54 / 108 px spacing and the draw-order code as they
-  are. If a rescale changes reach so much that `tests/spacing.test.js` (every normal must reach from
-  108 px) fails, change the sheet's scale or the tip data, not the code. If you think a test really
+  are. `tests/spacing.test.js` (every normal must reach from 108 px) must keep passing. If you think a test really
   needs updating, explain it clearly in POLISH_LOG.md under "NEEDS YURIY", don't do it silently.
-- Re-run `polish/headsize.py` and put the updated table and chart in
-  `polish/review/headsize_after.md/.png`.
+- Re-run `polish/headsize.py` to confirm the new idle's head matches the fighter's run frames
+  (`polish/review/headsize_after.md/.png`).
 - Checks: `cd game && npm test` and `npm run build` must pass. Run a local Playwright duel (dev
   server on localhost only) with the changed fighters and no console errors; save a screenshot to
   `polish/review/regen/`.
 - Save before/after review images (1x and 2x, run frames alongside, plus a handoff strip and an idle
   GIF) under `polish/review/regen/round_NN/`.
-- Log the round in `POLISH_LOG.md`: what changed, which fighters, A or B, head size before and after,
+- Log the round in `POLISH_LOG.md`: what changed, which fighters, head-to-body ratio vs the run frames,
   what you rejected and why, and what's still left. Then make one commit for the round with a clear
   message (`git -c user.name="Yuriy Stasyuk" -c user.email=ystasyuk@gmail.com commit ...`), then exit.
 
 ## Finish
 
-Work at least 8 rounds, or until every idle is genuinely clean and every head is in band. The last
+Work at least 8 rounds, or until every idle is genuinely clean and matches its own run frames. The last
 round is a full 2x audit pass of all 29: artifacts, identity, arms, baseline, mirror, handoff, and the
 final head-size table and chart (`polish/review/headsize_final.md/.png`), with before and after
 together. If the final audit finds anything, fix it in another round.
