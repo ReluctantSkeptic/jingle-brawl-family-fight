@@ -101,3 +101,38 @@ All 26 tests and the production build passed. Three local duels covered Roman, N
 - Yuriy, Roman and Grandpa ST still have the strongest run seams. Look for a same-fighter passing pose that gives the planted shoe somewhere to go between the repeated lead-leg cels.
 - Grandma ST, Grandpa ST and Liliya still have 44–52 px jumps at a pose change. Their rise cels extend far down in the logical cell and cap placement. The crouch-to-guard transition after landing can also snap.
 - Revisit the original run cels with 2 px floor drift and the biggest big-kick landing gaps from round 02. Keep the authored left and right poses on the 16 original sheets when evaluating alignments.
+
+## Round 04 · 2026-12-01 22:53–23:01 PST
+
+Measured all 29 fighters in both facings. The [metrics](polish/review/round_04_metrics.txt) include 638 directional rows per pass. The [combined contact sheet](polish/review/round_04.png) compares selected run cels against the floor guide. Scratch reviews in `polish/tmp/round_04/` include 638 game-speed baseline GIFs and 29 full contact sheets, plus 2× reviews for the 14 edited fighters and paired run GIFs at 1× and 2×.
+
+Corrected 2 px of floor drift in nine original run cycles. Used a 1 px correction for Em, Remi and Shiloh, where the second pixel made a transition sharper. On five mirrored cycles, small horizontal shifts eased the wrap and reduced peak shoe travel. Nora also returns through the third pose after the lower fourth pose, easing the reset.
+
+| Fighter | Run edit | Sole span and floor error, px | Seam pixel diff | Peak pixel diff |
+| --- | --- | ---: | ---: | ---: |
+| Abby | Shifted cels 2 and 4 back 1 px | 0 → 0 | 0.173 → 0.168 | 0.173 → 0.168 |
+| Alla S | Shifted cels 2 and 4 back 1 px | 0 → 0 | 0.215 → 0.209 | 0.215 → 0.209 |
+| Ares | Lowered right cel 2 and left cel 7 | 2 → 0 both | R 0.122 → 0.122 / L 0.124 → 0.124 | R 0.243 → 0.243 / L 0.251 → 0.251 |
+| Em | Lowered right cels 4 and 7 and left cel 8 | 2 → 1 both | R 0.206 → 0.206 / L 0.164 → 0.175 | R 0.290 → 0.288 / L 0.264 → 0.264 |
+| Esther | Lowered left cel 5 | 2 → 0 left | 0.154 → 0.154 | 0.178 → 0.178 |
+| Harper | Lowered right cel 4 and left cels 3 and 7 | 2 → 0 both | R 0.203 → 0.203 / L 0.260 → 0.260 | R 0.228 → 0.228 / L 0.260 → 0.260 |
+| Inna | Lowered right cels 3 and 4 and left cels 1–3 of each repeat | 2 → 0 both | R 0.203 → 0.215 / L 0.202 → 0.192 | R 0.203 → 0.215 / L 0.202 → 0.192 |
+| Nora | Shifted cels 3 and 4 back 1 px and swapped their order | 0 → 0 | 0.214 → 0.138 | 0.214 → 0.212 |
+| Paul | Shifted cels 3 and 4 back 1 px | 0 → 0 | 0.155 → 0.152 | 0.155 → 0.152 |
+| Remi | Lowered right cels 3 and 8 | 2 → 1 right | 0.132 → 0.147 | 0.136 → 0.147 |
+| Shiloh | Lowered right cels 4 and 7 | 2 → 1 right | 0.139 → 0.139 | 0.146 → 0.156 |
+| Slavic | Lowered cel 1 of each repeat in both facings | 2 → 0 both | R 0.106 → 0.109 / L 0.107 → 0.110 | R 0.202 → 0.206 / L 0.200 → 0.204 |
+| Vasily | Lowered right cels 1, 4 and 5 | 2 → 0 right | 0.212 → 0.212 | 0.220 → 0.220 |
+| Yuriy | Shifted cels 2 and 3 forward 1 px and cel 4 back 1 px | 0 → 0 | 0.193 → 0.189 | 0.193 → 0.189 |
+
+Mirrored rows show right-facing measurements. Cel numbers for repeated poses apply to both halves of the cycle. Peak diff includes the seam. Nora's peak vertical head step dropped from 8 px to 7 px, while her largest centroid step rose from 0.85 px to 1.33 px. Paul's largest centroid step dropped from 0.79 px to 0.36 px. The other three horizontal edits raised that measurement by less than 1 px and reduced the seam diff in both facings. The comparable roster score rose from **97.558 to 97.587**.
+
+`polish/rebuild.py --round 4` regenerated left metadata from the right for the five mirrored runs. It kept the authored facing crops on the nine original sheets and applied the same floor rule to both directions. All duel WebPs are byte-identical to the inputs. Every run still has eight cels at 12 fps, and all non-run data matched the inputs. The five matching picker previews were rebuilt from the edited run rows. Preview alpha matched exactly, and mean absolute RGB drift in the reused rows peaked at 2.08/255 on opaque pixels after q90 encoding. Luna use was zero.
+
+All 26 tests and the production build passed. Three Wrangler duels exercised Inna, Ares, Nora, Vasily, Paul and Remi and confirmed that their run cels drew at the expected canvas offsets across both facings. Each duel included a landed jab. Chromium drew 4,144 frame references across the roster. The duels produced zero console errors, page errors or failed HTTP responses. Stopped Wrangler and restored the generated app bundles.
+
+### Remaining motion issues
+
+- Roman, Yuriy and Grandpa ST still have the highest run seam ratios at 1.97×, 1.95× and 1.86×. The same leg leads in all four cels. Simple reordering offered no clear improvement on those three. A usable passing pose needs the shoe to travel through the stride while preserving the head height and likeness.
+- Vasily's right run still snaps between a tuck and extension. Ares has the largest measured run-centroid jumps after grounding, at 11.02 px right and 12.45 px left. Check the head and torso path separately from the swinging arms and legs before moving those crops.
+- The big-kick landings for Alla S, Liliya and Roman and the jump pose changes for Grandma ST and Grandpa ST still have large gaps. Review them at game speed before attempting another placement change.

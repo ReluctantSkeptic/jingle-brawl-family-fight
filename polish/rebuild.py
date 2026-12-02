@@ -1,4 +1,4 @@
-"""Repack the mirrored duel sheets and rebuild their matching picker previews."""
+"""Rebuild duel sheets and their matching picker previews."""
 
 import argparse
 import json
@@ -15,6 +15,17 @@ PREVIEWS = {
 }
 PICKER_ROWS = {"idle": 0, "run": 1, "wave": 2, "jump": 3, "fail": 4}
 KICK_RETRACTION_X = {"ally_b": -8, "grandma_kb": 0, "grandma_st": -2, "grandpa_st": 1, "yuriy": -3}
+RUN_GROUND_LIMIT = {
+    "ares": 2, "em": 1, "esther": 2, "harper": 2, "inna": 2,
+    "remi": 1, "shiloh": 1, "slavic": 2, "vasily": 2,
+}
+RUN_X = {
+    "abby": (0, -1, 0, -1),
+    "alla_s": (0, -1, 0, -1),
+    "nora": (0, 0, -1, -1),
+    "paul": (0, 0, -1, -1),
+    "yuriy": (0, 1, 1, -1),
+}
 
 
 def round_one(id, meta, atlas):
@@ -82,6 +93,32 @@ def round_three(meta, atlas):
     place(rise, (takeoff["oy"] + idle_top) // 2)
     place(unfold, (land["oy"] + idle_top) // 2)
     place(tuck, min(idle_top, rise["oy"], unfold["oy"]))
+
+
+def ground_original_run(id, meta, atlas):
+    # These sheets already store approved artwork for each facing. Place each
+    # original crop against the same floor without substituting a different pose.
+    floor = meta["pivot"][1]
+    limit = RUN_GROUND_LIMIT[id]
+    for rows in meta["directions"].values():
+        for frame in rows["run"]["frames"]:
+            bottom = frame["oy"] + sole(np.asarray(crop(atlas, frame))[..., 3])
+            dy = floor - bottom
+            if not 0 <= dy <= 2:
+                raise ValueError(f"{id} has an unexpected run sole at y={bottom}")
+            shift(frame, 0, min(dy, limit))
+
+
+def round_four(id, meta):
+    frames = meta["directions"]["right"]["run"]["frames"]
+    if len(frames) != 8 or frames[:4] != frames[4:]:
+        raise ValueError(f"{id} does not have a repeated four-cel run")
+    for frame, dx in zip(frames, RUN_X[id] * 2, strict=True):
+        shift(frame, dx, 0)
+    if id == "nora":
+        # The lower fourth cel now leads back through the third before reset.
+        frames[2], frames[3] = frames[3], frames[2]
+        frames[6], frames[7] = frames[7], frames[6]
 
 
 def tile(frame):
@@ -181,15 +218,19 @@ def picker_preview(id, meta, packed, rows_to_rebuild=PICKER_ROWS):
 
 def save_round(id, out, round_number):
     meta, atlas = load(id)
-    check_mirror_source(meta, atlas)
     duel_path = out / "duel" / f"{id}.webp"
     preview_path = out / "atlas" / f"{id}.webp"
+    if id in PREVIEWS:
+        check_mirror_source(meta, atlas)
     if round_number == 1:
         round_one(id, meta, atlas)
         packed = repack(meta, atlas)
         check_mirror_source(meta, packed)
         packed.save(duel_path, quality=90, method=6)
         picker_preview(id, meta, packed).save(preview_path, quality=90, method=6)
+    elif id in RUN_GROUND_LIMIT:
+        ground_original_run(id, meta, atlas)
+        duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     else:
         right, left = (meta["directions"][side] for side in ("right", "left"))
         mirrored_tiles = {
@@ -199,8 +240,10 @@ def save_round(id, out, round_number):
         }
         if round_number == 2:
             round_two(id, meta, atlas)
-        else:
+        elif round_number == 3:
             round_three(meta, atlas)
+        else:
+            round_four(id, meta)
         for row, data in right.items():
             mirrored = []
             for frame in data["frames"]:
@@ -217,6 +260,8 @@ def save_round(id, out, round_number):
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
         if round_number == 3:
             picker_preview(id, meta, atlas, ("jump",)).save(preview_path, quality=90, method=6)
+        elif round_number == 4:
+            picker_preview(id, meta, atlas, ("run",)).save(preview_path, quality=90, method=6)
         else:
             preview_path.write_bytes((DUEL.parent / "atlas" / preview_path.name).read_bytes())
     (out / "duel" / f"{id}.json").write_text(
@@ -228,11 +273,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--round", type=int, choices=(1, 2, 3, 4), default=1)
     args = parser.parse_args()
-    if unknown := set(args.fighters) - PREVIEWS:
+    supported = RUN_GROUND_LIMIT.keys() | RUN_X.keys() if args.round == 4 else PREVIEWS
+    if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
     (args.out / "duel").mkdir(parents=True, exist_ok=True)
     (args.out / "atlas").mkdir(parents=True, exist_ok=True)
-    for id in args.fighters or sorted(PREVIEWS):
+    for id in args.fighters or sorted(supported):
         save_round(id, args.out, args.round)
