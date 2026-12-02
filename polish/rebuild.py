@@ -73,6 +73,22 @@ PUNCH_RETRACTIONS = {
     "roman": ("lp", 4, 3),
     "yuriy": ("hp", 1, -5),
 }
+# Upper-body x shift on the knee tuck, then x/y shift on the landing from guard.
+LIGHT_KICK_RECOVERY = {
+    "abby": (9, -18, 0),
+    "alla_s": (0, -12, 3),
+    "ally_b": (15, -12, 3),
+    "faya": (3, -18, 0),
+    "grandma_kb": (9, -18, 0),
+    "grandma_st": (9, -21, 0),
+    "grandpa_st": (3, -18, 0),
+    "liliya": (6, -21, 0),
+    "matt": (6, -21, 3),
+    "nora": (12, -18, 3),
+    "paul": (9, -24, 0),
+    "roman": (-4, -21, 0),
+    "yuriy": (-10, -24, 0),
+}
 # Rise and unfold share a forward shift and the first y offset.
 # The remaining values place the apex cel independently.
 ORIGINAL_JUMP_OFFSETS = {
@@ -325,20 +341,31 @@ def warp_to_ankles(source, shoulders, ankle, head_dx, dy, shoe_dx=0):
 
 
 def append_mirrored_tile(atlas, image, mirrored_tiles):
-    box = image.getchannel("A").getbbox()
-    image = image.crop(box)
-    w, h = image.size
-    # Append one shelf so existing tiles keep their coordinates. Even x/y
-    # boundaries and a gutter isolate each facing during WebP encoding.
-    x, y = 2, atlas.height + atlas.height % 2 + 2
-    mirror_x = x + w + w % 2 + 2
-    packed = Image.new("RGBA", (atlas.width, y + h + 2))
-    packed.paste(atlas)
-    packed.paste(image, (x, y))
-    packed.paste(ImageOps.mirror(image), (mirror_x, y))
-    frame = dict(x=x, y=y, w=w, h=h, ox=box[0], oy=box[1])
-    mirrored_tiles[tile(frame)] = (mirror_x, y, w, h)
+    packed, (frame,) = append_mirrored_tiles(atlas, [image], mirrored_tiles)
     return packed, frame
+
+
+def append_mirrored_tiles(atlas, images, mirrored_tiles):
+    # Share one shelf while retaining the original tiles' coordinates.
+    boxes = [image.getchannel("A").getbbox() for image in images]
+    x, y = 2, atlas.height + atlas.height % 2 + 2
+    packed = Image.new("RGBA", (atlas.width, y + max(b[3] - b[1] for b in boxes) + 2))
+    packed.paste(atlas)
+    frames = []
+    for image, box in zip(images, boxes, strict=True):
+        cropped = image.crop(box)
+        w, h = cropped.size
+        stride = w + w % 2 + 2  # Even coordinates and a transparent WebP gutter.
+        mirror_x = x + stride
+        if mirror_x + w + 2 > atlas.width:
+            raise ValueError("Mirrored cels do not fit on the appended shelf")
+        packed.paste(cropped, (x, y))
+        packed.paste(ImageOps.mirror(cropped), (mirror_x, y))
+        frame = dict(x=x, y=y, w=w, h=h, ox=box[0], oy=box[1])
+        mirrored_tiles[tile(frame)] = (mirror_x, y, w, h)
+        frames.append(frame)
+        x += 2 * stride
+    return packed, frames
 
 
 def add_run_bridge(id, meta, atlas, mirrored_tiles):
@@ -449,6 +476,30 @@ def ease_punch_recovery(id, meta, atlas):
     if retraction["oy"] + sole(np.asarray(crop(atlas, retraction))[..., 3]) != meta["pivot"][1]:
         raise ValueError(f"{id} big-punch retraction is off the floor")
     frames[6] = retraction
+
+
+def ease_light_kick_recovery(id, meta, atlas, mirrored_tiles):
+    frames = meta["directions"]["right"]["lk"]["frames"]
+    if len(frames) != 7 or meta["strike"]["lk"] != [3, 3] or frames[5] != frames[6]:
+        raise ValueError(f"{id} has unexpected kick phases")
+    tuck_dx, landing_dx, landing_dy = LIGHT_KICK_RECOVERY[id]
+    images = []
+    updates = []
+    for index, dx, dy in ((4, tuck_dx, 0), (5, landing_dx, landing_dy)):
+        if dx == dy == 0:
+            continue
+        original = frames[index]
+        source = cell(atlas, original, meta["cell"])
+        top, _, floor, _ = run_landmarks(np.asarray(source))
+        shoulders, ankle = min(top + 82, 145), floor - 12
+        images.append(warp_to_ankles(source, shoulders, ankle, dx, dy))
+        tip_x, tip_y = original["tip"]
+        carry = float(np.interp(tip_y, [shoulders, ankle], [1, 0]))
+        updates.append((index, [tip_x + round(dx * carry), tip_y + round(dy * carry)]))
+    packed, revised = append_mirrored_tiles(atlas, images, mirrored_tiles)
+    for (index, tip), frame in zip(updates, revised, strict=True):
+        frames[index] = {**frame, "tip": tip}
+    return packed
 
 
 def tile(frame):
@@ -595,6 +646,8 @@ def save_round(id, out, round_number):
             atlas = refine_jump_transitions(id, meta, atlas, mirrored_tiles)
         elif round_number == 12:
             ease_punch_recovery(id, meta, atlas)
+        elif round_number == 13:
+            atlas = ease_light_kick_recovery(id, meta, atlas, mirrored_tiles)
         else:
             round_five(id, meta)
         for row, data in right.items():
@@ -609,7 +662,7 @@ def save_round(id, out, round_number):
             left[row] = {"frames": mirrored, "ms": data["ms"]}
 
         check_mirror_source(meta, atlas)
-        if round_number in (7, 8, 9, 10, 11):
+        if round_number in (7, 8, 9, 10, 11, 13):
             atlas.save(duel_path, quality=90, method=6)
         else:
             duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
@@ -630,7 +683,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=range(1, 13), default=1)
+    parser.add_argument("--round", type=int, choices=range(1, 14), default=1)
     args = parser.parse_args()
     supported = {
         4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(),
@@ -640,6 +693,7 @@ if __name__ == "__main__":
         8: JUMP_TRANSITIONS.keys(),
         11: RUN_REFINEMENTS.keys() | JUMP_REFINEMENTS.keys(),
         12: PUNCH_RETRACTIONS.keys(),
+        13: LIGHT_KICK_RECOVERY.keys(),
     }.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
