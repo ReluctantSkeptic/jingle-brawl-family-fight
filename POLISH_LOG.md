@@ -136,3 +136,38 @@ All 26 tests and the production build passed. Three Wrangler duels exercised Inn
 - Roman, Yuriy and Grandpa ST still have the highest run seam ratios at 1.97×, 1.95× and 1.86×. The same leg leads in all four cels. Simple reordering offered no clear improvement on those three. A usable passing pose needs the shoe to travel through the stride while preserving the head height and likeness.
 - Vasily's right run still snaps between a tuck and extension. Ares has the largest measured run-centroid jumps after grounding, at 11.02 px right and 12.45 px left. Check the head and torso path separately from the swinging arms and legs before moving those crops.
 - The big-kick landings for Alla S, Liliya and Roman and the jump pose changes for Grandma ST and Grandpa ST still have large gaps. Review them at game speed before attempting another placement change.
+
+## Round 05 · 2026-12-01 23:01–23:08 PST
+
+Measured all 29 fighters and reviewed both facings. Scratch files in `polish/tmp/round_05/` include 638 game-speed baseline GIFs, 29 baseline contact sheets, 286 post-edit GIFs at 2× and 52 paired kick comparisons at 1× and 2×. The combined contact sheet follows the last active cel through the return to guard. [Roster metrics](polish/review/round_05_metrics.txt) · [Contact sheet](polish/review/round_05.png)
+
+Moved up to three existing big-kick recovery cels per fighter to ease the sideways snap from the airborne strike through landing and retraction into the crouch. The shifts below apply to cels 7, 8 and 9 in the right-facing row. Positive values move forward. All four recovery soles still sit at y=203 in both facings.
+
+| Fighter | Landing, retraction, crouch shifts, px | Peak recovery diff | Largest head step, px | Supporting shoe step, px | Crouch → guard diff |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Abby | +5, +5, −8 | 0.433 → 0.416 | 52.4 → 52.4 | 4.0 → 4.0 | 0.326 → 0.270 |
+| Alla S | +12, +7, −12 | 0.484 → 0.445 | 42.0 → 23.0 | 12.1 → 7.1 | 0.337 → 0.289 |
+| Ally B | +12, +5, −3 | 0.458 → 0.411 | 28.3 → 20.7 | 3.5 → 3.5 | 0.296 → 0.287 |
+| Faya | +12, +12, −12 | 0.349 → 0.316 | 57.8 → 33.8 | 0.7 → 0.7 | 0.284 → 0.239 |
+| Grandma KB | +12, +6, 0 | 0.329 → 0.305 | 22.1 → 16.1 | 3.4 → 2.6 | 0.247 → 0.247 |
+| Grandma ST | +8, +4, −7 | 0.376 → 0.356 | 41.6 → 37.6 | 2.0 → 2.0 | 0.278 → 0.226 |
+| Grandpa ST | +2, 0, −12 | 0.361 → 0.357 | 42.9 → 40.9 | 0.3 → 2.3 | 0.273 → 0.233 |
+| Liliya | +12, +12, −12 | 0.437 → 0.428 | 68.6 → 44.6 | 1.1 → 1.1 | 0.314 → 0.287 |
+| Matt | +10, +12, −12 | 0.394 → 0.365 | 71.3 → 47.3 | 2.6 → 0.6 | 0.260 → 0.209 |
+| Nora | +12, +6, −3 | 0.437 → 0.423 | 48.2 → 39.2 | 11.2 → 5.2 | 0.272 → 0.269 |
+| Paul | +9, +12, −12 | 0.389 → 0.340 | 60.8 → 36.8 | 3.2 → 0.2 | 0.252 → 0.234 |
+| Roman | +12, +12, −12 | 0.418 → 0.383 | 57.1 → 33.1 | 2.0 → 2.0 | 0.323 → 0.292 |
+| Yuriy | +4, 0, −5 | 0.370 → 0.364 | 52.0 → 48.0 | 1.3 → 2.7 | 0.216 → 0.207 |
+
+The table shows right-facing values. Peak diff includes the transition from the airborne strike to the first recovery cel. Head step uses horizontal movement of the opaque silhouette in each cel's top 38 rows. The supporting shoe measure uses the bottom five rows of the landing and retraction cels. Peak recovery diff fell in both facings for every edited fighter. The mean right-facing peak fell from **0.403 to 0.378**. The comparable roster score stayed at **97.587**. Its diff penalty starts at a 2× spike ratio, which these rows already met.
+
+`polish/rebuild.py --round 5` regenerated left placement and tips from the right cels using the existing mirror tiles. The packed WebPs matched byte for byte. The 768×1248 picker previews also matched byte for byte because the picker has no big-kick row. Frame order, durations, strike windows and active contact tips matched the inputs in both facings. Luna use was zero.
+
+All 26 tests and the production build passed. Three local Wrangler duels verified that Alla S, Roman, Nora, Yuriy, Faya and Paul landed big kicks and drew all four recovery cels at the expected offsets. Chromium drew 4,144 frame references across all 29 fighters. The duels produced zero console errors, page errors or failed HTTP responses. Stopped Wrangler and restored the generated app bundles.
+
+### Remaining motion issues
+
+- Roman, Yuriy and Grandpa ST still have the highest measured run seams. The repeated lead leg needs a credible passing pose. Vasily's right run still snaps between the tucked and extended poses.
+- Abby still has a 52 px head step from landing to retraction. Yuriy's and Matt's largest recovery head steps remain close to 48 px. Alla S and Liliya have the largest remaining peak recovery pixel diffs among the revised kicks.
+- Faya and Paul shift far back on the first active big-kick cel. Their original active boot tips are near the pivot on that cel, and the second active cel reaches farther. Any placement change there needs a contact comparison at several distances to preserve when a hit lands.
+- Grandma ST and Grandpa ST still have visible head-height pops between airborne jump poses.

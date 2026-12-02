@@ -26,6 +26,21 @@ RUN_X = {
     "paul": (0, 0, -1, -1),
     "yuriy": (0, 1, 1, -1),
 }
+KICK_RECOVERY_X = {
+    "abby": (5, 5, -8),
+    "alla_s": (12, 7, -12),
+    "ally_b": (12, 5, -3),
+    "faya": (12, 12, -12),
+    "grandma_kb": (12, 6, 0),
+    "grandma_st": (8, 4, -7),
+    "grandpa_st": (2, 0, -12),
+    "liliya": (12, 12, -12),
+    "matt": (10, 12, -12),
+    "nora": (12, 6, -3),
+    "paul": (9, 12, -12),
+    "roman": (12, 12, -12),
+    "yuriy": (4, 0, -5),
+}
 
 
 def round_one(id, meta, atlas):
@@ -119,6 +134,15 @@ def round_four(id, meta):
         # The lower fourth cel now leads back through the third before reset.
         frames[2], frames[3] = frames[3], frames[2]
         frames[6], frames[7] = frames[7], frames[6]
+
+
+def round_five(id, meta):
+    frames = meta["directions"]["right"]["hk"]["frames"]
+    if len(frames) != 10 or meta["strike"]["hk"] != [4, 5]:
+        raise ValueError(f"{id} has unexpected big-kick phases")
+    # Keep the planted sole height and align the landing, retraction and crouch.
+    for frame, dx in zip(frames[6:9], KICK_RECOVERY_X[id], strict=True):
+        shift(frame, dx, 0)
 
 
 def tile(frame):
@@ -228,7 +252,7 @@ def save_round(id, out, round_number):
         check_mirror_source(meta, packed)
         packed.save(duel_path, quality=90, method=6)
         picker_preview(id, meta, packed).save(preview_path, quality=90, method=6)
-    elif id in RUN_GROUND_LIMIT:
+    elif round_number == 4 and id in RUN_GROUND_LIMIT:
         ground_original_run(id, meta, atlas)
         duel_path.write_bytes((DUEL / duel_path.name).read_bytes())
     else:
@@ -242,8 +266,10 @@ def save_round(id, out, round_number):
             round_two(id, meta, atlas)
         elif round_number == 3:
             round_three(meta, atlas)
-        else:
+        elif round_number == 4:
             round_four(id, meta)
+        else:
+            round_five(id, meta)
         for row, data in right.items():
             mirrored = []
             for frame in data["frames"]:
@@ -273,9 +299,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("fighters", nargs="*", metavar="fighter")
-    parser.add_argument("--round", type=int, choices=(1, 2, 3, 4), default=1)
+    parser.add_argument("--round", type=int, choices=(1, 2, 3, 4, 5), default=1)
     args = parser.parse_args()
-    supported = RUN_GROUND_LIMIT.keys() | RUN_X.keys() if args.round == 4 else PREVIEWS
+    supported = {4: RUN_GROUND_LIMIT.keys() | RUN_X.keys(), 5: KICK_RECOVERY_X.keys()}.get(args.round, PREVIEWS)
     if unknown := set(args.fighters) - supported:
         parser.error(f"unsupported fighters: {', '.join(sorted(unknown))}")
     (args.out / "duel").mkdir(parents=True, exist_ok=True)
