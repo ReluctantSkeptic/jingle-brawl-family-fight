@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Game } from "../src/game.js";
+import { Game, HIT_STOP, COMBO_CAP } from "../src/game.js";
 import { attackFrame, drawFightFrame, fightAtlas, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
 import { readFile } from "node:fs/promises";
 import { BY_ID, MOVES } from "../src/roster.js";
@@ -57,7 +57,8 @@ test("a heavy contact holds its two fighters while a teammate keeps moving", () 
   while (b.hp === 100 && a.atk) g.step(1 / 60);
   assert.equal(b.hp, 89);
   const contactTime = a.atk.t, contactX = b.x, otherX = c.x;
-  for (let i = 0; i < 3; i++) g.step(1 / 60);
+  const frozen = Math.floor(HIT_STOP.heavy * 60 + 1e-9);
+  for (let i = 0; i < frozen; i++) g.step(1 / 60);
   assert.equal(a.atk.t, contactTime);
   assert.equal(b.x, contactX);
   assert.ok(c.x > otherX);
@@ -227,4 +228,56 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
       f.spPoseT = 0;
     }
   }
+});
+
+test("connected normals chain Jab -> Kick -> Big Kick into one counted, scaled combo", () => {
+  const g = fight(), a = g.get("a"), b = g.get("b");
+  a.x = 800; b.x = 900; a.face = 1;
+  const combos = [];
+  g.hooks.onCombo = (_by, n) => combos.push(n);
+  const moves = [];
+  g.attack("a", "lp");
+  // Press the next button early, the way a child mashes; the chain waits for contact.
+  for (let i = 0; i < 90 && moves.length < 3; i++) {
+    if (a.atk && moves.at(-1) !== a.atk.move) moves.push(a.atk.move);
+    if (a.atk?.move === "lp" && i === 2) g.attack("a", "lk");
+    if (a.atk?.move === "lk" && a.atk.t > 0.02) g.attack("a", "hk");
+    g.step(1 / 60);
+  }
+  for (let i = 0; i < 40; i++) g.step(1 / 60);
+  assert.deepEqual(moves, ["lp", "lk", "hk"]);
+  assert.deepEqual(combos, [2, 3]);
+  assert.equal(a.bestCombo, 3);
+  // 3 + 4 + round(13 * 0.8)
+  assert.equal(100 - b.hp, 3 + 4 + 10);
+});
+
+test("a whiffed early press is dropped instead of chaining", () => {
+  const g = fight(), a = g.get("a");
+  g.attack("a", "lp"); g.step(1 / 60); g.attack("a", "hk");
+  for (let i = 0; i < 40; i++) g.step(1 / 60);
+  assert.equal(a.atk, null);
+});
+
+test("mashing ends after the combo cap with a short escape window", () => {
+  const g = fight(), a = g.get("a"), b = g.get("b");
+  a.x = 800; b.x = 880; a.face = 1;
+  let best = 0;
+  g.hooks.onCombo = (_by, n) => { best = Math.max(best, n); };
+  for (let i = 0; i < 240; i++) {
+    if (i % 3 === 0) { g.attack("a", "lp"); b.x = Math.min(b.x, a.x + 90); }
+    g.step(1 / 60);
+  }
+  assert.ok(best >= 3, "jabs link");
+  assert.ok(best <= COMBO_CAP, "combo is capped at " + COMBO_CAP + " (got " + best + ")");
+  assert.ok(b.hp > 60, "mashing jabs is not dominant: " + b.hp);
+});
+
+test("damage chunk lags behind the team bar, then drains to the real value", () => {
+  const g = fight(), b = g.get("b");
+  g.hurt(b, 20, 0, 0, 0.2, g.get("a"), false);
+  g.step(1 / 60);
+  assert.equal(g.hpLag[1], 1);
+  for (let i = 0; i < 120; i++) g.step(1 / 60);
+  assert.ok(Math.abs(g.hpLag[1] - g.teamHp(1)) < 1e-9);
 });

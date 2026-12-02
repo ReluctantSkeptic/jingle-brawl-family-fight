@@ -7,7 +7,7 @@ with sync_playwright() as pw:
  errs=[]
  tvctx=b.new_context(viewport=dict(width=1366,height=768),record_video_dir=str(out),record_video_size=dict(width=1280,height=720))
  tv=tvctx.new_page();tv.on('pageerror',lambda e:errs.append(str(e)))
- tv.goto(home);tv.locator("#host-stasyuk").click();tv.wait_for_url("**/host/*")
+ tv.goto(home+"/#family");tv.locator("#host-stasyuk").click();tv.wait_for_url("**/host/*")
  url=tv.url.replace("/host/","/join/")
  tv.locator("#stagePick").click()
  tv.locator("#seriesMode").click()

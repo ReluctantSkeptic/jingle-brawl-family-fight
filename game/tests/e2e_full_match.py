@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     tv = page(1366,768)
     p1 = page(390,844,True)
     p2 = page(320,568,True)
-    tv.goto(BASE); tv.locator("#host-stasyuk").click(); tv.wait_for_url("**/host/*")
+    tv.goto(BASE + "/#family"); tv.locator("#host-stasyuk").click(); tv.wait_for_url("**/host/*")
     url=tv.url.replace("/host/","/join/")
     tv.locator("#stagePick").click()
     tv.locator("#seriesMode").click()

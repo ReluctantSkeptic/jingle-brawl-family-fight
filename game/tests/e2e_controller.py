@@ -26,7 +26,7 @@ with sync_playwright() as pw:
 
     tv = page(viewport={"width": 1366, "height": 768})
     tv.route("**/img/stage.webp", lambda route: route.abort())
-    tv.goto(BASE)
+    tv.goto(BASE + "/#family")
     tv.locator("#host-stasyuk").click()
     tv.wait_for_url("**/host/*")
     join_url = tv.url.replace("/host/", "/join/")
@@ -210,7 +210,7 @@ with sync_playwright() as pw:
 
     # The same phone can visit another family and return to its saved player.
     tv2 = page()
-    tv2.goto(BASE)
+    tv2.goto(BASE + "/#family")
     tv2.locator("#host-kibitskiy").click()
     tv2.wait_for_url("**/host/*")
     phone.goto(tv2.url.replace("/host/", "/join/"))

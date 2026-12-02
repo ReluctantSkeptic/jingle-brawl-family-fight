@@ -21,7 +21,7 @@ with sync_playwright() as p:
     if VIDEO: kw.update(record_video_dir=f"{OUT}/_vid", record_video_size={"width": 1280, "height": 720})
     tvc = b.new_context(**kw); tv = tvc.new_page()
     tv.on("pageerror", lambda e: errors.append("tv: " + str(e)))
-    tv.goto(BASE + "/"); tv.wait_for_selector("#host-stasyuk"); tv.click(f"#host-{FAM}")
+    tv.goto(BASE + "/#family"); tv.wait_for_selector("#host-stasyuk"); tv.click(f"#host-{FAM}")
     tv.wait_for_url("**/host/*"); tv.wait_for_selector(".family-tag"); tv.wait_for_timeout(800)
     code = tv.url.rstrip("/").split("/")[-1]
     def phone(char, team, name):

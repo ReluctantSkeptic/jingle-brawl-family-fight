@@ -12,7 +12,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     tv = b.new_page(viewport={"width": 1920, "height": 1080})
     tv.on("pageerror", lambda e: errors.append("tv: " + str(e)))
-    tv.goto(BASE + "/")
+    tv.goto(BASE + "/#family")
     tv.wait_for_selector("#host-stasyuk")
     tv.wait_for_timeout(800)
     tv.screenshot(path=f"{OUT}/20-landing.png")
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     # --- Kibitskiy in a second TV ---
     tv2 = b.new_page(viewport={"width": 1920, "height": 1080})
     tv2.on("pageerror", lambda e: errors.append("tv2: " + str(e)))
-    tv2.goto(BASE + "/")
+    tv2.goto(BASE + "/#family")
     tv2.wait_for_selector("#host-kibitskiy")
     tv2.click("#host-kibitskiy")
     tv2.wait_for_url("**/host/*")
