@@ -8,6 +8,41 @@ const atlases = new Map();                 // Only decoded images are available 
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
 let indexPromise = null;
 
+// TEMPORARY art toggle (Dec 3): the 8 fighters made from video have two sheets with the same rows, pivot and
+// strike tips: Realistic (img/duel/<id>, the HD video frames, default) and Pixel (img/duel/pixel/<id>, a local
+// palette finish of those frames). Everyone else draws the same sheet in both modes. ?art=pixel|realistic sets
+// and remembers the mode; the toggle button reloads the page so every cached atlas is rebuilt.
+export const ART_MODES = ["realistic", "pixel"];
+export const PIXEL_VARIANT_IDS = new Set(["alla_s", "ally_b", "grandma_kb", "grandma_st", "grandpa_st", "liliya", "paul", "roman"]);
+const ART_KEY = "jb_art";
+function readArtMode() {
+  try {
+    const q = new URLSearchParams(globalThis.location?.search || "").get("art");
+    if (ART_MODES.includes(q)) { globalThis.localStorage?.setItem(ART_KEY, q); return q; }
+    const saved = globalThis.localStorage?.getItem(ART_KEY);
+    if (ART_MODES.includes(saved)) return saved;
+  } catch { /* storage blocked: default */ }
+  return "realistic";
+}
+const ART = readArtMode();                 // fixed for the page's life; switching reloads
+export function artMode() { return ART; }
+export function sheetStem(stem, mode = ART) { return mode === "pixel" && PIXEL_VARIANT_IDS.has(stem) ? `pixel/${stem}` : stem; }
+export function setArtMode(mode) {
+  if (!ART_MODES.includes(mode)) return;
+  try { localStorage.setItem(ART_KEY, mode); } catch { /* ignore */ }
+  const u = new URL(location.href); u.searchParams.delete("art"); location.replace(u.toString());
+}
+export function mountArtToggle(parent = document.body) {
+  if (document.querySelector(".jb-art")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "jb-art";
+  b.style.cssText = "position:fixed;left:52px;bottom:10px;z-index:9999;height:34px;padding:0 10px;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;opacity:.85";
+  b.textContent = `Art: ${ART === "pixel" ? "Pixel" : "Realistic"}`;
+  b.title = `Video fighters: ${ART === "pixel" ? "Pixel" : "Realistic"} (click to switch to ${ART === "pixel" ? "Realistic" : "Pixel"})`;
+  b.addEventListener("click", (e) => { e.stopPropagation(); setArtMode(ART === "pixel" ? "realistic" : "pixel"); });
+  parent.appendChild(b);
+}
+
 export function fightIndex() {
   if (!indexPromise) indexPromise = fetch("/img/duel/index.json").then((r) => {
     if (!r.ok) throw new Error("Duel index unavailable");
@@ -20,7 +55,7 @@ export async function preloadFightAtlas(id) {
   if (atlases.has(id)) return true;
   const index = await fightIndex();
   if (!index?.chars?.includes(id)) return false;
-  const stem = index.aliases?.[id] || id;
+  const stem = sheetStem(index.aliases?.[id] || id);
   if (!sheets.has(stem)) {
     sheets.set(stem, (async () => {
       const img = new Image();
