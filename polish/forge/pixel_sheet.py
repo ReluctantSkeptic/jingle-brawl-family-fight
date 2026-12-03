@@ -4,7 +4,7 @@ Each fighter's right-facing cells (sp skipped: it reuses hp) go through agent-sp
 finish_frames.py pixel as ONE clip (one scale, one OKLab palette, temporal hysteresis, cleanup, outline) at
 1/BLOCK of the cell size (default 1: native cell resolution, like the Ares sheets), then come back up by nearest-neighbour xBLOCK onto the same 256x208 cell at the same
 feet anchor. No model or network calls. Same rows, frame counts, ms, strike windows, pivot; left = exact mirror.
-usage: py pixel_sheet.py <duel_dir> <out_dir> <work_dir> <id> [<id> ...] [--colors 48] [--block 1] [--shade-gap G]"""
+usage: py pixel_sheet.py <duel_dir> <out_dir> <work_dir> <id> [<id> ...] [--colors 48] [--block 1 | --scale 0.8] [--shade-gap G]"""
 import argparse, json, shutil, subprocess, sys, os
 from pathlib import Path
 import numpy as np
@@ -57,7 +57,9 @@ def ff(frames, out, target, colors, gap=None):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("duel"); ap.add_argument("out"); ap.add_argument("work"); ap.add_argument("ids", nargs="+")
-    ap.add_argument("--colors", type=int, default=48); ap.add_argument("--block", type=int, default=1); ap.add_argument("--shade-gap", type=float); a = ap.parse_args()
+    ap.add_argument("--colors", type=int, default=48); ap.add_argument("--block", type=int, default=1); ap.add_argument("--shade-gap", type=float)
+    ap.add_argument("--scale", type=float, help="finish scale (e.g. 0.8: ~1.25 px logical pixels); overrides --block"); a = ap.parse_args()
+    f_ = a.scale or 1.0 / a.block
     duel, outd, work = Path(a.duel), Path(a.out), Path(a.work); outd.mkdir(parents=True, exist_ok=True); work.mkdir(parents=True, exist_ok=True)
     report = {}
     for id in a.ids:
@@ -71,14 +73,14 @@ def main():
             if r == "sp": continue
             for i, c in enumerate(cells[r]): c.save(fd / f"frame_{len(order):06d}.png"); order.append((r, i))
         fj = ff(fd, work / id / "px", 100.0, a.colors, a.shade_gap)        # probe: learn the clip's rest height and scale rule
-        target = min(100.0 * (1.0 / a.block) / fj["scale"], fj["rest"]["heightPx"] / a.block)  # -> 1/block, never above 1
+        target = min(100.0 * f_ / fj["scale"], fj["rest"]["heightPx"] * f_)  # -> scale f_, never above 1
         fj = ff(fd, work / id / "px", target, a.colors, a.shade_gap)
-        s = fj["scale"]; k = a.block
+        s = fj["scale"]; k = 1.0 / f_
         ax, ay = fj["anchorSource"]; ox, oy = fj["anchor"]
         px = {}
         for n, (r, i) in enumerate(order):
             f = Image.open(work / id / "px" / "frames" / f"frame_{n:06d}.png").convert("RGBA")
-            up = f.resize((f.width * k, f.height * k), Image.NEAREST)
+            up = f.resize((int(round(f.width * k)), int(round(f.height * k))), Image.NEAREST)
             c = Image.new("RGBA", (256, 208)); x0 = int(round(ax - ox * k)); y0 = int(round(ay - (oy + 1) * k + 1))
             c.paste(up, (x0, y0), up); px.setdefault(r, []).append(c)
         px["sp"] = [px["hp"][j] for j in sp_map]

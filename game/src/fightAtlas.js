@@ -8,12 +8,12 @@ const atlases = new Map();                 // Only decoded images are available 
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
 let indexPromise = null;
 
-// TEMPORARY art toggle (Dec 3): the 8 fighters made from video have two sheets with the same rows, pivot and
-// strike tips: Realistic (img/duel/<id>, the HD video frames, default) and Pixel (img/duel/pixel/<id>, a local
-// palette finish of those frames). Everyone else draws the same sheet in both modes. ?art=pixel|realistic sets
+// TEMPORARY art toggle (Dec 3): the 8 video fighters plus yuriy, faya, matt and abby have two sheets with the same
+// rows, pivot and strike tips: Realistic (img/duel/<id>, HD, default) and Pixel (img/duel/pixel/<id>, a local
+// palette finish of those frames at ~0.8 scale, nearest-neighbour back to the same size). Everyone else draws the same sheet in both modes. ?art=pixel|realistic sets
 // and remembers the mode; the toggle button reloads the page so every cached atlas is rebuilt.
 export const ART_MODES = ["realistic", "pixel"];
-export const PIXEL_VARIANT_IDS = new Set(["alla_s", "ally_b", "grandma_kb", "grandma_st", "grandpa_st", "liliya", "paul", "roman"]);
+export const PIXEL_VARIANT_IDS = new Set(["alla_s", "ally_b", "grandma_kb", "grandma_st", "grandpa_st", "liliya", "paul", "roman", "yuriy", "faya", "matt", "abby"]);
 const ART_KEY = "jb_art";
 function readArtMode() {
   try {
