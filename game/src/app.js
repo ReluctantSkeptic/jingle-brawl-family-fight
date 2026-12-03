@@ -7,7 +7,7 @@ import { Game, W, H } from "./game.js";
 import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
 import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
-import { unlockAudio, playMenuSound, playMusic, sfx, mountMuteToggle, silenceDevice } from "./audio.js";
+import { unlockAudio, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
 import { PICKER_PALETTE } from "./pickerPalette.js";
 import {
   portraitUrl, prefetchAtlas,
@@ -508,7 +508,7 @@ async function host(code) {
     // restarts the interrupted round, never its score or the old seat consent.
     if (firstToTwo) saveBreak(true);
     else { try { sessionStorage.removeItem(breakKey); } catch {} }
-    $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden");
+    $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden"); showMuteToggle(false);
     last = performance.now(); acc = 0;
     frame = requestAnimationFrame(loop);
     stateTimer = setInterval(() => broadcast(true), 150);
@@ -522,7 +522,7 @@ async function host(code) {
       if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
     }
     $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
-    playMusic("select");
+    playMusic("select"); showMuteToggle(true);
     renderLobby(); broadcast();
   }
   $("#stagePick").onclick = (e) => {

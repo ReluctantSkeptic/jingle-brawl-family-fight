@@ -9,7 +9,7 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
-import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle } from "./audio.js";
+import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle } from "./audio.js";
 
 const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
 const STEP = 1 / 60;
@@ -191,6 +191,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   const hudCv = $('.arc-hudcv');
   // Music follows the screen; the fight loop itself starts with each round (game.js).
   const musicFor = (name) => {
+    showMuteToggle(name !== 'fight');
     if (name === 'title' || name === 'select') playMusic(name);
     else if (name === 'vs') { sfx.vs(); stopMusic(); }
     else if (name === 'fight') { if (game?.phase === 'intro' || game?.phase === 'fight') playMusic('fight'); }

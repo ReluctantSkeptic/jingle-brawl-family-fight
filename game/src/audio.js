@@ -218,6 +218,8 @@ export const toggleMuted = () => setMuted(!muted);
 const ICON_ON = '<svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10L5 10H2z"/><path fill="currentColor" d="M11 5h1v6h-1zM13 3h1v10h-1z"/></svg>';
 const ICON_OFF = '<svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10L5 10H2z"/><path fill="currentColor" d="M11 6h1v1h-1zM12 7h1v1h-1zM13 8h1v1h-1zM14 9h1v1h-1zM14 6h1v1h-1zM13 7h1v1h-1zM12 8h1v1h-1zM11 9h1v1h-1z"/></svg>';
 let keyBound = false;
+/** Hide the speaker during fights so it never covers the HUD (M still works). */
+export function showMuteToggle(on) { const b = globalThis.document?.querySelector(".jb-mute"); if (b) b.style.visibility = on ? "" : "hidden"; }
 /** A small speaker toggle (and the M key) for the TV/host and 1P screens. */
 export function mountMuteToggle(parent = document.body) {
   if (deviceSilent || document.querySelector(".jb-mute")) return;
