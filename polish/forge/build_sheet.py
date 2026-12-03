@@ -30,11 +30,40 @@ def package(setdir, row):
     return Path(cands[-1]).parent
 
 
-def source(setdir, row):
-    """frames + feet anchor for a row: the chosen take's package atlas, else (packaging refused, e.g. uneven
-    tick durations or a best-window take) the same take's finished frames cut to its loop selection."""
+def finish_scale(setdir):
+    """forge finishes every clip of a fighter at one scale (scale-ref); registered frames are at master scale"""
+    v = [json.loads(Path(f).read_text(encoding="utf-8"))["scale"] for f in glob.glob(str(setdir / "actions/*/takes/t*/finished*/finish.json"))]
+    return float(np.median(v)) if v else 1.0
+
+
+def registered(setdir, row, tdir):
+    """registered (master-scale) frames of one take, for takes finish_frames never reached (run stopped or the
+    take failed QC). tdir: 'tNN' or 'tNN/registered-xxx'."""
+    t = setdir / f"actions/{row}/takes/{tdir}"
+    if t.name.startswith("registered"): regs = [t / "registration.json"]; t = t.parent
+    else: regs = sorted(t.glob("registered*/registration.json"), key=lambda r: r.parent.name != "registered")
+    for r in regs:
+        rj = json.loads(r.read_text(encoding="utf-8")); fs = sorted((r.parent / "frames").glob("frame_*.png"))
+        if not fs: continue
+        idx = list(range(len(fs)))
+        if row in ("idle", "run"):
+            suf = r.parent.name[len("registered"):]
+            for sel in (t / f"motion{suf}/selection.json", t / "motion/selection.json"):
+                if sel.exists(): idx = json.loads(sel.read_text(encoding="utf-8")).get("sourceIndices") or idx; break
+        return [Image.open(fs[i]).convert("RGBA") for i in idx if i < len(fs)], rj["sourceAnchor"], f"registered:{t.name}/{r.parent.name}"
+    return None
+
+
+def source(setdir, row, override=None):
+    """frames + feet anchor + factor into finished space for a row: an explicit override take (registered frames),
+    else the chosen take's package atlas, else its finished frames cut to the loop selection, else the chosen (or
+    best failed) take's registered frames."""
+    if override:
+        r = registered(setdir, row, override)
+        if not r: raise SystemExit(f"override {override} has no registered frames for {row}")
+        return r[0], r[1], r[2] + " (override)", finish_scale(setdir)
     try:
-        fr, anc, _ = frames(package(setdir, row)); return fr, anc, "package"
+        fr, anc, _ = frames(package(setdir, row)); return fr, anc, "package", 1.0
     except SystemExit:
         pass
     st = json.loads((setdir / "set_state.json").read_text(encoding="utf-8")).get("actions", {}).get(row, {})
@@ -52,7 +81,10 @@ def source(setdir, row):
             idx = list(range(len(fs)))
             if row in ("idle", "run", "wave") and sel.exists():
                 idx = json.loads(sel.read_text(encoding="utf-8")).get("sourceIndices") or idx
-            return [Image.open(fs[i]).convert("RGBA") for i in idx if i < len(fs)], fj["anchor"], f"finished:{Path(t).name}{suffix}"
+            return [Image.open(fs[i]).convert("RGBA") for i in idx if i < len(fs)], fj["anchor"], f"finished:{Path(t).name}{suffix}", 1.0
+    for t in takes:
+        r = registered(setdir, row, Path(t).name)
+        if r: return r[0], r[1], r[2], finish_scale(setdir)
     raise SystemExit(f"no usable frames for {row}")
 
 
@@ -153,25 +185,25 @@ def pack(cells_by_row):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("set"); ap.add_argument("id"); ap.add_argument("template"); ap.add_argument("tiers"); ap.add_argument("out")
-    ap.add_argument("--review"); a = ap.parse_args(); setdir = Path(a.set)
+    ap.add_argument("--review"); ap.add_argument("--override", default="{}", help="JSON {row: tNN[/registered-dir]}"); a = ap.parse_args(); ov = json.loads(a.override); setdir = Path(a.set)
     tpl = json.loads(Path(a.template).read_text(encoding="utf-8")); tiers = json.loads(Path(a.tiers).read_text(encoding="utf-8"))
     pct = next(t["pct"] for t in tiers["tiers"] if a.id in t["ids"]); target = ROMAN_RUN * pct / 100
     n = {r: len(tpl["directions"]["right"][r]["frames"]) for r in ROWS}; strike = tpl["strike"]
     src, srcinfo = {}, {}
     for row in ROWS:
         if row == "sp": continue
-        fr, anchor, how = source(setdir, row); src[row] = (fr, anchor); srcinfo[row] = how
-    run_h = float(np.median([f.getbbox()[3] - f.getbbox()[1] for f in src["run"][0]])); s = target / run_h
+        fr, anchor, how, k = source(setdir, row, ov.get(row)); src[row] = (fr, anchor, k); srcinfo[row] = how
+    run_h = float(np.median([f.getbbox()[3] - f.getbbox()[1] for f in src["run"][0]])) * src["run"][2]; s = target / run_h
     cells, log = {}, {"id": a.id, "tier_pct": pct, "target_run_h": round(target, 1), "scale": round(s, 4), "source_frames": {}, "picked": {}, "source": srcinfo}
     for row in ROWS:
         if row == "sp": continue
-        fr, anchor = src[row]; log["source_frames"][row] = len(fr)
+        fr, anchor, k = src[row]; log["source_frames"][row] = len(fr)
         if row == "jump":  # the engine lifts the body: jump art stays near the ground (cels 0 and 4 planted)
             idx, ok = jump_pick(fr); log["jump_trajectory_found"] = ok
-            cells[row] = [place(fr[i], anchor, s, bottom=FOOT_Y if k in (0, 4) else FOOT_Y - 18) for k, i in enumerate(idx)]
+            cells[row] = [place(fr[i], anchor, s * k, bottom=FOOT_Y if j in (0, 4) else FOOT_Y - 18) for j, i in enumerate(idx)]
         else:
             idx = pick_attack(n[row], *strike[row], fr) if row in ATTACK else pick(row, n[row], fr)
-            cells[row] = [place(fr[i], anchor, s) for i in idx]
+            cells[row] = [place(fr[i], anchor, s * k) for i in idx]
         log["picked"][row] = [int(i) for i in idx]
     hp = cells["hp"]; hs0, hs1 = strike["hp"]; s0, s1 = strike["sp"]   # sp reuses hp: keep the hp strike on sp's strike window
     sp_idx = sorted(set([round(k * hs0 / s0) for k in range(s0)] + list(range(hs0, hs1 + 1))))
