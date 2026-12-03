@@ -1,30 +1,46 @@
 // Arcade board kit shared by the title/menu (home.js) and ARCADE 1P (solo.js).
-// Everything is authored at a fixed board resolution (640x360 landscape,
-// 360x640 portrait) and scaled as one piece, integer-snapped on big screens,
-// so one CSS pixel inside the board is one chunky screen "pixel".
-export const LAND = [640, 360], PORT = [360, 640];
+// Everything is authored at a fixed board resolution (960x540 landscape,
+// 540x960 portrait: an exact 2x on 1080p and 4x on 4K) and scaled as one piece.
+// The scale snaps to a whole number of device pixels whenever that costs little
+// space (letterboxed); when it cannot (a 720p laptop is 1.333x), the board
+// switches to smooth resampling (data-crisp="0") so pixels stay even instead
+// of every third column doubling, and canvases render at the next whole
+// multiple and let the browser downsample (a "sharp bilinear" look).
+export const LAND = [960, 540], PORT = [540, 960];
+export const BOARD_MAX = 1170;
 export const motionOK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const UI = "/img/ui/px/";
+// Sprite preview canvases draw 2 canvas px per board px (= 1 screen px at 1080p),
+// so fighters keep exactly the on-screen size they had on the old 640x360 board.
+export const CANVAS_DENSITY = 2;
+export const fitCanvas = (cv) => { cv.style.width = cv.width / CANVAS_DENSITY + "px"; cv.style.height = cv.height / CANVAS_DENSITY + "px"; };
 
 // ------------------------------------------------------------------ board scaling
+export const boardScale = { s: 2, d: 2, crisp: true, k: 1 };
+const scaleListeners = new Set();
+export function onBoardScale(fn) { scaleListeners.add(fn); return () => scaleListeners.delete(fn); }
 export function mountBoard(board, { onChange } = {}) {
-  let last = "";
+  let last = "", lastScale = "";
   function fit() {
-    const vw = innerWidth, vh = innerHeight;
+    const vw = innerWidth, vh = innerHeight, dpr = devicePixelRatio || 1;
     const port = vh > vw * 1.08;
     // Same pixel UI, a little taller (portrait phones) or wider (landscape phones) so it fills the glass.
     const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
-    const [bw, bh] = port ? [360, clamp(360 * vh / vw, 640, 780)] : [clamp(360 * vw / vh, 640, 780), 360];
-    let s = Math.min(vw / bw, vh / bh);
-    const si = Math.floor(s);
-    if (si >= 2 && si / s >= 0.86) s = si; // crisp integer scale when it costs little space
+    const [bw, bh] = port ? [540, clamp(540 * vh / vw, 960, BOARD_MAX)] : [clamp(540 * vw / vh, 960, BOARD_MAX), 540];
+    let s = Math.min(vw / bw, vh / bh), d = s * dpr;
+    const di = Math.floor(d + 1e-6);
+    if (di >= 1 && di / d >= 0.88) { d = di; s = d / dpr; } // whole device pixels when it costs little space
+    const crisp = Math.abs(d - Math.round(d)) < 0.02 || d >= 2.5;
+    Object.assign(boardScale, { s, d, crisp, k: crisp ? 1 : Math.min(3, Math.ceil(d)) });
     board.style.width = bw + "px"; board.style.height = bh + "px";
     board.style.transform = `translate(-50%,-50%) scale(${s})`;
     const orient = port ? "port" : "land";
-    board.dataset.orient = orient; board.dataset.tall = bh >= 700 ? "1" : "0";
+    board.dataset.orient = orient; board.dataset.tall = bh >= 1050 ? "1" : "0"; board.dataset.crisp = crisp ? "1" : "0";
     document.documentElement.style.setProperty("--board-s", String(s));
     const key = orient + bw + "x" + bh;
     if (key !== last) { last = key; onChange?.(orient, bw, bh); }
+    const sk = boardScale.k + "|" + crisp;
+    if (sk !== lastScale) { lastScale = sk; for (const fn of scaleListeners) fn(boardScale); }
   }
   addEventListener("resize", fit);
   addEventListener("orientationchange", fit);
@@ -68,12 +84,13 @@ export class PixelSnow {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.count = count; this.wind = wind; this.t = 0;
     this.resize(); snows.add(this); if (!snowRaf) snowRaf = requestAnimationFrame(snowTick);
   }
-  resize(w = this.cv.clientWidth || 640, h = this.cv.clientHeight || 360) {
+  resize(w = this.cv.clientWidth || 960, h = this.cv.clientHeight || 540) {
     this.cv.width = w; this.cv.height = h; this.w = w; this.h = h;
-    const n = Math.round(this.count * (w * h) / (640 * 360));
+    const n = Math.round(this.count * (w * h) / (960 * 540));
     this.flakes = Array.from({ length: n }, (_, i) => {
-      const near = i % 4 === 0;
-      return { x: Math.random() * w, y: Math.random() * h, v: near ? 34 + Math.random() * 22 : 12 + Math.random() * 12, s: near ? 2 : 1, p: Math.random() * 6, a: near ? 1 : 0.65 };
+      // three parallax depths: far 1px specks, mid 2px flakes, near 5px plus-shaped flakes
+      const near = i % 9 === 0, mid = !near && i % 3 === 0;
+      return { x: Math.random() * w, y: Math.random() * h, v: near ? 60 + Math.random() * 30 : mid ? 40 + Math.random() * 24 : 16 + Math.random() * 16, s: near ? 3 : mid ? 2 : 1, p: Math.random() * 6, a: near ? 1 : mid ? 0.9 : 0.55 };
     });
   }
   step(dt) {
@@ -83,11 +100,13 @@ export class PixelSnow {
     dt = this.acc; this.acc = 0;
     const c = this.ctx; c.clearRect(0, 0, this.w, this.h);
     for (const f of this.flakes) {
-      f.y += f.v * dt; f.x += (Math.sin(this.t * 0.9 + f.p) * 6 + this.wind * (f.s === 2 ? 1 : 0.4)) * dt;
-      if (f.y > this.h) { f.y = -2; f.x = Math.random() * this.w; }
+      f.y += f.v * dt; f.x += (Math.sin(this.t * 0.9 + f.p) * 9 + this.wind * (f.s > 1 ? 1.2 : 0.5)) * dt;
+      if (f.y > this.h) { f.y = -4; f.x = Math.random() * this.w; }
       if (f.x > this.w) f.x -= this.w; else if (f.x < 0) f.x += this.w;
-      c.globalAlpha = f.a; c.fillStyle = f.s === 2 ? "#fff" : "#cfe3ff";
-      c.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
+      const x = Math.round(f.x), y = Math.round(f.y);
+      c.globalAlpha = f.a;
+      if (f.s === 3) { c.fillStyle = "#cfe3ff"; c.fillRect(x - 2, y, 5, 1); c.fillRect(x, y - 2, 1, 5); c.fillStyle = "#fff"; c.fillRect(x - 1, y - 1, 3, 3); }
+      else { c.fillStyle = f.s === 2 ? "#fff" : "#cfe3ff"; c.fillRect(x, y, f.s, f.s); }
     }
     c.globalAlpha = 1;
   }
@@ -97,12 +116,13 @@ export class PixelSnow {
 // ------------------------------------------------------------------ crisp canvas text
 // Canvas text is anti-aliased; arcade text is not. Draw once offscreen, snap
 // alpha to on/off, colour it in flat bands and add a hard outline + shadow.
-export const FONT = { press: "'Press Start 2P', monospace", jersey: "'Jersey 10', 'Press Start 2P', monospace" };
+// Each face is used only at sizes on its own pixel grid (see pixel.css).
+export const FONT = { press: "'Press Start 2P', monospace", neo: "'Neo', 'Press Start 2P', monospace", j15: "'Jersey 15', monospace", j20: "'Jersey 20', monospace", j25: "'Jersey 25', monospace", jersey: "'Jersey 20', monospace" };
 let fontsOk = false;
-export const fontsReady = Promise.all([document.fonts?.load("20px 'Jersey 10'"), document.fonts?.load("8px 'Press Start 2P'")])
+export const fontsReady = Promise.all(["16px 'Neo'", "8px 'Press Start 2P'", "27px 'Jersey 15'", "34px 'Jersey 20'", "41px 'Jersey 25'"].map((f) => document.fonts?.load(f)))
   .catch(() => {}).then(() => { fontsOk = true; textCache.clear(); });
 const textCache = new Map();
-export function pxText(text, { font = FONT.jersey, size = 20, bands = ["#fff"], outline = "#0e061e", shadow = true, italic = false } = {}) {
+export function pxText(text, { font = FONT.j20, size = 34, bands = ["#fff"], outline = "#0e061e", shadow = true, italic = false } = {}) {
   const key = [text, font, size, bands.join(), outline, shadow, italic].join("|");
   const hit = textCache.get(key); if (hit) return hit;
   const m = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -152,7 +172,7 @@ export function prompts(list) {
 // The painted stage art, resampled to board resolution, posterized and tinted,
 // so the title and select screens sit on a real pixel background (art file untouched).
 const backdrops = new Map();
-export function pixelBackdrop(canvas, src = "/img/stage.webp", { w = 680, h = 382, dark = 0.5, tint = [26, 16, 70], levels = 20 } = {}) {
+export function pixelBackdrop(canvas, src = "/img/stage.webp", { w = 1020, h = 574, dark = 0.5, tint = [26, 16, 70], levels = 26 } = {}) {
   canvas.width = w; canvas.height = h;
   const key = [src, w, h, dark, tint.join(), levels].join("|");
   const paint = (data) => canvas.getContext("2d").putImageData(data, 0, 0);
@@ -178,9 +198,10 @@ export function pixelBackdrop(canvas, src = "/img/stage.webp", { w = 680, h = 38
 }
 
 // ------------------------------------------------------------------ string lights
-// A sagging wire of chunky bulbs that twinkle at a low frame rate (8 fps).
+// A sagging two-strand wire of glass bulbs (socket, 4-tone glass, glint, dithered
+// halo) that twinkle at a low frame rate (8 fps).
 export class LightString {
-  constructor(canvas, { w = 640, h = 26, n = 22 } = {}) {
+  constructor(canvas, { w = 960, h = 40, n = 30 } = {}) {
     this.cv = canvas; canvas.width = w; canvas.height = h; this.w = w; this.h = h; this.n = n;
     this.c = canvas.getContext("2d"); this.f = 0;
     this.timer = setInterval(() => { if (!canvas.isConnected) return clearInterval(this.timer); if (!document.hidden) this.draw(); }, 125);
@@ -188,17 +209,29 @@ export class LightString {
   }
   draw() {
     const { c, w, n } = this; c.clearRect(0, 0, w, this.h); this.f++;
-    const cols = ["#ff3b4e", "#ffd23f", "#4fd16b", "#4aa3ff", "#ff8a1f", "#e07bff"];
-    const seg = w / n;
-    c.fillStyle = "#0e061e";
-    for (let x = 0; x < w; x++) { const k = (x % seg) / seg; c.fillRect(x, Math.round(3 + Math.sin(k * Math.PI) * 7), 1, 1); }
+    const cols = [["#ffd0d4", "#ff5a6a", "#e2283c", "#9a1028"], ["#fffbe0", "#ffe25c", "#ffb72e", "#c0641a"], ["#e0ffe4", "#6ade84", "#3ec064", "#14703a"],
+      ["#d6ecff", "#62a4ff", "#3a80ee", "#16409a"], ["#ffe6c8", "#ffa24a", "#ff7a1c", "#b0400c"], ["#f6e0ff", "#d08aff", "#a65ae8", "#5a1e94"]];
+    const seg = w / n, sag = 10;
+    const wy = (x) => 4 + Math.round(Math.sin(((x % seg) / seg) * Math.PI) * sag);
+    for (let x = 0; x < w; x++) { const y = wy(x); c.fillStyle = "#0e061e"; c.fillRect(x, y, 1, 2); c.fillStyle = "#2c5a34"; c.fillRect(x, y, 1, 1); }
     for (let i = 0; i < n; i++) {
-      const x = Math.round(i * seg + seg / 2), y = 3 + 7 + 1;
+      const x = Math.round(i * seg + seg / 2), y = wy(x) + 1;
       const on = ((i * 7 + (this.f >> 2)) % 5) !== 0;
-      const col = cols[i % cols.length];
-      c.fillStyle = "#2b2540"; c.fillRect(x - 1, y, 3, 2);
-      c.fillStyle = on ? col : "#3a2c56"; c.fillRect(x - 2, y + 2, 5, 5); c.fillRect(x - 1, y + 7, 3, 1);
-      if (on) { c.fillStyle = "rgba(255,255,255,.85)"; c.fillRect(x - 1, y + 3, 1, 2); c.globalAlpha = .22; c.fillStyle = col; c.fillRect(x - 4, y + 1, 9, 8); c.globalAlpha = 1; }
+      const [g0, g1, g2, g3] = cols[i % cols.length];
+      if (on) { // dithered halo
+        c.fillStyle = g1; c.globalAlpha = .35;
+        for (let dy = -3; dy < 16; dy++) for (let dx = -7; dx <= 7; dx++) if (((dx + dy) & 1) === 0 && dx * dx / 49 + (dy - 6) * (dy - 6) / 100 < 1) c.fillRect(x + dx, y + dy, 1, 1);
+        c.globalAlpha = 1;
+      }
+      c.fillStyle = "#0e061e"; c.fillRect(x - 3, y, 7, 5);
+      c.fillStyle = "#3a6a40"; c.fillRect(x - 2, y + 1, 5, 3); c.fillStyle = "#6aa070"; c.fillRect(x - 2, y + 1, 5, 1);
+      // glass: rounded bulb 7x10
+      c.fillStyle = "#0e061e"; c.fillRect(x - 4, y + 6, 9, 7); c.fillRect(x - 3, y + 5, 7, 10); c.fillRect(x - 2, y + 15, 5, 1);
+      const [a, b, d, e] = on ? [g0, g1, g2, g3] : ["#5a4a7a", "#3a2c56", "#2c2046", "#1c1434"];
+      c.fillStyle = d; c.fillRect(x - 3, y + 6, 7, 7); c.fillRect(x - 2, y + 13, 5, 2);
+      c.fillStyle = b; c.fillRect(x - 3, y + 6, 5, 5); c.fillRect(x - 2, y + 11, 3, 1);
+      c.fillStyle = e; c.fillRect(x + 3, y + 8, 1, 5); c.fillRect(x - 1, y + 14, 3, 1);
+      c.fillStyle = a; c.fillRect(x - 2, y + 7, 2, 2); c.fillStyle = on ? "#fff" : "#7a6a9a"; c.fillRect(x - 2, y + 7, 1, 1);
     }
   }
 }

@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "http://127.0.0.1:8911"
+BASE = (__import__("sys").argv[1] if len(__import__("sys").argv) > 1 else "http://127.0.0.1:8787").rstrip("/")
 OUT = Path("preview-captures"); OUT.mkdir(exist_ok=True)
 
 def choose(p, char, team):

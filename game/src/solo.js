@@ -1,13 +1,13 @@
 // ARCADE 1P: title -> select -> VS -> best of 3 -> next CPU (5-fighter ladder)
 // or continue -> ending card. Runs fully client side; uses the shared engine.
-// The whole front end sits on the fixed arcade board (pixelkit.js): 640x360,
-// or 360x640 on portrait phones, scaled as one piece.
+// The whole front end sits on the fixed arcade board (pixelkit.js): 960x540,
+// or 540x960 on portrait phones, scaled as one piece.
 import { directionInput } from "./directionInput.js";
 import { BY_ID, FAMILIES, FAMILY_ROSTERS } from "./roster.js";
 import { STAGES } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
-import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi } from "./pixelkit.js";
+import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
 
 const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
@@ -198,11 +198,11 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   // ------------------------------------------------------------------ board
   const snow = new PixelSnow($('.arc-snow'), { count: 60 });
   const hudDraw = new ArcadeHud(hudCv);
+  onBoardScale((bs) => { hudDraw.resize(bs.k); if (arc.dataset.screen === 'fight') syncHud(0); });
   const board = mountBoard(arc, { onChange: (o, w, h) => { snow.resize(w, h); hudDraw.layout(o); if (arc.dataset.screen === 'select') requestAnimationFrame(() => moveCursor(cursor, { sound: false })); } });
   pixelBackdrop($('.arc-backdrop'), "/img/stage.webp", { dark: 0.55 });
-  new PixelRays($('.arc-rays'), { size: 300, alpha: 1 });
+  new PixelRays($('.arc-rays'), { size: 420, n: 22, alpha: 1 });
   preloadUi(["vs", "w_continue", "w_gameover", "w_clear", "rank_S", "rank_A", "rank_B", "rank_C", ...Array.from({ length: 10 }, (_, i) => "d_" + i)]);
-  const fitCanvas = (cv) => { cv.style.width = cv.width / 3 + "px"; cv.style.height = cv.height / 3 + "px"; };
 
   // ------------------------------------------------------------------ game + art
   class SoloGame extends Game {

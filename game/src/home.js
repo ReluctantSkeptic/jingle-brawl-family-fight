@@ -1,4 +1,4 @@
-// Arcade title screen + main menu, drawn on a fixed 640x360 board (360x640 on
+// Arcade title screen + main menu, drawn on a fixed 960x540 board (540x960 on
 // portrait phones). Every older path is kept: host Stasyuk / Kibitskiy
 // (#host-*), /demo, /solo and the join-code form (#joinForm, #code), and the
 // #menu / #family / #join / #howto hashes. Idle on the title for 15 s and a
@@ -7,7 +7,7 @@ import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountDemo } from "./demo.js";
-import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI } from "./pixelkit.js";
+import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI, fitCanvas } from "./pixelkit.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SEEN = "jb.titleSeen";
@@ -132,8 +132,8 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   const board = mountBoard(ts, { onChange: (o, w, h) => { snow.resize(w, h); } });
   pixelBackdrop($(".ts-backdrop"), "/img/stage.webp", { dark: 0.42 });
   new LightString($(".ts-lights"));
-  new PixelRays($(".ts-rays"), { size: 300, alpha: 1 });
-  new PixelRays($(".ts-pv-burst"), { size: 150, n: 14, alpha: .7, speed: .5 });
+  new PixelRays($(".ts-rays"), { size: 420, n: 22, alpha: 1 });
+  new PixelRays($(".ts-pv-burst"), { size: 225, n: 16, alpha: .7, speed: .5 });
 
   const flash = () => { const f = $(".ts-flash"); f.classList.remove("is-on"); void f.offsetWidth; f.classList.add("is-on"); };
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -142,7 +142,6 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   const pool = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()].filter((c) => c.art !== "placeholder" && c.id !== "ally_b");
   const take = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
   const pick = take(), pick2 = take(), pick3 = take();
-  const fitCanvas = (cv) => { cv.style.width = cv.width / 3 + "px"; cv.style.height = cv.height / 3 + "px"; };
   const previews = [];
   let pv = null;
   function bootFighters() {
@@ -171,7 +170,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   // ---------------------------------------------------------------- menu selection
   function placeCursor(el) {
     if (!el) return;
-    cursorEl.style.left = el.offsetLeft - 4 + "px"; cursorEl.style.top = el.offsetTop + el.offsetHeight / 2 - 8 + "px";
+    cursorEl.style.left = el.offsetLeft - 8 + "px"; cursorEl.style.top = Math.round(el.offsetTop + el.offsetHeight / 2 - 12) + "px";
   }
   function select(el, { focus = true, quiet = false } = {}) {
     if (!el) return;
