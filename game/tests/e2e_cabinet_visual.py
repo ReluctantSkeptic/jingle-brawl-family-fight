@@ -6,9 +6,9 @@ with sync_playwright() as pw:
  tv=b.new_page(viewport=dict(width=1366,height=768),reduced_motion="reduce")
  tv.goto("http://127.0.0.1:8911/#family");tv.locator("#host-stasyuk").click();tv.wait_for_url("**/host/*")
  u=tv.url.replace("/host/","/join/")
- expect(tv.locator(".cabinet-window canvas")).to_have_attribute("data-stage","village")
- tv.locator("#stagePick").click()
  expect(tv.locator(".cabinet-window canvas")).to_have_attribute("data-stage","holiday-house")
+ tv.locator("#stagePick").click()
+ expect(tv.locator(".cabinet-window canvas")).to_have_attribute("data-stage","village")
  a=b.new_page(viewport=dict(width=390,height=844),has_touch=True,is_mobile=True)
  c=b.new_page(viewport=dict(width=320,height=568),has_touch=True,is_mobile=True)
  for p,f,t in [(a,"ally_b",0),(c,"nora",1)]:

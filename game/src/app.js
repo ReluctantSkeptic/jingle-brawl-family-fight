@@ -4,7 +4,7 @@ import { mountHome } from "./home.js";
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
 import { Game, W, H } from "./game.js";
-import { STAGES } from "./stages.js";
+import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
 import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
 import { unlockAudio, playMenuSound } from "./audio.js";
@@ -216,8 +216,8 @@ async function host(code) {
 
   const cols = ROSTER.length <= 15 ? 5 : 6;
   const stageKey = `jb.arena.${code}`;
-  let stageIndex = 0;
-  try { stageIndex = Math.max(0, STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey))); }
+  let stageIndex = DEFAULT_STAGE;
+  try { const stored = STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey)); if (stored >= 0) stageIndex = stored; }
   catch { /* stage selection is usable without session storage */ }
   app.innerHTML = `
   <div class="host">

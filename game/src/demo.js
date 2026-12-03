@@ -1,5 +1,5 @@
 import { Game,W,H } from "./game.js";
-import { STAGES } from "./stages.js";
+import { STAGES, DEFAULT_STAGE } from "./stages.js";
 
 const motion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const STEP=1/60;
@@ -16,7 +16,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   const art={sprites:{},faces:{},stage:null};
   const game=new Game(canvas,art,{demo:true});
   game.reduceStageMotion=motion;
-  let stopped=false, raf, previous, lag=0, sceneClock=0, endAt=0, stagePrev, lastPair="", tieSide=0;
+  let stopped=false, raf, previous, lag=0, sceneClock=0, endAt=0, stagePrev=STAGES.find((_,i)=>i!==DEFAULT_STAGE), lastPair="", tieSide=0;
   let loadTimeout=0, wake=null;
   let bots=[];
   const village=new Image();village.src=STAGES[0].url;

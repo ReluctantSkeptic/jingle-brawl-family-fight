@@ -4,7 +4,7 @@
 // or 540x960 on portrait phones, scaled as one piece.
 import { directionInput } from "./directionInput.js";
 import { BY_ID, FAMILIES, FAMILY_ROSTERS } from "./roster.js";
-import { STAGES } from "./stages.js";
+import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
@@ -106,7 +106,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         <div class="sel-plate"><b class="sel-name px-jy">CPU</b><span class="sel-title">5 rivals await</span></div>
       </div>
       <div class="sel-grid" role="listbox" aria-label="Fighters">${SOLO_ROSTER.map(tile).join("")}<button type="button" class="sel-tile sel-random" data-id="random" role="option" aria-label="Random fighter"><span aria-hidden="true">?</span></button></div>
-      <p class="sel-stage" aria-hidden="true"><i>STAGE</i><b class="px-jy">${esc(STAGES[0].label)}</b></p>
+      <p class="sel-stage" aria-hidden="true"><i>STAGE</i><b class="px-jy">${esc(STAGES[DEFAULT_STAGE].label)}</b></p>
       <button type="button" class="sel-go px-plate is-red" data-act="confirm" aria-label="Fight!"><b class="px-jy">FIGHT!</b></button>
       ${coarse ? "" : prompts([["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["ESC", "BACK"]])}
       <i class="sel-lock" aria-hidden="true"></i>
@@ -362,7 +362,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   let vsSkip = null;
   async function versus(before = () => {}) {
     const rival = ladder[stage];
-    const stageEntry = STAGES[stage % 2 === 1 ? 1 : 0];
+    const stageEntry = STAGES[stage % 2 === 0 ? DEFAULT_STAGE : 0];
     const fill = () => {
       before();
       clearCallouts();
