@@ -1,0 +1,18 @@
+{
+  "schema": "generate2dmedia.route_proofs.v1",
+  "proofs": [
+    {
+      "route": "grok-acp",
+      "tool": "image_to_video",
+      "version": "1.0.70",
+      "versionText": "grok 1.0.70 (f50904eaee6c) [stable]",
+      "recipe": "grok-acp-video/1",
+      "level": "VERIFIED",
+      "verifiedAt": "2026-12-03T19:50:27.568Z",
+      "runId": "01e4c903e6084445b4db5ca21cb16ea6",
+      "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
+      "jobDir": "set/actions/idle/takes/t01/media",
+      "artifactSha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920"
+    }
+  ]
+}

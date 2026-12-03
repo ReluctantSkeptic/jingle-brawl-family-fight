@@ -1,0 +1,8 @@
+# heavy forge intermediates (rebuildable from media/generated.mp4 with sprite_set.py run)
+method_b/set/actions/*/takes/*/keyed/
+method_b/set/actions/*/takes/*/registered/
+method_b/set/actions/*/takes/*/motion/
+method_b/set/actions/*/takes/*/finished/frames/
+method_b/game_cells/full_loop/row_cells_right_left.png
+*.err
+__pycache__/

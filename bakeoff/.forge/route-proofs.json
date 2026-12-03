@@ -1,0 +1,18 @@
+{
+  "schema": "generate2dmedia.route_proofs.v1",
+  "proofs": [
+    {
+      "route": "codex-cli",
+      "tool": "image_gen",
+      "version": "0.169.0",
+      "versionText": "codex-cli 0.169.0",
+      "recipe": "codex-exec-imagegen/1",
+      "level": "VERIFIED",
+      "verifiedAt": "2026-12-03T19:47:18.659Z",
+      "runId": "2f877a8bb1b74e588303914a15e09efb",
+      "method": "cli_media.py run: native tool output adopted from the CLI's own run folder with scoped checks",
+      "jobDir": "method_b/master_gen/takes/take-01",
+      "artifactSha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469"
+    }
+  ]
+}

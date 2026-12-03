@@ -1,0 +1,291 @@
+{
+  "schema": "video2dsprite.sprite_set_state.v1",
+  "tool": {
+    "name": "sprite_set",
+    "version": "0.6.0"
+  },
+  "plan": {
+    "path": "set_plan.json",
+    "sha256": "7604267ef1921750f41336dec39a5bd9ea4370b6139d4105f4ea78480f553281"
+  },
+  "createdAt": "2026-12-03T19:49:56.491Z",
+  "runs": 1,
+  "actions": {
+    "idle": {
+      "status": "done",
+      "round": 1,
+      "fixes": [],
+      "job": {
+        "dir": "actions/idle/job",
+        "job": "actions/idle/job/registration_job.json",
+        "sha256": "e535a6816b0855ebfaefe91cfddf78c5b888abcaf0ecea480ecb952ec57c87a6",
+        "input": "actions/idle/job/input.png",
+        "referenceScale": 1.0,
+        "keyColor": "magenta",
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "warnings": 3
+      },
+      "takes": [
+        {
+          "take": 1,
+          "round": 1,
+          "dir": "actions/idle/takes/t01",
+          "status": "kept",
+          "createdAt": "2026-12-03T19:49:57.687Z",
+          "prompt": {
+            "path": "actions/idle/takes/t01/prompt.txt",
+            "sha256": "9114a94917bac45acdfd2d6a2d341bfe8eddbf676c02f2f3b2f9df7c89ba5cd7"
+          },
+          "fixes": [],
+          "lint": [],
+          "stages": {
+            "keyed": {
+              "frames": 145,
+              "fps": "24/1",
+              "size": [
+                720,
+                720
+              ],
+              "matte": {
+                "mode": "soft",
+                "status": "warn",
+                "key": [
+                  253,
+                  2,
+                  249
+                ],
+                "opaque_key_px": 0,
+                "enclosed_key_pockets": 0,
+                "flips_per_frame_pair": 11.1944
+              },
+              "warnings": [],
+              "dir": "actions/idle/takes/t01/keyed",
+              "seconds": 13.61
+            },
+            "registered": {
+              "frames": 145,
+              "sourceSize": [
+                1024,
+                1024
+              ],
+              "sourceAnchor": [
+                512.0,
+                926.0
+              ],
+              "fit": "uniform",
+              "range": null,
+              "registration": "actions/idle/takes/t01/registered/registration.json",
+              "warnings": [],
+              "dir": "actions/idle/takes/t01/registered",
+              "seconds": 27.82
+            },
+            "motion": {
+              "tool": "gait_loop select",
+              "selection": "actions/idle/takes/t01/motion/selection.json",
+              "policy": "cycle",
+              "start": 65,
+              "endExclusive": 135,
+              "frames": 67,
+              "confidence": "medium",
+              "durationMs": 2917,
+              "fps": "24/1",
+              "dir": "actions/idle/takes/t01/motion",
+              "seconds": 12.76
+            },
+            "finished": {
+              "finisher": "finish_frames.py",
+              "mode": "hd",
+              "targetHeight": 256,
+              "frames": 145,
+              "framesDir": "actions/idle/takes/t01/finished/frames",
+              "size": [
+                135,
+                274
+              ],
+              "anchor": [
+                70.0,
+                272.0
+              ],
+              "scale": 0.3252859,
+              "scaleRef": "actions/idle/takes/t01/finished/finish.json",
+              "scaleRefFrom": null,
+              "dir": "actions/idle/takes/t01/finished",
+              "seconds": 35.64
+            },
+            "selection": {
+              "selection": "actions/idle/takes/t01/selection/selection.json",
+              "from": "actions/idle/takes/t01/motion/selection.json",
+              "frames": 67,
+              "dir": "actions/idle/takes/t01/selection",
+              "seconds": 0.04
+            },
+            "package": {
+              "status": "needs-visual-review",
+              "reviewStatus": "needs-visual-review",
+              "frameCount": 70,
+              "fps": "24/1",
+              "durationMs": 2917,
+              "loopPolicy": "cycle",
+              "events": [],
+              "impactMs": null,
+              "files": {
+                "manifest": "actions/idle/takes/t01/package/animation.json",
+                "qa": "actions/idle/takes/t01/package/animation-qa.json",
+                "provenance": "actions/idle/takes/t01/package/provenance.json",
+                "poster": "actions/idle/takes/t01/package/idle-poster.png",
+                "atlas": [
+                  "actions/idle/takes/t01/package/idle-atlas-00.png"
+                ],
+                "webm": "actions/idle/takes/t01/package/idle.webm",
+                "packed": "actions/idle/takes/t01/package/idle-packed.mp4",
+                "tiers": []
+              },
+              "crf": null,
+              "warnings": [],
+              "dir": "actions/idle/takes/t01/package",
+              "seconds": 2.74
+            },
+            "verify": {
+              "status": "pass",
+              "report": "actions/idle/takes/t01/package/verify-qa.json",
+              "transports": [
+                "packedAlpha",
+                "webm"
+              ]
+            }
+          },
+          "clip": {
+            "path": "actions/idle/takes/t01/media/generated.mp4",
+            "sha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920"
+          },
+          "route": "local:grok-acp",
+          "pinnedLastFrame": false,
+          "pinNote": "the route ignored the last frame",
+          "message": null,
+          "qc": {
+            "file": "actions/idle/takes/t01/qc.json",
+            "status": "pass",
+            "failures": [],
+            "reasons": [],
+            "warnings": [],
+            "usableWindow": [
+              0,
+              145
+            ],
+            "usableFrames": 145,
+            "frames": 145,
+            "motion": {
+              "peak": 0.3842,
+              "peakFrame": 33,
+              "onset": 1,
+              "settle": 144
+            },
+            "badFrames": {
+              "area": [],
+              "feet": [],
+              "identity": [],
+              "zoom": [],
+              "turn": [],
+              "edge": [],
+              "background": [],
+              "extra": [],
+              "colour": []
+            },
+            "gates": {
+              "area": {
+                "status": "pass",
+                "value": {
+                  "median": 1.0038,
+                  "min": 0.9803,
+                  "max": 1.0278
+                }
+              },
+              "feet": {
+                "status": "pass",
+                "value": 0.0
+              },
+              "identity": {
+                "status": "pass",
+                "value": {
+                  "start": 0.9994,
+                  "min": 0.532,
+                  "lowFrames": 0,
+                  "lostFrames": 0
+                }
+              },
+              "zoom": {
+                "status": "pass",
+                "value": 0.0141
+              },
+              "turn": {
+                "status": "pass",
+                "value": -0.136
+              },
+              "edge": {
+                "status": "pass",
+                "value": 0
+              },
+              "background": {
+                "status": "pass",
+                "value": {
+                  "worst": 0.0,
+                  "keyDrift": 7.874
+                }
+              },
+              "extra": {
+                "status": "pass",
+                "value": 0.0
+              },
+              "motion": {
+                "status": "pass",
+                "value": 0.3842
+              },
+              "end-pose": {
+                "status": "skipped",
+                "value": null
+              },
+              "colour": {
+                "status": "pass",
+                "value": {
+                  "foreignMax": 0.0001,
+                  "bledFrames": 0,
+                  "driftMax": 0.0126,
+                  "driftedFrames": 0
+                }
+              },
+              "timing": {
+                "status": "skipped",
+                "value": null
+              }
+            }
+          },
+          "failures": [],
+          "reasons": [],
+          "logged": true
+        }
+      ],
+      "chosen": {
+        "take": 1,
+        "reason": "first take that passed every gate",
+        "window": null,
+        "tag": ""
+      },
+      "accepted": null,
+      "output": {
+        "take": 1,
+        "tag": "",
+        "package": "actions/idle/takes/t01/package",
+        "manifest": "actions/idle/takes/t01/package/animation.json",
+        "verify": "pass"
+      },
+      "message": null
+    }
+  },
+  "review": null,
+  "updatedAt": "2026-12-03T19:52:27.378Z"
+}

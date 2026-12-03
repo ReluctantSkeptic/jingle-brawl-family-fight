@@ -1,0 +1,22 @@
+{
+ "source_frames": 70,
+ "fps": 24.0,
+ "loop_ms": 2917,
+ "sampled": [
+  0,
+  9,
+  18,
+  26,
+  35,
+  44,
+  52,
+  61
+ ],
+ "sampled_ms": 365,
+ "target_height": 187.5,
+ "scale": 0.7075,
+ "forge_cell": [
+  130,
+  272
+ ]
+}

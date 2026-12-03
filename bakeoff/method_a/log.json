@@ -1,0 +1,14 @@
+{
+ "method": "A trimmed battle-row skill (hatch-pet row strip)",
+ "model": "gpt-6-luna",
+ "frames": 6,
+ "gen_seconds": 0.0,
+ "raw_size": [
+  2172,
+  724
+ ],
+ "figures_found": 6,
+ "target_height": 187.5,
+ "scale": 0.3216,
+ "total_seconds": 1.9
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "generate2dsprite.master_run.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "0.6.0"
+  },
+  "command": "generate",
+  "created": "2026-12-03T19:47:18.686Z",
+  "name": "roman",
+  "class": "hero",
+  "finish": "hd",
+  "facing": "right",
+  "key": "#FF00FF",
+  "prompt": {
+    "path": "prompt.txt",
+    "sha256": "5a6f326cca7db929287df9ffa57c9b9c09731abde5db3187deb6e7b73da40bc4",
+    "bytes": 1985
+  },
+  "spec": {
+    "path": "spec.json",
+    "sha256": "9426bb57f8f6ad327ec6c613e29cea1f92fffeb3032f9f5dcd34b084d09bd693",
+    "bytes": 1089
+  },
+  "references": [
+    {
+      "role": "identity",
+      "ordinal": "FIRST",
+      "path": "../roman_ref_x4.png",
+      "sha256": "91f22b16a3e165874b2dd375f003edfafa4a12594a44779c56c74e1557130cc4",
+      "bytes": 104458
+    }
+  ],
+  "media": {
+    "cli": "route_media.py",
+    "cli_source": "sibling",
+    "cli_sha256": "5eba8e316ef2a4fec44ddcb2d58579c296acedbc23a15f13ec1b86771099fb5f",
+    "route_requested": "codex-cli",
+    "size": "1024x1024",
+    "args": [],
+    "timeout_s": 1800.0
+  },
+  "takes": [
+    {
+      "take": 1,
+      "exit_code": 0,
+      "seconds": 42.156,
+      "media": {
+        "status": "ok",
+        "route": "local:codex-cli",
+        "sha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469",
+        "estimateUsd": 0.0,
+        "kind": "image",
+        "label": "Codex (local CLI)",
+        "model": "codex-image_gen",
+        "verifiedBefore": false
+      },
+      "copied": false,
+      "artifact": {
+        "path": "takes/take-01/generated.png",
+        "sha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469",
+        "bytes": 1341853,
+        "size": [
+          1254,
+          1254
+        ]
+      },
+      "status": "ok",
+      "route": "local:codex-cli"
+    }
+  ],
+  "status": "ok",
+  "warnings": []
+}

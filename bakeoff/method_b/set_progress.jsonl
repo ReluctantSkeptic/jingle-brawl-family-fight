@@ -1,0 +1,11 @@
+{"t": "2026-12-03T19:49:56.495Z", "tool": "sprite_set", "stage": "start", "done": 0, "total": 1, "message": "run 1: idle"}
+{"t": "2026-12-03T19:49:56.496Z", "tool": "sprite_set", "stage": "job", "done": 0, "total": 1, "message": "idle: registration job and i2v input"}
+{"t": "2026-12-03T19:49:57.697Z", "tool": "sprite_set", "stage": "generate", "done": 0, "total": 1, "message": "idle t01"}
+{"t": "2026-12-03T19:50:27.591Z", "tool": "sprite_set", "stage": "generate", "done": 1, "total": 1, "message": "idle t01: ok"}
+{"t": "2026-12-03T19:50:27.609Z", "tool": "sprite_set", "stage": "evaluate", "done": null, "total": null, "message": "idle t01: key, QC gates, register, cut"}
+{"t": "2026-12-03T19:51:47.343Z", "tool": "sprite_set", "stage": "evaluate", "done": null, "total": null, "message": "idle t01: kept"}
+{"t": "2026-12-03T19:51:47.344Z", "tool": "sprite_set", "stage": "post", "done": 0, "total": 1, "message": "idle: finish, package, verify"}
+{"t": "2026-12-03T19:51:47.347Z", "tool": "sprite_set", "stage": "finish", "done": null, "total": null, "message": "idle t01: finish_frames.py hd"}
+{"t": "2026-12-03T19:52:23.044Z", "tool": "sprite_set", "stage": "package", "done": null, "total": null, "message": "idle t01: engine_export.py package"}
+{"t": "2026-12-03T19:52:25.793Z", "tool": "sprite_set", "stage": "verify", "done": null, "total": null, "message": "idle t01: engine_export.py verify"}
+{"t": "2026-12-03T19:52:27.384Z", "tool": "sprite_set", "stage": "done", "done": 1, "total": 1, "message": "set complete"}

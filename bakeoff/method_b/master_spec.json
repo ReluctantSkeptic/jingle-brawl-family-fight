@@ -1,0 +1,15 @@
+{
+    "name":  "roman",
+    "subject":  "Roman, a tall adult man, full body",
+    "identity":  "Roman from the Jingle Brawl family fighting game: compact chibi game-sprite proportions (big head, short body), short dark hair, short dark beard, warm skin, black t-shirt, grey-blue jeans, black and white sneakers; thick dark outline, flat cel shading",
+    "pose":  "relaxed fighting guard, both fists up in front of the chest, both arms fully visible, knees slightly bent, feet apart on flat ground",
+    "facing":  "right",
+    "class":  "hero",
+    "finish":  "hd",
+    "genre":  "a side-view family fighting game",
+    "pronoun":  "he",
+    "identity_ref":  {
+                         "path":  "roman_ref_x4.png",
+                         "what":  "three in-game sprite frames of this exact character (run, run, jab), 4x nearest-neighbour"
+                     }
+}

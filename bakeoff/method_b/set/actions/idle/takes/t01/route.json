@@ -1,0 +1,31 @@
+{
+  "schema": "video2dsprite.sprite_set_route.v1",
+  "action": "idle",
+  "take": 1,
+  "cli": "generate2dmedia/route_media.py",
+  "route": "local:grok-acp",
+  "clip": {
+    "path": "actions/idle/takes/t01/media/generated.mp4",
+    "sha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920"
+  },
+  "pinnedLastFrame": false,
+  "pinNote": "the route ignored the last frame",
+  "summary": {
+    "status": "ok",
+    "route": "local:grok-acp",
+    "artifact": "generated.mp4",
+    "sha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920",
+    "estimateUsd": 0.0,
+    "kind": "video",
+    "label": "Grok (local CLI, ACP video mode)",
+    "model": "grok-image_to_video",
+    "job": "job.json",
+    "verifiedBefore": false,
+    "lastFrameUsed": false,
+    "durationRequested": 6,
+    "durationUsed": 6,
+    "notes": [
+      "the last frame is not pinned: Grok (local CLI) image_to_video takes the first frame only"
+    ]
+  }
+}

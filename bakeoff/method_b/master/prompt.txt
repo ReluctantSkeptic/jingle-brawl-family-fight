@@ -1,0 +1,11 @@
+Create exactly ONE square image (1024x1024).
+
+Style: premium HD 2D game art for a side-view family fighting game: a clean, high-resolution hand-painted sprite illustration with crisp sharp edges, a clean dark outline, rich but controlled colours, cel shading with soft highlights and clear light and shadow shapes, fine readable detail, no blur, no photo-realism, no 3D render look. No text, no letters, no numbers, no logo, no watermark, no signature, no UI, no border, no frame, no grid.
+
+Reference image: the attached image is three in-game sprite frames of this exact character (run, run, jab), 4x nearest-neighbour; copy his face, hair, body shape, costume, colours, markings and equipment exactly.
+
+Subject: Roman, a tall adult man, full body, side view (profile to three-quarter), clearly FACING RIGHT: his face, gaze and chest turn toward the RIGHT edge of the image; forward is RIGHT and his back is toward the LEFT edge. Roman from the Jingle Brawl family fighting game: compact chibi game-sprite proportions (big head, short body), short dark hair, short dark beard, warm skin, black t-shirt, grey-blue jeans, black and white sneakers; thick dark outline, flat cel shading. Relaxed fighting guard, both fists up in front of the chest, both arms fully visible, knees slightly bent, feet apart on flat ground.
+
+Size and position: one single figure, the top of the figure (including hair, headgear, raised weapons and effects) about 14 percent below the top edge of the canvas and its lowest point about 14 percent above the bottom edge (the figure about 72 percent of the canvas height), centred horizontally, generous empty magenta margin on every side, nothing touching or crossing the edges. The whole figure is drawn with solid, fully opaque pixels: no transparency, no semi-transparent glow, no soft aura, nothing blended with the background.
+
+Background: solid flat pure magenta #FF00FF everywhere outside the character, no shadow, no ground, no glow on the background.

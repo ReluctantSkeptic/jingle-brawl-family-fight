@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "provider": "xai",
+  "kind": "video",
+  "route": "grok-acp",
+  "requestedModel": "grok-image_to_video",
+  "options": {
+    "tool": "image_to_video",
+    "duration": 6,
+    "resolution": "720p"
+  },
+  "promptSha256": "bfd60bf543c64d07e9e3aee28f7fb43ebfae1eaa261607f989d5b8cf3fe07fb3",
+  "references": [
+    {
+      "sha256": "74f23f84edc6eb7d6550e229b3c8171ae02cf726d7f8f467e709cfdeda6f4897",
+      "bytes": 283897
+    }
+  ],
+  "fingerprint": "55e10bdb1273ab1936a3b865a474fbd034b83c39dabc21480d24503eeadc01a3",
+  "estimate": {
+    "usd": 0.0,
+    "currency": "USD",
+    "pricesVersion": "2026-10-06",
+    "items": [],
+    "basis": "subscription quota call: no per-call USD price; counted by call caps"
+  },
+  "consent": {
+    "provider": "xai",
+    "model": "grok-image_to_video",
+    "calls": 1,
+    "estimateUsd": 0.0,
+    "route": "grok-acp",
+    "quota": true,
+    "account": "the user's own Grok sign-in",
+    "note": "uses the subscription quota of that sign-in, never API credit"
+  },
+  "durationRequested": 6,
+  "durationUsed": 6,
+  "lastFrameUsed": false,
+  "execution": "execute",
+  "status": "done",
+  "outputDir": "../../set/actions/idle/takes/t01/media",
+  "receipt": {
+    "startedAt": "2026-12-03T19:49:57.974Z",
+    "submittedAt": "2026-12-03T19:49:57.979Z",
+    "completedAt": "2026-12-03T19:50:27.538Z",
+    "wallMs": 29564,
+    "providerMs": 26984,
+    "attempt": 1,
+    "purpose": "route_media video",
+    "toolVersion": "cli_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "../..",
+    "reservationId": "cf24c49ac88c42dfbc8f8b87843f54e0",
+    "status": "done"
+  },
+  "cliRun": {
+    "tool": "grok",
+    "runId": "01e4c903e6084445b4db5ca21cb16ea6",
+    "cwd": "<tmp>/forge-cli-01e4c903e608-bc003791",
+    "startedAt": "2026-12-03T19:49:57.974Z",
+    "version": "1.0.70",
+    "versionText": "grok 1.0.70 (f50904eaee6c) [stable]",
+    "recipe": "grok-acp-video/1",
+    "home": "GROK_HOME",
+    "verifiedBefore": false,
+    "sessionId": "01a23d74-de69-72e0-a619-28da2eadb08e",
+    "sourceRel": "*/01a23d74-de69-72e0-a619-28da2eadb08e/videos/1.mp4"
+  },
+  "adoption": {
+    "method": "native-run-folder",
+    "source": "GROK_HOME/sessions/*/01a23d74-de69-72e0-a619-28da2eadb08e/videos/1.mp4",
+    "sourceSha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920",
+    "sourceMtime": "2026-12-03T19:50:20Z",
+    "freshAfter": "2026-12-03T19:49:57.981Z",
+    "checks": [
+      "inside the CLI's own folder for this run",
+      "no symlink or junction",
+      "regular file of a sane size",
+      "newer than the run",
+      "magic bytes",
+      "MP4 container header",
+      "exactly one output",
+      "exclusive copy with matching sha256"
+    ]
+  },
+  "artifact": {
+    "path": "../../set/actions/idle/takes/t01/media/generated.mp4",
+    "sha256": "afdce61a95806eb62f102de03d35330fa92df32667087a1b5d95b1f1d16cf920",
+    "bytes": 1338360,
+    "format": "MP4"
+  }
+}

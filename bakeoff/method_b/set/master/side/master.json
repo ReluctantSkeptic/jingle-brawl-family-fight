@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "0.6.0"
+  },
+  "created": "2026-12-03T19:49:29.317Z",
+  "name": "roman",
+  "subject": "Roman, a tall adult man, full body",
+  "identity_recap": "Roman, a tall adult man, full body (Roman from the Jingle Brawl family fighting game: compact chibi game-sprite proportions (big head, short body), short dark hair, short dark beard, warm skin, black t-shirt, grey-blue jeans, black and white sneakers; thick dark outline, flat cel shading)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      315,
+      138,
+      709,
+      926
+    ],
+    "anchor": [
+      512.0,
+      926.0
+    ],
+    "opaque_area_px": 174496,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "793e2fc2fde82c74c66663e872efe5aa3e13cd6e7db4a56c6d447fbb3d5b75ef",
+      "bytes": 288325,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "34f0ac3ae1ebf7606cc68d0544af7ce2f2239e076ced2969f1a1b88d852c7cd8",
+      "bytes": 333155,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469",
+      "bytes": 1341853,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "b351f633aba5f672b1a51197edaac1322c71bed6f2edb10f22a9c6dd2027a371",
+      "bytes": 1376
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "5a6f326cca7db929287df9ffa57c9b9c09731abde5db3187deb6e7b73da40bc4",
+      "bytes": 1985
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../roman_ref_x4.png",
+      "sha256": "91f22b16a3e165874b2dd375f003edfafa4a12594a44779c56c74e1557130cc4",
+      "bytes": 104458,
+      "what": "three in-game sprite frames of this exact character (run, run, jab), 4x nearest-neighbour"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      378,
+      147,
+      851,
+      1096
+    ],
+    "crop_box": [
+      372,
+      141,
+      857,
+      1102
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8303477344573235,
+    "offset": [
+      1.751317175974748,
+      15.938883034773454
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2370,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../master_gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "28dc1abc3b2645b448f02f83976cf1ec75af4c6127dadee4d0f6703c3a611469",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": false
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        3.0,
+        251.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.837542511491139,
+      "distance_from_declared": 5.83
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.01869393782302025,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 254628
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}
