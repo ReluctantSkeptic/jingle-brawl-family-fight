@@ -1,7 +1,9 @@
 // Host-side fight simulation + rendering (simple Street Fighter-style team brawl).
 import { BY_ID, TEAMS, MOVES } from "./roster.js";
 import * as fx from "./fx.js";
-import { sfx } from "./audio.js";
+import { sfx as liveSfx, playMusic } from "./audio.js";
+// The attract demo plays under the title theme, so it stays quiet.
+const quietSfx = new Proxy({}, { get: () => () => {} });
 import { fightAtlas, facingRows, attackFrame, drawFightFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
 
 import { HouseBackdrop } from "./stages.js";
@@ -37,6 +39,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export class Game {
   constructor(canvas, images, hooks = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
+    this.sfx = hooks.demo ? quietSfx : liveSfx;
     this.fighters = []; this.ents = []; this.parts = []; this.pops = [];
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
     this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop();
@@ -69,7 +72,8 @@ export class Game {
       });
     }));
     this.finishReason = null;
-    this.timer = this.hooks.demo ? 12 : ROUND_TIME; this.phase = "intro"; this.introT = ROUND_INTRO;
+    this.timer = this.hooks.demo ? 12 : ROUND_TIME; this.phase = "intro"; this.introT = ROUND_INTRO; this.lastTick = null;
+    this.sfx.round(); if (!this.hooks.demo) playMusic("fight");
   }
 
   get(pid) { return this.fighters.find((f) => f.pid === pid); }
@@ -102,7 +106,7 @@ export class Game {
   jump(pid) {
     const f = this.get(pid);
     if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
-    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; sfx.jump(); }
+    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.sfx.jump(); }
   }
 
   // Hold the body actually available on the first cel, including the no-art dummy.
@@ -142,7 +146,7 @@ export class Game {
     // the visible startup, strike envelope and recovery must use one set of art.
     f.atk = { move, m, t: 0, hit: new Set(), ...this.captureArt(f) };
     f.chainN = chained ? f.chainN + 1 : 1; f.chainBuffer = null; f.chainQueue = null;
-    sfx.whoosh();
+    this.sfx.whoosh();
   }
 
   enemies(f) { return this.fighters.filter((o) => o.team !== f.team && !o.ko); }
@@ -193,18 +197,19 @@ export class Game {
       const shown = this.combos.find((c) => c.target === target);
       const entry = { target, team, n: combo.n, dmg: combo.dmg, t: 0, praise: PRAISE[Math.min(PRAISE.length - 1, combo.n)] || "" };
       if (shown) Object.assign(shown, entry); else this.combos.push(entry);
+      this.sfx.combo(combo.n);
       this.hooks.onCombo?.(src?.dummy ? null : src?.pid, combo.n, combo.dmg, target.dummy ? null : target.pid);
       if (combo.n >= 3) this.shake = Math.max(this.shake, 5 + combo.n);
     }
     if (capped) this.parts.push({ type: "ring", x: px, y: py, t: 0, life: 0.35 });
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
-    sfx.hit(heavy || dmg >= 9);
+    this.sfx.hit(heavy || dmg >= 9, dmg);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
     if (target.hp <= 0) {
       target.ko = true; target.koT = 0; target.vy = -900; target.vx = Math.sign(kbx || 1) * 600; target.mode = null;
       if (src) src.kos++;
       this.pops.push({ text: "K.O.!", x: target.x, y: target.y - 260, t: 0, color: "#ffd23f", big: true });
-      this.shake = 20; this.whiteout = 0.22; sfx.ko();
+      this.shake = 20; this.whiteout = 0.22; this.sfx.ko();
       if (!this.reduceStageMotion()) { this.slowmo = 0.95; this.koFocus = { x: target.x, y: target.y - 120 }; }
     }
     return true;
@@ -237,7 +242,7 @@ export class Game {
     f.meter = 0;
     f.specialArt = this.captureArt(f);
     this.flash = { f, char: f.char, name: f.name, t: 0, dur: 0.85 }; f.spPoseT = SPECIAL_RELEASE;
-    sfx.jingle();
+    this.sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -342,11 +347,12 @@ export class Game {
       if (this.flash.t >= this.flash.dur) { const { f, char } = this.flash; this.flash = null; if (!f.ko) this.doSpecial(f, char); }
       return;
     }
-    if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; sfx.bell(); } return; }
+    if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
     if (this.phase === "over") { this.overT -= dt; this.physics(dt, true); return; }
     if (this.phase !== "fight") { this.animOnly(dt); return; }
 
     this.timer -= dt;
+    { const sec = Math.ceil(this.timer); if (sec <= 10 && sec > 0 && sec !== this.lastTick) { this.lastTick = sec; this.sfx.timer(sec <= 5); } }
     this.pending = this.pending.filter(event => {
       event.remaining -= dt;
       if (event.remaining > 0) return true;
@@ -374,7 +380,7 @@ export class Game {
     if (this.phase !== "fight") return;
     this.phase = "over"; this.overT = 6; this.winner = win; this.finishReason = reason;
     if (win >= 0) this.score[win]++;
-    sfx.win();
+    this.sfx.win();
     this.hooks.onRoundEnd && this.hooks.onRoundEnd(win);
   }
 
@@ -385,12 +391,14 @@ export class Game {
       if (this.time < f.hitStopUntil) continue;
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
+      if (f.meter < 100) f.spCue = false;
+      else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
       if (f.ko) { f.koT += dt; }
       // special modes
       if (f.mode) {
         const m = f.mode; m.t += dt;
         if (m.type === "rodeo") { f.vx = f.face * 1500; f.vy = 0; if (m.t > m.dur || f.x <= LEFT || f.x >= RIGHT) { f.mode = null; f.vx = 0; } }
-        else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); sfx.hit(true); } }
+        else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); this.sfx.hit(true); } }
         else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
       }
       // movement
