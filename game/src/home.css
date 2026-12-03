@@ -226,7 +226,8 @@
 .ts[data-orient="port"] .ts-back { top: 885px; left: 50%; transform: translateX(-50%); height: 48px; padding: 0 33px; }
 .ts[data-orient="port"] .ts-join .ts-h { top: 105px; }
 .ts[data-orient="port"] .ts-joinform { top: 195px; }
-.ts[data-orient="port"] .ts-slot { width: 99px; height: 120px; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 68px; line-height: 1; }
+.ts[data-orient="port"] .ts-slot { width: 108px; height: 132px; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 82px; line-height: 1; }
+.ts[data-orient="port"] .ts-slot.is-on::after { margin-top: 66px; }
 .ts[data-orient="port"] .ts-slots { gap: 15px; }
 .ts[data-orient="port"] .ts-go { height: 66px; padding: 0 45px; }
 .ts[data-orient="port"] .ts-go b { font-family: "Jersey 25", "Jersey 10", monospace; font-size: 41px; line-height: 1; }

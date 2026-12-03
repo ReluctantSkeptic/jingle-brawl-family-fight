@@ -325,11 +325,12 @@
 .pad-logo { display: block; width: 255px; height: 126px; margin: 0 auto; opacity: .9; filter: drop-shadow(0 2px 0 #0e061e); }
 .pad-grill { position: absolute; top: 51px; width: 66px; height: 39px; background: repeating-linear-gradient(-35deg, #0e061e 0 2px, transparent 2px 9px); opacity: .9; }
 .pad-grill:first-of-type { left: 27px; } .pad-grill:last-of-type { right: 27px; }
-.arc[data-orient="port"] .pad-b { --b: 114px; }
-.arc[data-orient="port"] .pad-l { left: 21px; bottom: 81px; } .arc[data-orient="port"] .pad-r { left: 144px; bottom: 81px; } .arc[data-orient="port"] .pad-j { --b: 96px; left: 88px; bottom: 204px; }
-.arc[data-orient="port"] .pad-lp { right: 138px; bottom: 204px; } .arc[data-orient="port"] .pad-hp { right: 21px; bottom: 216px; }
-.arc[data-orient="port"] .pad-lk { right: 138px; bottom: 81px; } .arc[data-orient="port"] .pad-hk { right: 21px; bottom: 93px; }
-.arc[data-orient="port"] .pad-sp { --b: 120px; right: 81px; bottom: 333px; }
+/* Portrait: the large button sheet at its native 112px cell (no resampling). */
+.arc[data-orient="port"] .pad-b { --b: 112px; background-image: url(/img/ui/px/pad_buttons_lg.png); }
+.arc[data-orient="port"] .pad-l { left: 21px; bottom: 81px; } .arc[data-orient="port"] .pad-r { left: 147px; bottom: 81px; } .arc[data-orient="port"] .pad-j { left: 84px; bottom: 207px; }
+.arc[data-orient="port"] .pad-lp { right: 138px; bottom: 207px; } .arc[data-orient="port"] .pad-hp { right: 18px; bottom: 219px; }
+.arc[data-orient="port"] .pad-lk { right: 138px; bottom: 81px; } .arc[data-orient="port"] .pad-hk { right: 18px; bottom: 93px; }
+.arc[data-orient="port"] .pad-sp { --b: 112px; right: 78px; bottom: 339px; }
 .arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
 .arc[data-orient="port"] .pad-sp b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
 
