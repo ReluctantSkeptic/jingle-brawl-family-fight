@@ -198,6 +198,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   // ------------------------------------------------------------------ board
   const snow = new PixelSnow($('.arc-snow'), { count: 60 });
   const hudDraw = new ArcadeHud(hudCv);
+  onBoardScale((bs) => { hudDraw.resize(bs.k); if (arc.dataset.screen === 'fight') syncHud(0); });
   const board = mountBoard(arc, { onChange: (o, w, h) => { snow.resize(w, h); hudDraw.layout(o); if (arc.dataset.screen === 'select') requestAnimationFrame(() => moveCursor(cursor, { sound: false })); } });
   pixelBackdrop($('.arc-backdrop'), "/img/stage.webp", { dark: 0.55 });
   new PixelRays($('.arc-rays'), { size: 420, n: 22, alpha: 1 });
