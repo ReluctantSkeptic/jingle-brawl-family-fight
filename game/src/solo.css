@@ -185,7 +185,7 @@
   background: rgba(14,6,30,.7); box-shadow: 0 0 0 1px #6a5cc8; opacity: .8; }
 .arc-pausebtn i { width: 4px; height: 12px; background: #fff; }
 .arc[data-touch="0"] .arc-pausebtn { display: none; }
-.arc-legend { position: absolute; left: 0; right: 0; bottom: 27px; margin: 0; display: none; justify-content: center; gap: 15px; z-index: 12; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; pointer-events: none; }
+.arc-legend { position: absolute; left: 0; right: 0; bottom: 48px; margin: 0; display: none; justify-content: center; gap: 15px; z-index: 12; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; pointer-events: none; }
 .arc-legend span { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; background: rgba(14,6,30,.75); }
 .arc-legend b { font-weight: normal; margin-left: 2px; }
 .arc.is-first[data-touch="0"] .arc-legend { display: flex; animation: arc-legend 7s steps(1) forwards; }
@@ -331,6 +331,8 @@
 .arc[data-orient="port"] .pad-lp { right: 138px; bottom: 207px; } .arc[data-orient="port"] .pad-hp { right: 18px; bottom: 219px; }
 .arc[data-orient="port"] .pad-lk { right: 138px; bottom: 81px; } .arc[data-orient="port"] .pad-hk { right: 18px; bottom: 93px; }
 .arc[data-orient="port"] .pad-sp { --b: 112px; right: 78px; bottom: 339px; }
+.arc[data-orient="port"] .pad-b b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -17px; }
+.arc[data-orient="port"] .pad-b.pressed b { margin-top: -12px; }
 .arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
 .arc[data-orient="port"] .pad-sp b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
 
