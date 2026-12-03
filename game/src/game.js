@@ -35,6 +35,13 @@ const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Body spacing (see NOTES-overlap.md). Grounded fighters keep their centres at least
+// 2 * BODY_HALF = 108 px apart, roughly where guard fists meet. The shortest authored
+// normal (light kick, ~113 px with normalImpact's 56 px allowance) still reaches; a test
+// enforces that for every sheet.
+export const BODY_HALF = 54;
+const PUSH_SPEED = 1500;   // max separation per second, so a landing on top eases apart instead of snapping
+const PUSH_AIR = 60;       // a fighter higher than this above the floor passes over the other
 
 export class Game {
   constructor(canvas, images, hooks = {}) {
@@ -45,7 +52,7 @@ export class Game {
     this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop();
     this.reduceStageMotion = () => false;
     this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
-    this.score = [0, 0]; this.round = 0;
+    this.score = [0, 0]; this.round = 0; this.actSeq = 0;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     // Game feel: a camera that tracks and zooms a little, KO slow motion, impact frames.
     this.cam = { x: W / 2, z: 1 }; this.slowmo = 0; this.impact = 0; this.koFocus = null; this.camera = true;
@@ -68,7 +75,7 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, actT: 0, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
     this.finishReason = null;
@@ -85,7 +92,9 @@ export class Game {
 
   setInput(pid, k) {
     const f = this.get(pid); if (!f) return;
+    const was = axis(f.input);
     f.input = { l: !!k.l, r: !!k.r };
+    if (axis(f.input) && axis(f.input) !== was) this.acted(f);
     // The phone can deliver turn and attack between two host simulation ticks.
     // Record the requested facing immediately, but never turn an ongoing action.
     const dir = k.aim === -1 || k.aim === 1 ? k.aim : axis(f.input);
@@ -93,6 +102,14 @@ export class Game {
       this.aim(f, dir);
       f.spPoseT = 0;
     }
+  }
+
+  // Draw order: whoever moved, jumped, attacked or landed a hit most recently draws on top.
+  acted(f) { f.actT = ++this.actSeq; }
+  drawOrder() {
+    // KO'd bodies lie underneath; otherwise oldest action first, newest last (on top).
+    // Array.prototype.sort is stable, so untouched fighters keep their roster order.
+    return this.fighters.slice().sort((a, b) => a.ko !== b.ko ? (a.ko ? -1 : 1) : (a.actT || 0) - (b.actT || 0));
   }
 
   aim(f, dir) {
@@ -106,7 +123,7 @@ export class Game {
   jump(pid) {
     const f = this.get(pid);
     if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
-    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.sfx.jump(); }
+    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.acted(f); this.sfx.jump(); }
   }
 
   // Hold the body actually available on the first cel, including the no-art dummy.
@@ -139,6 +156,7 @@ export class Game {
     if (move === "sp" ? f.meter < 100 : !Object.hasOwn(MOVES, move)) return;
     const dir = queuedFace || axis(f.input);
     if (dir) this.aim(f, dir);
+    this.acted(f);
     if (move === "sp") { this.special(f); return; }
     const m = MOVES[move];
     f.spPoseT = 0;
@@ -176,7 +194,7 @@ export class Game {
     if (capped) target.inv = Math.max(target.inv, 0.75);
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
-    if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; }
+    if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; this.acted(src); }
     const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
     if (direction) {
       const until = this.time + (capped || target.hp <= 0 ? HIT_STOP.finish : heavy ? HIT_STOP.heavy : HIT_STOP.light);
@@ -483,6 +501,30 @@ export class Game {
       else if (Math.abs(f.vx) > 60 && !f.atk) f.anim = f.vx > 0 ? "runR" : "runL";
       else f.anim = "idle";
     }
+    this.separate(dt);
+  }
+
+  // Soft body separation. Pairs of grounded, non-KO fighters outside special modes are
+  // pushed apart to 2 * BODY_HALF, by at most PUSH_SPEED * dt per tick. The push is split
+  // evenly (so walking into someone shoves them at half speed), except that an attacker
+  // stays planted and a fighter pinned at a wall does not move: the other one yields.
+  // Anyone more than PUSH_AIR above the floor is skipped, so jumping over still works.
+  separate(dt) {
+    const live = this.fighters.filter((f) => !f.ko && !f.mode && f.y >= GROUND - PUSH_AIR);
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j], dx = b.x - a.x;
+      const overlap = 2 * BODY_HALF - Math.abs(dx);
+      if (overlap <= 0) continue;
+      const side = Math.sign(dx) || a.face || 1;           // b ends up on this side of a
+      let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
+      if (!wa && !wb) wa = wb = 1;
+      if ((side > 0 && a.x <= LEFT) || (side < 0 && a.x >= RIGHT)) wa = 0;
+      if ((side > 0 && b.x >= RIGHT) || (side < 0 && b.x <= LEFT)) wb = 0;
+      if (!wa && !wb) wa = wb = 1;
+      const amt = Math.min(overlap, PUSH_SPEED * dt);
+      a.x = clamp(a.x - side * amt * wa / (wa + wb), LEFT, RIGHT);
+      b.x = clamp(b.x + side * amt * wb / (wa + wb), LEFT, RIGHT);
+    }
   }
 
   updateEnts(dt) {
@@ -553,8 +595,7 @@ export class Game {
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
     for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree") this.drawEnt(e);
-    const order = this.fighters.slice().sort((a, b) => (a.ko === b.ko ? 0 : a.ko ? -1 : 1));
-    for (const f of order) this.drawFighter(f);
+    for (const f of this.drawOrder()) this.drawFighter(f);
     for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree") this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
