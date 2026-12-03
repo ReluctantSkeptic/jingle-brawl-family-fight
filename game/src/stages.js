@@ -4,6 +4,8 @@ export const STAGES = [
   { id: "village", label: "Winter Village", url: "/img/stage.webp" },
   { id: "holiday-house", label: "Holiday House", native: true, url: "/img/stages/holiday-house.hpx" },
 ];
+// The Holiday House is the default arena; the village stays the decode fallback (STAGES[0]).
+export const DEFAULT_STAGE = STAGES.findIndex(s => s.id === "holiday-house");
 export const HOUSE_W = 1376, HOUSE_H = 768;
 const HZ=16, PERIOD=24, TAU=Math.PI*2, LIMIT=7;
 const mod=(x,n)=>((x%n)+n)%n;

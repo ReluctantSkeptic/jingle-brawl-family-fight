@@ -26,7 +26,6 @@ with sync_playwright() as pw:
     p2 = page(320,568,True)
     tv.goto(BASE + "/#family"); tv.locator("#host-stasyuk").click(); tv.wait_for_url("**/host/*")
     url=tv.url.replace("/host/","/join/")
-    tv.locator("#stagePick").click()
     tv.locator("#seriesMode").click()
     expect(tv.locator("#seriesMode")).to_have_attribute("aria-pressed","true")
     p1.goto(url); choose(p1,"ares",0)

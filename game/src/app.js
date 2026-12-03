@@ -4,10 +4,10 @@ import { mountHome } from "./home.js";
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
 import { Game, W, H } from "./game.js";
-import { STAGES } from "./stages.js";
+import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
 import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
-import { unlockAudio, playMenuSound } from "./audio.js";
+import { unlockAudio, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
 import { PICKER_PALETTE } from "./pickerPalette.js";
 import {
   portraitUrl, prefetchAtlas,
@@ -56,6 +56,10 @@ async function startHost(familyId) {
 // --------------------------------------------------------------------------- landing
 function landing() {
   mountHome({ root: app, startHost, sound: playMenuSound, loadFighter: preloadFighter });
+  app.querySelector(".ts-press")?.addEventListener("click", () => sfx.coin());
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, unlockAudio, { capture: true });
+  playMusic("title"); // begins after the first gesture
+  mountMuteToggle();
 }
 
 async function loadFamily(code) {
@@ -216,8 +220,8 @@ async function host(code) {
 
   const cols = ROSTER.length <= 15 ? 5 : 6;
   const stageKey = `jb.arena.${code}`;
-  let stageIndex = 0;
-  try { stageIndex = Math.max(0, STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey))); }
+  let stageIndex = DEFAULT_STAGE;
+  try { const stored = STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey)); if (stored >= 0) stageIndex = stored; }
   catch { /* stage selection is usable without session storage */ }
   app.innerHTML = `
   <div class="host">
@@ -369,7 +373,7 @@ async function host(code) {
         if (m.cue === "focus" && m.t === "focus" && oldChar !== p.char) playMenuSound("focus");
         if (m.cue === "confirm" && p.ready && (!wasReady || oldTeam !== p.team || oldChar !== p.char)) {
           p.readyUntil = performance.now() + 720;
-          playMenuSound("confirm");
+          sfx.lock();
         }
       }
       renderLobby(); broadcast(); return;
@@ -475,7 +479,7 @@ async function host(code) {
     const signature = (roster) => JSON.stringify(roster.map(p => [p.pid, p.char, p.team]));
     const requested = signature(list), ids = [...new Set(list.map(p => p.char))];
     const stage = STAGES[stageIndex], backdrop = loadStage(stage);
-    starting = true; renderLobby();
+    starting = true; renderLobby(); sfx.vs();
     let timeout;
     try {
       // Drawing and contact use the same decoded sheet from the very first frame.
@@ -504,7 +508,7 @@ async function host(code) {
     // restarts the interrupted round, never its score or the old seat consent.
     if (firstToTwo) saveBreak(true);
     else { try { sessionStorage.removeItem(breakKey); } catch {} }
-    $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden");
+    $("#lobby").classList.add("hidden"); $("#arena").classList.remove("hidden"); showMuteToggle(false);
     last = performance.now(); acc = 0;
     frame = requestAnimationFrame(loop);
     stateTimer = setInterval(() => broadcast(true), 150);
@@ -518,6 +522,7 @@ async function host(code) {
       if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
     }
     $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
+    playMusic("select"); showMuteToggle(true);
     renderLobby(); broadcast();
   }
   $("#stagePick").onclick = (e) => {
@@ -538,7 +543,8 @@ async function host(code) {
   };
   $("#start").onclick = (e) => { playMenuSound("confirm", e); startFight(); };
   $("#fs").onclick = (e) => { playMenuSound("tap", e); document.documentElement.requestFullscreen?.().catch(() => {}); };
-  document.addEventListener("click", unlockAudio, { capture: true });
+  for (const type of ["click", "pointerdown", "keydown"]) document.addEventListener(type, unlockAudio, { capture: true });
+  playMusic("select"); mountMuteToggle();
 
   function fit() {
     const s = Math.min(innerWidth / W, innerHeight / H);
@@ -558,6 +564,7 @@ async function host(code) {
 
 // --------------------------------------------------------------------------- phone
 async function phone(code) {
+  silenceDevice(); // phones are controllers: no audio at all
   document.body.className = "page-phone";
   app.innerHTML = `${SNOW}<main class="phone-pick"><h1 class="logo tiny"><span>Jingle</span><span>Brawl</span></h1><p class="room">Opening room <b>${code}</b>…</p></main>`;
   const familyId = await loadFamily(code);
