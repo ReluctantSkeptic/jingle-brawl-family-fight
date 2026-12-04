@@ -525,6 +525,35 @@ export class Game {
       a.x = clamp(a.x - side * amt * wa / (wa + wb), LEFT, RIGHT);
       b.x = clamp(b.x + side * amt * wb / (wa + wb), LEFT, RIGHT);
     }
+    // Three or more on the floor (arcade 2v2, party): two walkers pushing a pair from
+    // both sides close faster than the capped push separates, so the middle pair would
+    // sink into each other and pass through. Hold every pair at no deeper than it was
+    // last tick (and never closer than 2 * BODY_HALF once apart). Easing apart after a
+    // landing keeps the speed cap; a 1v1 never reaches this.
+    if (live.length > 2 && live.every((f) => f.sepX !== undefined)) {
+      // A 1-D chain in last tick's left-to-right order; alternate sweeps converge fast.
+      const row = live.slice().sort((p, q) => p.sepX - q.sepX);
+      const hold = (a, b) => {
+        const was = b.sepX - a.sepX, need = was >= 2 * BODY_HALF - 2 ? 2 * BODY_HALF : was;
+        const overlap = need - (b.x - a.x);
+        if (overlap <= 0.01) return false;
+        let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
+        if (!wa && !wb) wa = wb = 1;
+        if (a.x <= LEFT) wa = 0;
+        if (b.x >= RIGHT) wb = 0;
+        if (!wa && !wb) wa = wb = 1;
+        a.x = clamp(a.x - overlap * wa / (wa + wb), LEFT, RIGHT);
+        b.x = clamp(b.x + overlap * wb / (wa + wb), LEFT, RIGHT);
+        return true;
+      };
+      for (let pass = 0; pass < 12; pass++) {
+        let moved = false;
+        if (pass % 2 === 0) { for (let k = 1; k < row.length; k++) moved = hold(row[k - 1], row[k]) || moved; }
+        else { for (let k = row.length - 1; k > 0; k--) moved = hold(row[k - 1], row[k]) || moved; }
+        if (!moved) break;
+      }
+    }
+    for (const f of this.fighters) f.sepX = f.x;
   }
 
   updateEnts(dt) {

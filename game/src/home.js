@@ -6,6 +6,7 @@
 import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
+import { PadTracker, BTN } from "./gamepad.js";
 import { mountDemo } from "./demo.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI, fitCanvas } from "./pixelkit.js";
 
@@ -16,7 +17,7 @@ const ATTRACT_AFTER = 15000, ATTRACT_FOR = 17500;
 
 const MENU = [
   { key: "family", label: "Family Battle", aria: "Family Battle", tag: "2-8P", pose: "wave" },
-  { key: "arcade", label: "Arcade", aria: "Arcade 1P", tag: "1P", href: "/solo?arcade", pose: "hp" },
+  { key: "arcade", label: "Arcade", aria: "Arcade 1P", tag: "1-4P", href: "/solo?arcade", pose: "hp" },
   { key: "demo", label: "Demo", aria: "Demo", tag: "CPU", href: "/demo", pose: "hk" },
   { key: "join", label: "Join", aria: "Join with Code", tag: "PHONE", pose: "jump" },
   { key: "howto", label: "How to Play", aria: "How to Play", tag: "?", pose: "lp", small: true },
@@ -317,6 +318,25 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       fams[(i + 1) % fams.length].focus({ preventScroll: true }); sound("focus", e);
     }
   });
+  // ---------------------------------------------------------------- gamepads
+  // A controller can walk the menu: d-pad / stick = arrows, A or START = choose, B = back.
+  const pads = new PadTracker();
+  const padKey = (key) => dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  const padLoop = (now) => {
+    if (!ts.isConnected) return;
+    let list = [];
+    try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { list = []; }
+    for (const e of pads.poll(list, now / 1000)) {
+      if (e.type === "nav") padKey({ up: "ArrowUp", down: "ArrowDown", l: "ArrowLeft", r: "ArrowRight" }[e.dir]);
+      else if (e.type === "down" && (e.button === BTN.A || e.button === BTN.START)) {
+        const el = document.activeElement;
+        if (view === "title") padKey("Enter");
+        else if (el && ts.contains(el) && el.matches("a, button")) el.click();
+      } else if (e.type === "down" && (e.button === BTN.B || e.button === BTN.BACK)) padKey("Escape");
+    }
+    requestAnimationFrame(padLoop);
+  };
+  requestAnimationFrame(padLoop);
   ts.addEventListener("scroll", () => { ts.scrollTop = ts.scrollLeft = 0; });
   addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) show(h, { instant: !motionOK() }); });
   addEventListener("resize", () => placeCursor(menuItems.find((m) => m.classList.contains("is-sel"))));

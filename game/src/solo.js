@@ -1,5 +1,7 @@
-// ARCADE 1P: title -> select -> VS -> best of 3 -> next CPU (5-fighter ladder)
-// or continue -> ending card. Runs fully client side; uses the shared engine.
+// ARCADE: title -> select -> VS -> best of 3 -> next CPU (5-fighter ladder)
+// or continue -> ending card. With 2-4 local players (keyboard and/or gamepads,
+// see gamepad.js) select locks everyone in and it is a local versus match instead:
+// 1P+3P Team Candy Cane vs 2P+4P Team Evergreen (3 players get a CPU partner). Runs fully client side; uses the shared engine.
 // The whole front end sits on the fixed arcade board (pixelkit.js): 960x540,
 // or 540x960 on portrait phones, scaled as one piece.
 import { directionInput } from "./directionInput.js";
@@ -9,6 +11,8 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
+import { PadTracker, Seats, MAX_PLAYERS, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, seatPid, seatTeam, versusLineup } from "./gamepad.js";
+import { TEAMS } from "./roster.js";
 import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle } from "./audio.js";
 
 const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
@@ -82,6 +86,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <canvas class="arc-tspr arc-tspr-l" aria-hidden="true"></canvas><canvas class="arc-tspr arc-tspr-r" aria-hidden="true"></canvas>
       <h1 class="arc-logo" aria-label="Jingle Brawl Arcade Mode">${img("logo", "arc-logo-img")}<span class="arc-mode" aria-hidden="true">ARCADE MODE</span></h1>
       <button type="button" class="arc-press" data-act="start"><span class="px-blink">${coarse ? "TAP TO START" : "PRESS START"}</span></button>
+      <p class="arc-padhint" aria-label="1 to 4 players: press A or Start on a controller to join">1-4 PLAYERS · CONTROLLERS: PRESS ${glyph("A", "pad")} OR ${glyph("START", "pad")}</p>
       <a class="arc-home px-plate" href="/#menu"><b>◀</b> MENU</a>
       <p class="arc-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     </section>
@@ -110,6 +115,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <p class="sel-stage" aria-hidden="true"><i>STAGE</i><b class="px-jy">${esc(STAGES[DEFAULT_STAGE].label)}</b></p>
       <button type="button" class="sel-go px-plate is-red" data-act="confirm" aria-label="Fight!"><b class="px-jy">FIGHT!</b></button>
       ${coarse ? "" : prompts([["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["ESC", "BACK"]])}
+      <ol class="sel-join" aria-label="Players" aria-live="polite">${Array.from({ length: MAX_PLAYERS }, (_, i) => `<li class="sel-seat" data-seat="${i}"><i>${i + 1}P</i><b></b><span></span></li>`).join("")}</ol>
       <i class="sel-lock" aria-hidden="true"></i>
     </section>
 
@@ -137,6 +143,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <div class="arc-callouts px-sr" aria-live="assertive"></div>
       <button type="button" class="arc-pausebtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
       <p class="arc-legend" aria-hidden="true">${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"]].map(([g, t]) => `<span>${g.split(" ").map((x) => glyph(x)).join("")}<b>${t}</b></span>`).join("")}</p>
+      <p class="arc-legend arc-legend-pad" aria-hidden="true">${PAD_LEGEND.map(([g, t]) => `<span>${g.split(" ").map((x) => glyph(x, "pad")).join("")}<b>${t}</b></span>`).join("")}</p>
       <div class="arc-pad" aria-label="Game controls">
         <div class="pad-face" aria-hidden="true">${img("logo", "pad-logo")}<i class="pad-grill"></i><i class="pad-grill"></i></div>
         <div class="pad-move">
@@ -169,7 +176,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
     <section class="arc-screen arc-results" aria-labelledby="res-h">
       <i class="res-bg px-stripes" aria-hidden="true"></i>
-      <h2 id="res-h" class="res-h"><img alt="Arcade Clear!" draggable="false"></h2>
+      <h2 id="res-h" class="res-h"><img alt="Arcade Clear!" draggable="false"><b class="res-vs px-jy"></b></h2>
       <div class="res-hero" aria-hidden="true"><i class="res-spot"></i><canvas></canvas><p class="res-who"><b class="px-jy"></b><span></span></p></div>
       <div class="res-rank" aria-label="Rank"><span>RANK</span><img alt="" draggable="false"></div>
       <dl class="res-stats"></dl>
@@ -218,7 +225,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   class SoloGame extends Game {
     // The pixel HUD owns the K.O. call; keep the engine's comic pops (POW!, BONK!) but not a second K.O.
     hurt(...a) { const r = super.hurt(...a); this.pops = this.pops.filter((p) => p.text !== "K.O.!"); return r; }
-    drawHud() {} drawTag() {} drawResult() {} drawCombos() {}
+    // 1P and 2P use the pixel HUD; 3-4 fighters use the party team bars and name tags.
+    drawHud() { if (this.party) super.drawHud(); }
+    drawTag(...a) { if (this.party) super.drawTag(...a); }
+    drawResult() {} drawCombos() {}
     drawBanner() {} drawVersus() {}
   }
   const art = { sprites: {}, poses: {}, faces: {}, stage: null };
@@ -226,8 +236,15 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   let villageReady = village.decode().then(() => true).catch(() => false), stageRetry = 0;
   const stats = { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, started: 0, cleared: false, continues: 0 };
   let player = null, ladder = [], stage = 0;
+  // Local players. mode "ladder" = 1P vs the CPU ladder; "versus" = 2-4 players.
+  const seats = new Seats(MAX_PLAYERS), padT = new PadTracker();
+  let mode = 'ladder', lineup = [], rematches = 0, challenger = false, vsToken = 0;
+  const seatSel = []; // seats 1-3 on select: { cursor, locked, char }; seat 0 uses cursor / p0Locked / p0Char
+  let p0Locked = false, p0Char = null, p2Shown;
+  const sideOf = (pid) => game.get(pid)?.team ?? -1;
   const hooks = {
-    onCombo: (pid, n) => { const side = pid === 'human' ? 0 : pid === 'cpu' ? 1 : -1; if (side >= 0) hudDraw.combo(side, n); if (pid === 'human') stats.best = Math.max(stats.best, n); },
+    onCombo: (pid, n) => { const side = sideOf(pid); if (side >= 0) hudDraw.combo(side, n); if (pid === 'human' || (mode === 'versus' && pid !== 'cpu')) stats.best = Math.max(stats.best, n); },
+    matchTarget: () => WINS,
     onSpecial: (f) => { if (f.pid === 'human') stats.specials++; },
     onHit: (_v, _d, _a, heavy) => { if (heavy) flash(.22); },
     onRoundEnd: (w) => roundOver(w),
@@ -294,6 +311,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (c) p1Big.set(c.id, 'idle'); else { p1Big.art = null; p1Big.draw(0); }
     if (document.activeElement !== tiles[cursor] && arc.dataset.screen === 'select') tiles[cursor].focus({ preventScroll: true });
     if (sound) playMenuSound('focus');
+    paintSeats();
   }
   function moveCpu(i) {
     cpuCursor = (i + tiles.length) % tiles.length;
@@ -311,18 +329,25 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     grid.classList.remove('is-locked'); arc.classList.remove('is-locked');
     p1Big.start(); cpuBig.start();
     selLeft = SELECT_TIME; paintTimer();
+    p0Locked = false; p0Char = null; p2Shown = undefined;
+    for (const row of seatSel) if (row) { row.locked = false; row.char = null; }
+    $('.sel-cpu .sel-badge').textContent = 'CPU';
   }
   function enterSelect({ instant = false } = {}) {
+    vsToken++;
+    for (const seat of seats.list.slice()) if (!seat.connected) dropSeat(seat.source, { paint: false });
+    if (!seats.count) seats.join('kb', { soft: true });
     const run = () => {
       prepSelect();
       setScreen('select');
       moveCursor(player ? Math.max(0, tiles.findIndex((t) => t.dataset.id === player.id)) : cursor);
-      moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length));
-      cpuRoam = setInterval(() => { if (!selectLocked) moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length)); }, 1500);
+      if (!multi()) moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length));
+      cpuRoam = setInterval(() => { if (!selectLocked && !multi()) moveCpu(Math.floor(Math.random() * SOLO_ROSTER.length)); }, 1500);
+      paintSeats();
       selTimer = setInterval(() => {
         if (selectLocked || arc.dataset.screen !== 'select' || document.hidden) return;
         selLeft--; paintTimer();
-        if (selLeft <= 0) { clearInterval(selTimer); confirmSelect(null); }
+        if (selLeft <= 0) { clearInterval(selTimer); if (multi()) { for (let i = 0; i < seats.count; i++) if (!seatLocked(i)) seatConfirm(i, null); } else confirmSelect(null); }
       }, 1000);
     };
     if (instant) run(); else wipe(arc, run);
@@ -331,6 +356,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (selectLocked || arc.dataset.screen !== 'select') return;
     if (e) unlockAudio(e);
     sfx.lock();
+    mode = 'ladder'; lineup = [];
     selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
     let c = charAt(cursor);
     if (!c) { const pool = SOLO_ROSTER.filter((x) => x.art !== 'placeholder'); c = pool[Math.floor(Math.random() * pool.length)]; moveCursor(tiles.findIndex((t) => t.dataset.id === c.id), { sound: false }); }
@@ -359,21 +385,165 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     ladder = [...pool.filter((c) => c.id !== boss.id).slice(0, LADDER - 1), boss];
   }
   tiles.forEach((t, i) => {
-    t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !selectLocked && cursor !== i) moveCursor(i); });
+    t.addEventListener('pointerenter', (e) => { const s = pointerSeat(); if (e.pointerType === 'mouse' && s >= 0 && !selectLocked && !seatLocked(s) && seatCursor(s) !== i) seatTo(s, i); });
     t.addEventListener('click', (e) => {
-      if (selectLocked) return;
-      if (cursor === i) confirmSelect(e); else moveCursor(i);
+      const s = pointerSeat();
+      if (selectLocked || s < 0 || seatLocked(s)) return;
+      if (seatCursor(s) === i) seatConfirm(s, e); else seatTo(s, i);
     });
   });
+
+  // ------------------------------------------------------------------ local players on select
+  // Keyboard, mouse and touch are one seat ("kb"); each gamepad is its own seat.
+  const multi = () => seats.count > 1;
+  const kbSeat = () => seats.indexOf('kb');
+  const pointerSeat = () => { const k = kbSeat(); return k >= 0 ? k : multi() ? -1 : 0; };
+  const seatDevice = (i) => { const src = seats.at(i)?.source; return !src ? '' : isPad(src) ? 'PAD ' + (Number(src.slice(4)) + 1) : 'KEYS'; };
+  const seatCursor = (i) => (i === 0 ? cursor : seatSel[i]?.cursor ?? 0);
+  const seatLocked = (i) => (i === 0 ? p0Locked : !!seatSel[i]?.locked);
+  const randomChar = () => { const pool = SOLO_ROSTER.filter((x) => x.art !== 'placeholder'); return pool[Math.floor(Math.random() * pool.length)]; };
+  let toastT = 0;
+  function toast(text, ms = 2200) { msg.textContent = text; clearTimeout(toastT); toastT = setTimeout(() => { if (msg.textContent === text) msg.textContent = ''; }, ms); }
+  function syncSeatSel() {
+    for (let i = 1; i < MAX_PLAYERS; i++) {
+      if (i < seats.count) seatSel[i] ||= { cursor: (cursor + i * 3) % tiles.length, locked: false, char: null };
+      else seatSel[i] = null;
+    }
+  }
+  function stepCursor(cur, dir) {
+    const n = cols();
+    const delta = { l: -1, r: 1, up: -n, down: n }[dir];
+    let i = cur + delta;
+    if (i < 0) i += Math.ceil(tiles.length / n) * n;
+    if (i >= tiles.length) i = delta > 0 && Math.abs(delta) > 1 ? i % n : i % tiles.length;
+    return Math.min(i, tiles.length - 1);
+  }
+  function seatTo(i, k, { sound = true } = {}) {
+    if (i === 0) return moveCursor(k, { sound });
+    syncSeatSel(); seatSel[i].cursor = (k + tiles.length) % tiles.length;
+    if (sound) playMenuSound('focus');
+    paintSeats();
+  }
+  function seatMove(i, dir) { if (!seatLocked(i)) seatTo(i, stepCursor(seatCursor(i), dir)); }
+  function joinSeat(source) {
+    const had = seats.has(source);
+    const i = seats.join(source);
+    if (i < 0) { toast(`${MAX_PLAYERS} PLAYERS MAX`); return -1; }
+    if (!had) { sfx.coin(); toast(`${i + 1}P JOINED`); }
+    syncSeatSel(); paintSeats();
+    return i;
+  }
+  function dropSeat(source, { paint = true } = {}) {
+    const k = seats.indexOf(source);
+    if (k < 0) return;
+    const rows = seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i), char: i === 0 ? p0Char : seatSel[i]?.char ?? null }));
+    rows.splice(k, 1);
+    seats.leave(source);
+    padArrows.get(source)?.clear();
+    for (let i = 1; i < MAX_PLAYERS; i++) seatSel[i] = rows[i] || null;
+    if (rows[0]) { p0Locked = rows[0].locked; p0Char = rows[0].char; if (k === 0) cursor = rows[0].cursor; }
+    if (!seats.count) { seats.join('kb', { soft: true }); p0Locked = false; p0Char = null; }
+    if (paint && arc.dataset.screen === 'select') { moveCursor(cursor, { sound: false }); if (!multi()) moveCpu(cpuCursor); }
+  }
+  function paintSeats() {
+    if (!tiles) return;
+    syncSeatSel();
+    const many = multi();
+    arc.classList.toggle('is-multi', many);
+    arc.classList.toggle('has-pad', seats.list.some((x) => isPad(x.source)));
+    arc.classList.toggle('has-kb', seats.has('kb') || seats.count <= 1);
+    tiles.forEach((t, k) => {
+      let mk = t.querySelector('.sel-mk');
+      const on = [];
+      for (let i = 1; i < seats.count; i++) if (seatSel[i].cursor === k) on.push(i);
+      if (!on.length) { mk?.remove(); return; }
+      if (!mk) { mk = document.createElement('span'); mk.className = 'sel-mk'; mk.setAttribute('aria-hidden', 'true'); t.append(mk); }
+      mk.dataset.seat = String(on[0] + 1);
+      mk.innerHTML = on.map((i) => `<i class="mk-p${i + 1}${seatLocked(i) ? ' is-ready' : ''}">${i + 1}P</i>`).join('');
+    });
+    $$('.sel-seat').forEach((li, i) => {
+      const seat = seats.at(i);
+      li.classList.toggle('is-on', !!seat); li.classList.toggle('is-ready', !!seat && seatLocked(i)); li.classList.toggle('is-off', !!seat && !seat.connected);
+      const c = seat ? charAt(seatCursor(i)) : null;
+      li.querySelector('b').textContent = !seat ? (seats.full ? '-' : 'PRESS A') : !seat.connected ? 'RECONNECT' : seatLocked(i) ? 'READY!' : c ? c.name : 'RANDOM';
+      li.querySelector('span').textContent = seat ? seatDevice(i) : 'TO JOIN';
+      li.title = seat ? `${i + 1}P · ${seatDevice(i)}` : `${i + 1}P · press A on a controller to join`;
+    });
+    paint2P();
+  }
+  // With 2+ players the right-hand panel shows 2P instead of the CPU.
+  function paint2P() {
+    const panel = $('.sel-cpu');
+    if (!multi()) {
+      if (p2Shown === undefined) return;
+      p2Shown = undefined;
+      panel.querySelector('.sel-badge').textContent = 'CPU';
+      panel.classList.remove('is-picked', 'is-random'); cpuBig.art = null; cpuBig.draw(0);
+      paintPlate('.sel-cpu', null); panel.querySelector('.sel-name').textContent = 'CPU'; panel.querySelector('.sel-title').textContent = `${LADDER} rivals await`;
+      return;
+    }
+    tiles.forEach((t) => t.classList.remove('is-cpu'));
+    panel.querySelector('.sel-badge').textContent = '2P';
+    panel.classList.add('is-picked');
+    const c = charAt(seatSel[1].cursor), id = c ? c.id : null;
+    panel.classList.toggle('is-random', !c);
+    if (p2Shown === id) return;
+    p2Shown = id;
+    paintPlate('.sel-cpu', c);
+    kick(panel, 'is-lock');
+    if (c) cpuBig.set(c.id, 'idle'); else { cpuBig.art = null; cpuBig.draw(0); }
+  }
+  function seatConfirm(i, e) {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    if (!multi()) return confirmSelect(e);
+    if (seatLocked(i)) return;
+    if (e) unlockAudio(e);
+    sfx.lock();
+    let c = charAt(seatCursor(i));
+    if (!c) { c = randomChar(); seatTo(i, tiles.findIndex((t) => t.dataset.id === c.id), { sound: false }); }
+    if (i === 0) { p0Locked = true; p0Char = c; kick($('.sel-p1'), 'is-lock'); p1Big.play('wave', true); }
+    else { seatSel[i].locked = true; seatSel[i].char = c; if (i === 1) cpuBig.play('wave', true); }
+    paintSeats();
+    if (seats.list.every((_, k) => seatLocked(k))) lockVersus();
+  }
+  function seatBack(i) {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    if (seatLocked(i)) {
+      if (i === 0) { p0Locked = false; p0Char = null; const c = charAt(cursor); if (c) p1Big.set(c.id, 'idle'); }
+      else { seatSel[i].locked = false; seatSel[i].char = null; if (i === 1) { p2Shown = undefined; } }
+      playMenuSound('back'); paintSeats(); return;
+    }
+    if (i === 0) return backToTitle();
+    playMenuSound('back'); toast(`${i + 1}P LEFT`); dropSeat(seats.at(i).source); paintSeats();
+  }
+  async function lockVersus() {
+    selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
+    const picks = seats.list.map((_, i) => (i === 0 ? p0Char : seatSel[i].char));
+    player = picks[0];
+    lineup = versusLineup(picks.map((c) => c.id));
+    const cpuSeat = lineup.find((l) => l.cpu);
+    if (cpuSeat) { const pool = SOLO_ROSTER.filter((c) => !picks.includes(c) && c.art !== 'placeholder' && c.id !== 'ally_b'); cpuSeat.char = pool[Math.floor(Math.random() * pool.length)].id; }
+    mode = 'versus'; stage = 0; rematches = 0;
+    Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() });
+    for (const l of lineup) loadFighter(l.char, art);
+    kick($('.sel-lock'), 'is-on');
+    await wait(900);
+    versus(() => { p1Big.stop(); cpuBig.stop(); });
+  }
 
   // ------------------------------------------------------------------ versus
   const vsL = new SpritePreview($('.vs-l canvas'), { scale: 3, face: 1 });
   const vsR = new SpritePreview($('.vs-r canvas'), { scale: 3, face: -1 });
   fitCanvas($('.vs-l canvas')); fitCanvas($('.vs-r canvas'));
   let vsSkip = null;
+  const sideOfLineup = (t) => lineup.filter((l) => l.team === t);
+  const sideName = (t) => (lineup.length > 2 ? TEAMS[t].short : BY_ID[sideOfLineup(t)[0]?.char]?.name || TEAMS[t].short);
+  const seatTag = (l) => (l.cpu ? 'CPU' : `${l.seat + 1}P`);
   async function versus(before = () => {}) {
-    const rival = ladder[stage];
-    const stageEntry = STAGES[stage % 2 === 0 ? DEFAULT_STAGE : 0];
+    const token = ++vsToken;
+    const vsMode = mode === 'versus';
+    const rival = vsMode ? BY_ID[sideOfLineup(1)[0].char] : ladder[stage];
+    const stageEntry = STAGES[(vsMode ? rematches : stage) % 2 === 0 ? DEFAULT_STAGE : 0];
     const fill = () => {
       before();
       clearCallouts();
@@ -385,22 +555,33 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       $('.vs-ladder').innerHTML = ladder.map((c, i) => `<li class="${i < stage ? 'is-beat' : i === stage ? 'is-now' : ''}"><img src="${portraitUrl(c.id)}" alt="${esc(c.name)}" draggable="false"><span>${i === LADDER - 1 ? 'B' : i + 1}</span></li>`).join("");
       vsL.start(); vsR.start();
       vsL.set(player.id, 'idle'); vsR.set(rival.id, 'idle');
+      if (vsMode) {
+        const names = (t) => sideOfLineup(t).map((l) => BY_ID[l.char].name).join(' & ');
+        const tags = (t) => (lineup.length > 2 ? TEAMS[t].short + ' · ' : '') + sideOfLineup(t).map(seatTag).join(' & ');
+        $('.vs-stage').innerHTML = `<i>${lineup.length > 2 ? 'TEAM BATTLE' : 'VERSUS'}</i><b class="px-jy">${esc(stageEntry.label)}</b>`;
+        $('.vs-l .vs-name b').textContent = names(0); $('.vs-l .vs-name span').textContent = tags(0);
+        $('.vs-r .vs-name b').textContent = names(1); $('.vs-r .vs-name span').textContent = tags(1);
+        $('.vs-ladder').innerHTML = '';
+      }
       const box = $('.arc-vs'); box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
     };
     await go('vs', fill, 'b');
     setTimeout(() => { if (arc.dataset.screen === 'vs' && motionOK()) { kick(arc, 'is-shake'); bigFlash(); } }, 640);
     const stageReady = stageEntry.native ? game.houseBackdrop.prepare(stageEntry.url).ready : villageReady;
-    const loads = Promise.race([Promise.allSettled([loadFighter(player.id, art), loadFighter(rival.id, art), villageReady, stageReady]), wait(6000)]);
+    const ids = vsMode ? lineup.map((l) => l.char) : [player.id, rival.id];
+    const loads = Promise.race([Promise.allSettled([...ids.map((id) => loadFighter(id, art)), villageReady, stageReady]), wait(6000)]);
     const minTime = wait(motionOK() ? 2500 : 900);
     const skip = new Promise((r) => { vsSkip = r; });
     await loads;
     await Promise.race([minTime, skip.then(() => wait(0))]);
     vsSkip = null;
+    if (token !== vsToken) return;
     if (!(await villageReady)) { msg.textContent = 'Could not load the arena. Retrying…'; villageReady = new Promise((res) => { const im = new Image(); im.src = STAGES[0].url + '?retry=' + (++stageRetry); im.decode().then(() => { village.src = im.src; res(true); }).catch(() => res(false)); }); await villageReady; }
     msg.textContent = '';
     art.stage = village;
     game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded ? stageEntry.id : STAGES[0].id;
     game.stageClockStart = game.time;
+    if (token !== vsToken) return;
     startMatch(rival, () => { vsL.stop(); vsR.stop(); });
   }
 
@@ -420,7 +601,12 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     hudDraw.reset();
     const begin = () => {
       before();
-      game.startRound([{ pid: 'human', char: player.id, name: player.name, team: 0 }, { pid: 'cpu', char: rival.id, name: rival.name, team: 1 }]);
+      const party = mode === 'versus' && lineup.length > 2;
+      game.startRound(mode === 'versus'
+        ? lineup.map((l) => ({ pid: l.pid, char: l.char, team: l.team, name: party ? `${seatTag(l)} ${BY_ID[l.char].name}` : BY_ID[l.char].name }))
+        : [{ pid: 'human', char: player.id, name: player.name, team: 0 }, { pid: 'cpu', char: rival.id, name: rival.name, team: 1 }]);
+      game.party = party;
+      hudDraw.pair = mode === 'versus' ? (party ? null : ['human', 'p2']) : ['human', 'cpu'];
       ai.reset();
       setScreen('fight');
       arc.classList.add('is-fighting');
@@ -445,21 +631,28 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const token = roundToken;
     clearControls();
     const reason = game.finishReason;
-    const me = game.get('human'), cpu = game.get('cpu');
+    const vsMode = mode === 'versus';
     const decided = game.score[0] >= WINS || game.score[1] >= WINS;
-    if (winner === 0) stats.rounds++; else if (winner === 1) stats.lost++;
+    if (!vsMode) { if (winner === 0) stats.rounds++; else if (winner === 1) stats.lost++; }
     if (reason === 'ko') { flash(.45); callout(winner < 0 ? 'Double K.O.' : 'K.O.', winner < 0 ? 'dko' : 'ko', 1700); }
     else callout('Time Over', 'time', 1600);
     await wait(1850); if (token !== roundToken) return;
-    const winnerF = winner === 0 ? me : winner === 1 ? cpu : null;
-    if (winnerF && winnerF.hp >= winnerF.maxHp) { if (winner === 0) stats.perfects++; callout('Perfect', 'perfect', 1500); await wait(1500); if (token !== roundToken) return; }
+    const squad = winner >= 0 ? game.fighters.filter((f) => f.team === winner) : [];
+    if (squad.length && squad.every((f) => f.hp >= f.maxHp)) { if (winner === 0 || vsMode) stats.perfects++; callout('Perfect', 'perfect', 1500); await wait(1500); if (token !== roundToken) return; }
     if (winner < 0) { callout('Draw Game', 'draw', 1500); await wait(1600); if (token !== roundToken) return; return nextRound(); }
     if (!decided) {
-      callout(winner === 0 ? `${player.name} wins` : `${rival.name} wins`, winner === 0 ? 'rwin' : 'rlose', 1500);
+      if (vsMode) callout(`${sideName(winner)} wins`, 'rwin', 1500);
+      else callout(winner === 0 ? `${player.name} wins` : `${rival.name} wins`, winner === 0 ? 'rwin' : 'rlose', 1500);
       await wait(1700); if (token !== roundToken) return;
       return nextRound({ wipeIn: true });
     }
     const won = game.score[0] >= WINS;
+    if (vsMode) {
+      const champ = won ? 0 : 1;
+      callout(`${sideName(champ)} wins!`, 'rwin', 2400);
+      await wait(2600); if (token !== roundToken) return;
+      return versusResults(champ);
+    }
     callout(won ? 'You Win!' : 'You Lose', won ? 'win' : 'lose', 2400);
     await wait(2600); if (token !== roundToken) return;
     if (won) {
@@ -518,7 +711,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     go('results', () => {
       contSpr.stop();
       arc.classList.remove('is-fighting');
-      const box = $('.arc-results'); box.classList.toggle('is-clear', stats.cleared);
+      const box = $('.arc-results'); box.classList.toggle('is-clear', stats.cleared); box.classList.remove('is-versus');
       const h = box.querySelector('.res-h img'); h.src = `${UI}${stats.cleared ? 'w_clear' : 'w_gameover'}.png`; h.alt = stats.cleared ? 'Arcade Clear!' : 'Game Over';
       box.querySelector('.res-who b').textContent = player.name;
       box.querySelector('.res-who span').textContent = stats.cleared ? 'Champion of Christmas' : subtitle(player);
@@ -537,6 +730,37 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     }).then(() => $('[data-act=again]').focus({ preventScroll: true }));
   }
 
+  // Local versus: winning side, score, best combo, time. PLAY AGAIN = rematch.
+  function versusResults(win) {
+    clearInterval(contTimer);
+    stats.cleared = true;
+    const score = [game.score[0], game.score[1]];
+    go('results', () => {
+      arc.classList.remove('is-fighting');
+      const box = $('.arc-results'); box.classList.add('is-clear', 'is-versus');
+      const champs = sideOfLineup(win);
+      box.querySelector('.res-vs').textContent = `${sideName(win)} wins!`;
+      box.querySelector('.res-who b').textContent = champs.map((l) => BY_ID[l.char].name).join(' & ');
+      box.querySelector('.res-who span').textContent = (lineup.length > 2 ? TEAMS[win].name + ' · ' : '') + champs.map(seatTag).join(' & ');
+      resSpr.set(champs[0].char, 'wave'); resSpr.play('wave', false); resSpr.start();
+      const secs = Math.round((performance.now() - stats.started) / 1000);
+      const rows = [
+        ['SCORE', `${score[win]}-${score[1 - win]}`],
+        ['BEST COMBO', stats.best >= 2 ? `${stats.best}` : '-', stats.best >= 2 ? 'HITS' : ''],
+        ['TIME', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
+      ];
+      box.querySelector('.res-stats').innerHTML = rows.map(([k, v, u], i) => `<div style="--k:${i}"><dt>${k}</dt><dd class="px-jy">${v}${u ? `<small>${u}</small>` : ''}</dd></div>`).join("");
+      box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    }).then(() => $('[data-act=again]').focus({ preventScroll: true }));
+  }
+  function rematch() {
+    // Someone joined or left since the lock-in: pick again with everyone.
+    if (seats.count !== lineup.filter((l) => !l.cpu).length || seats.list.some((x) => !x.connected)) { resSpr.stop(); enterSelect(); return; }
+    rematches++;
+    Object.assign(stats, { best: 0, perfects: 0, specials: 0, cleared: false, started: performance.now() });
+    versus(() => resSpr.stop());
+  }
+
   // ------------------------------------------------------------------ pause
   function pause(on) {
     if (on && (arc.dataset.screen !== 'fight')) return;
@@ -552,9 +776,9 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     reset() { this.wait = .7; this.want = 150; this.chain = null; this.specialCheck = 1.5; },
     step(dt) {
       if (game.phase !== 'fight' || game.flash) return;
-      const p = game.get('human'), cpu = game.get('cpu');
+      const cpu = game.get('cpu'), p = cpu && game.nearestEnemy(cpu);
       if (!p || !cpu || p.ko || cpu.ko) { game.releaseInput('cpu'); return; }
-      const L = CPU_LEVELS[Math.min(stage, CPU_LEVELS.length - 1)];
+      const L = CPU_LEVELS[Math.min(mode === 'versus' ? 2 : stage, CPU_LEVELS.length - 1)];
       const dx = p.x - cpu.x, dist = Math.abs(dx), side = Math.sign(dx) || cpu.face;
       this.wait -= dt; this.specialCheck -= dt;
       if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack('cpu', this.chain); this.chain = null; }
@@ -579,15 +803,27 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   };
 
   // ------------------------------------------------------------------ controls
-  const arrows = directionInput((input) => game.setInput('human', input));
+  // Seat -> fighter in the current match (late joiners have none until the next select).
+  const livePid = (i) => (i < 0 ? null : mode === 'versus' ? lineup.find((l) => l.seat === i)?.pid ?? null : i === 0 ? 'human' : null);
+  // Keyboard and the touch pad drive the keyboard seat, or 1P when nobody else plays.
+  const kbPid = () => { const k = kbSeat(); return k >= 0 ? livePid(k) : mode === 'ladder' ? 'human' : null; };
+  const arrows = directionInput((input) => { const pid = kbPid(); if (pid) game.setInput(pid, input); });
+  const padArrows = new Map();
+  function padDir(source) {
+    let d = padArrows.get(source);
+    if (!d) { d = directionInput((input) => { const pid = livePid(seats.indexOf(source)); if (pid) game.setInput(pid, input); }); padArrows.set(source, d); }
+    return d;
+  }
   function clearControls() {
-    arrows.clear(); game.releaseInput('human');
+    arrows.clear(); for (const d of padArrows.values()) d.clear();
+    game.releaseInput('human');
+    for (const f of game.fighters) if (f.pid !== 'cpu') game.releaseInput(f.pid);
     for (const b of root.querySelectorAll('.arc-pad .pressed')) b.classList.remove('pressed');
   }
-  function action(move) {
-    if (game.phase !== 'fight' || paused) return;
-    if (move === 'jump') game.jump('human');
-    else if (attacks.has(move)) game.attack('human', move);
+  function action(move, pid = kbPid()) {
+    if (!pid || game.phase !== 'fight' || paused) return;
+    if (move === 'jump') game.jump(pid);
+    else if (attacks.has(move)) game.attack(pid, move);
   }
   for (const button of $$('[data-control]')) {
     const move = button.dataset.control;
@@ -626,15 +862,24 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       return;
     }
     if (!down) return;
-    if (screen === 'title' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); unlockAudio(ev); sfx.coin(); bigFlash(); enterSelect(); return; }
+    if (screen === 'title' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); unlockAudio(ev); seats.join('kb'); startFromTitle(); return; }
     if (screen === 'title' && k === 'Escape') { location.assign('/#menu'); return; }
     if (screen === 'select') {
       if (selectLocked) return;
-      const n = cols();
-      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -n, ArrowDown: n }[k];
-      if (delta) { ev.preventDefault(); let i = cursor + delta; if (i < 0) i += Math.ceil(tiles.length / n) * n; if (i >= tiles.length) i = delta > 0 && Math.abs(delta) > 1 ? i % n : i % tiles.length; moveCursor(Math.min(i, tiles.length - 1)); return; }
-      if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A') { ev.preventDefault(); confirmSelect(ev); return; }
-      if (k === 'Escape' || k === 'Backspace') { ev.preventDefault(); backToTitle(); return; }
+      const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'up', ArrowDown: 'down' }[k];
+      const ok = k === 'Enter' || k === ' ' || k === 'a' || k === 'A';
+      const back = k === 'Escape' || k === 'Backspace';
+      if (!dir && !ok && !back) return;
+      ev.preventDefault();
+      let i = kbSeat();
+      if (i < 0) {
+        // Pads already hold the seats: Enter joins the keyboard as the next player.
+        if (ok) { unlockAudio(ev); joinSeat('kb'); }
+        return;
+      }
+      seats.join('kb'); // the keyboard is in use, so it is no longer a soft placeholder
+      if (dir) seatMove(i, dir); else if (ok) seatConfirm(i, ev); else seatBack(i);
+      return;
     }
     if (screen === 'vs' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); vsSkip?.(); return; }
     if (screen === 'cont' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); if (document.activeElement?.dataset?.act !== 'no') continueYes(); else continueNo(); return; }
@@ -652,10 +897,11 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (!act) return;
     if (act === 'back') { e.preventDefault(); backToTitle(); return; }
     unlockAudio(e);
-    if (act === 'start') { sfx.coin(); bigFlash(); enterSelect(); }
-    else if (act === 'confirm') confirmSelect(e);
+    if (act === 'start') startFromTitle();
+    else if (act === 'confirm') { const ps = pointerSeat(); if (ps >= 0) seatConfirm(ps, e); }
     else if (act === 'yes') continueYes();
     else if (act === 'no') continueNo();
+    else if (act === 'again' && mode === 'versus') rematch();
     else if (act === 'again') { stage = 0; buildLadder(); Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() }); versus(() => resSpr.stop()); }
     else if (act === 'reselect') { resSpr.stop(); roundToken++; paused = false; arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); }
     else if (act === 'pause') pause(true);
@@ -663,14 +909,103 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     else if (act === 'restart') { paused = false; roundToken++; game.phase = 'idle'; startMatch(rival); }
   });
 
+  // ------------------------------------------------------------------ gamepads
+  function startFromTitle() {
+    if (arc.dataset.screen !== 'title') return;
+    sfx.coin(); bigFlash(); enterSelect();
+  }
+  function newChallenger() {
+    if (challenger) return;
+    challenger = true;
+    roundToken++; vsToken++; clearInterval(contTimer); clearControls();
+    callout('New challenger!', 'challenger', 1800);
+    toast('HERE COMES A NEW CHALLENGER!', 2000);
+    setTimeout(() => { challenger = false; paused = false; resSpr.stop(); contSpr.stop(); arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); }, 1700);
+  }
+  function pollPads(now) {
+    let list = [];
+    try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { list = []; }
+    for (const e of padT.poll(list, now / 1000)) onPad(e);
+  }
+  // Held stick / d-pad -> walking, re-read every frame so a direction held across
+  // a round start or an unpause keeps walking.
+  function syncPadDirs() {
+    for (const seat of seats.list) {
+      if (!isPad(seat.source)) continue;
+      const st = padT.state(Number(seat.source.slice(4)));
+      const d = padDir(seat.source), want = st?.l ? 'l' : st?.r ? 'r' : null;
+      if (want) d.press('stick', want); else d.release('stick');
+    }
+  }
+  function onPad(e) {
+    const source = padSource(e.index), screen = arc.dataset.screen;
+    let i = seats.indexOf(source);
+    if (e.type === 'connect') {
+      arc.classList.add('pad-seen');
+      if (i >= 0) { seats.setConnected(source, true); toast(`${i + 1}P CONTROLLER BACK`); paintSeats(); }
+      else if (screen === 'select' || screen === 'title') toast(seats.full ? 'CONTROLLER CONNECTED · 4 PLAYERS MAX' : 'CONTROLLER CONNECTED · PRESS A TO JOIN');
+      return;
+    }
+    if (e.type === 'disconnect') {
+      padArrows.get(source)?.clear();
+      if (i < 0) return;
+      if (screen === 'title' || (screen === 'select' && !selectLocked)) { toast(`${i + 1}P CONTROLLER UNPLUGGED`); dropSeat(source); paintSeats(); return; }
+      seats.setConnected(source, false); toast(`${i + 1}P CONTROLLER UNPLUGGED`, 4000); paintSeats();
+      if (screen === 'fight' && livePid(i)) pause(true);
+      return;
+    }
+    if (e.type === 'up') return;
+    if (i < 0) {
+      // A or START on a pad without a seat asks to join.
+      if (e.type !== 'down' || (e.button !== BTN.A && e.button !== BTN.START)) return;
+      if (screen === 'title') { if (joinSeat(source) >= 0) startFromTitle(); return; }
+      if (screen === 'select') { if (!selectLocked) joinSeat(source); return; }
+      i = joinSeat(source);
+      if (i < 0) return;
+      if (mode === 'ladder' && ['fight', 'vs', 'cont', 'pause'].includes(screen)) newChallenger();
+      else toast(`${i + 1}P JOINS NEXT MATCH`, 3000);
+      return;
+    }
+    if (!seats.at(i).connected) { seats.setConnected(source, true); paintSeats(); }
+    if (screen === 'fight' && !paused) { padFight(i, e); return; }
+    padMenu(i, e, screen);
+  }
+  function padFight(i, e) {
+    if (e.type === 'down' && (e.button === BTN.START || e.button === BTN.BACK)) { if (livePid(i)) pause(true); return; }
+    const pid = livePid(i);
+    if (!pid) return;
+    if (e.type === 'dir' && e.dir === 'up' && e.down) action('jump', pid);
+    else if (e.type === 'down' && FIGHT_BUTTONS[e.button]) action(FIGHT_BUTTONS[e.button], pid);
+  }
+  function padMenu(i, e, screen) {
+    const nav = e.type === 'nav' ? e.dir : null;
+    const down = e.type === 'down';
+    const ok = down && (e.button === BTN.A || e.button === BTN.START);
+    const back = down && (e.button === BTN.B || e.button === BTN.BACK);
+    if (!nav && !ok && !back) return;
+    if (screen === 'title') { if (ok) startFromTitle(); else if (back) location.assign('/#menu'); return; }
+    if (screen === 'select') { if (nav) seatMove(i, nav); else if (ok) seatConfirm(i, null); else seatBack(i); return; }
+    if (screen === 'vs') { if (ok) vsSkip?.(); return; }
+    if (screen === 'pause' && (back || (down && e.button === BTN.START))) { pause(false); return; }
+    if (screen === 'cont' && back) { continueNo(); return; }
+    // Continue, pause and results: the d-pad moves over the buttons, A presses one.
+    const btns = $$(`.arc-${screen} .arc-btn`);
+    if (!btns.length) return;
+    let k = btns.indexOf(document.activeElement);
+    if (nav) { k = (k + (nav === 'up' || nav === 'l' ? -1 : 1) + btns.length) % btns.length; btns[k].focus({ preventScroll: true }); playMenuSound('focus'); return; }
+    if (ok) (btns[k] || btns[0]).click();
+  }
+
   // ------------------------------------------------------------------ loop
   let previous, acc = 0, alive = true, raf = 0;
   function frame(now) {
     if (!alive) return;
+    pollPads(now);
     const dt = previous === undefined || document.hidden ? 0 : Math.min(.1, (now - previous) / 1000);
     previous = now;
     const live = arc.dataset.screen === 'fight' && !paused;
     if (live) {
+      syncPadDirs();
       acc += dt;
       while (acc >= STEP) { ai.step(STEP); game.step(STEP); acc -= STEP; }
       game.render();
@@ -683,7 +1018,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   addEventListener('pagehide', (e) => { clearControls(); previous = undefined; acc = 0; if (!e.persisted) { alive = false; cancelAnimationFrame(raf); } });
 
   // Debug/test hook (read-only state, plus a fast-forward for automated checks).
-  window.__solo = { game, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats } }; } };
+  window.__solo = { game, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats }, mode, players: seats.list.map((x) => ({ source: x.source, soft: !!x.soft, connected: x.connected })), lineup: lineup.map((l) => ({ ...l })), cursors: seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i) })) }; } };
 
   // Two random rivals square off on the title card.
   const titlePool = shuffle(SOLO_ROSTER.filter((c) => c.art !== 'placeholder' && c.id !== 'ally_b'));

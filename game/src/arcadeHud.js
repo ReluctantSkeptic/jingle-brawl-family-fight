@@ -24,6 +24,8 @@ export class ArcadeHud {
   constructor(canvas) {
     this.cv = canvas; this.c = canvas.getContext("2d");
     this.faces = [new Image(), new Image()]; this.names = ["", ""];
+    // Fighters drawn on the two lifebars; null = callouts and combos only (3-4 player team HUD lives in the arena).
+    this.pair = ["human", "cpu"];
     this.calls = []; this.combos = [null, null]; this.t = 0; this.lastHp = [1, 1]; this.hitT = [9, 9];
     for (const n of ["w_fight", "w_ko", "w_perfect", "w_time", "w_draw", "w_youwin", "w_youlose", "w_final", "w_round1", "w_round2", "w_round3", "w_round4", "w_round5"]) uiImage(n);
     this.layout("land");
@@ -74,7 +76,8 @@ export class ArcadeHud {
     c.setTransform(this.k, 0, 0, this.k, 0, 0);
     c.imageSmoothingEnabled = false;
     if (m.vy) this.band();
-    const me = game.get("human"), cpu = game.get("cpu");
+    const [a, b] = this.pair || [];
+    const me = a && game.get(a), cpu = b && game.get(b);
     if (me && cpu) {
       this.side(0, me, game);
       this.side(1, cpu, game);
