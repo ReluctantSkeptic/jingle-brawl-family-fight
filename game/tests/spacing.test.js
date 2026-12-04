@@ -83,9 +83,10 @@ test("every authored normal still reaches a rival standing at the spacing distan
   assert.ok(sheets.filter((s) => s.label === "realistic").length >= 29, "29 main sheets");
   assert.ok(sheets.filter((s) => s.label === "pixel").length >= 8, "8 pixel copies");
   const [g] = duel();
+  const heights = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url))).heights?.scale || {};
   for (const { label, name, meta } of sheets) {
     for (const face of [1, -1]) for (const move of ["lp", "hp", "lk", "hk"]) {
-      const m = MOVES[move], atlas = { meta };
+      const m = MOVES[move], atlas = { meta, height: heights[name.replace(/\.json$/, "")] || 1 };
       const f = { x: 900, y: GROUND, face }, target = { x: 900 + face * 2 * BODY_HALF, y: GROUND };
       let connected = false;
       for (let t = m.startup; t < m.startup + m.active && !connected; t += 1 / 60) {
@@ -95,6 +96,24 @@ test("every authored normal still reaches a rival standing at the spacing distan
       assert.ok(connected, `${label}/${name} ${move} facing ${face} does not reach ${2 * BODY_HALF}px`);
     }
   }
+});
+
+test("height ranking: every fighter has a draw scale and standing heights follow the tiers (Roman tallest)", async () => {
+  const dir = new URL("../public/img/duel/", import.meta.url);
+  const index = JSON.parse(await readFile(new URL("index.json", dir)));
+  const h = index.heights; assert.ok(h && h.scale, "index.json heights");
+  const stand = {};
+  for (const id of index.chars) {
+    const meta = JSON.parse(await readFile(new URL(`${index.aliases?.[id] || id}.json`, dir)));
+    const hs = meta.directions.right.idle.frames.map((f) => meta.pivot[1] + 1 - f.oy).sort((a, b) => a - b);
+    const med = (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2;
+    assert.ok(h.scale[id] > 0.5 && h.scale[id] < 1.1, `${id} scale ${h.scale[id]}`);
+    stand[id] = med * h.scale[id];
+    assert.ok(Math.abs(stand[id] - h.pct[id] / 100 * h.reference_px) <= 1, `${id} stands ${stand[id].toFixed(1)} px, tier ${h.pct[id]}%`);
+  }
+  const ids = index.chars.slice().sort((a, b) => h.pct[a] - h.pct[b]);
+  for (let i = 1; i < ids.length; i++) if (h.pct[ids[i]] > h.pct[ids[i - 1]]) assert.ok(stand[ids[i]] > stand[ids[i - 1]], `${ids[i]} taller than ${ids[i - 1]}`);
+  assert.equal(Math.max(...Object.values(stand)), stand.roman);
 });
 
 test("the fighter who acted last draws on top; untouched fighters keep roster order; KOs lie underneath", () => {

@@ -4,7 +4,7 @@ import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
 const quietSfx = new Proxy({}, { get: () => () => {} });
-import { fightAtlas, facingRows, attackFrame, drawFightFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import { fightAtlas, facingRows, attackFrame, drawFightFrame, heightScale, tipOffset, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
 
 import { HouseBackdrop } from "./stages.js";
 
@@ -244,7 +244,9 @@ export class Game {
     const meta = atlas.meta, row = facingRows(atlas, f.face)[attack.move], strike = meta.strike[attack.move];
     if (!row || !strike) return null;
     const tip = row.frames[attackFrame(row.frames.length, strike, attack.m, attack.t, row.ms)]?.tip;
-    return tip && { x: f.x + (tip[0] - meta.pivot[0]) * FIGHT_SCALE, y: f.y + (tip[1] - meta.pivot[1]) * FIGHT_SCALE };
+    if (!tip) return null;
+    const o = tipOffset(atlas, f.face, attack.move, tip);
+    return { x: f.x + o.x, y: f.y + o.y };
   }
 
   normalImpact(f, target, attack, fallbackY, tip = this.strikeTip(f, attack)) {
@@ -741,10 +743,10 @@ export class Game {
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     drawFightFrame(c, at, row, idx, f.face);
-    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200, 0.9, f.face);
+    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * heightScale(at), 0.9 * heightScale(at), f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
-    this.drawTag(f, f.y + FIGHT_TAG_Y - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
+    this.drawTag(f, f.y + FIGHT_TAG_Y * heightScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
   drawSnowmanDummy(c, f) {

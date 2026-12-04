@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game, HIT_STOP, COMBO_CAP } from "../src/game.js";
-import { attackFrame, drawFightFrame, fightAtlas, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
+import { attackFrame, drawFightFrame, fightAtlas, fighterScale, tipOffset, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
 import { readFile } from "node:fs/promises";
 import { BY_ID, MOVES } from "../src/roster.js";
 
@@ -209,8 +209,11 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
           assert.deepEqual(draw.slice(1, 5), [frame.x, frame.y, frame.w, frame.h]);
           if (t >= m.startup && t < m.startup + m.active) {
             const tip = g.strikeTip(f, f.atk);
-            assert.deepEqual(tip, { x: f.x + (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE,
-              y: f.y + (frame.tip[1] - meta.pivot[1]) * FIGHT_SCALE });
+            const live = fightAtlas(id), o = tipOffset(live, face, row, frame.tip);
+            assert.equal(live.height || 1, index.heights.scale[id], id + " height scale from index.json");
+            assert.deepEqual(tip, { x: f.x + o.x, y: f.y + o.y });
+            assert.equal(o.y, (frame.tip[1] - meta.pivot[1]) * fighterScale(live), "tips use the fighter's height scale");
+            assert.equal(o.x, (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE, "forward reach stays as authored");
             assert.ok((tip.x - f.x) * face > 0, id + "/" + row);
           }
         }

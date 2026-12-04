@@ -3,6 +3,10 @@
 
 export const FIGHT_SCALE = 1.25;           // 198 px tall figure -> ~247 px on the 1920x1080 stage (same as the legacy art)
 export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
+// Height ranking (index.json heights, from polish/forge/height_scales.py + tiers.json, Roman = 100): each fighter's
+// standing height is a DRAW scale on top of FIGHT_SCALE, so no sheet is re-rasterized (Ares/Vasily pixel art and the
+// Pixel copies stay as authored). Strike tips follow the drawn height (y) but keep their authored forward reach (x), so
+// a shorter fighter's normals and chains connect exactly as before (no reach nerf for the kids).
 
 const atlases = new Map();                 // Only decoded images are available to the renderer.
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
@@ -68,7 +72,8 @@ export async function preloadFightAtlas(id) {
     })().catch(() => { sheets.delete(stem); return null; }));
   }
   const atlas = await sheets.get(stem);
-  if (atlas) atlases.set(id, atlas);
+  const height = Number(index.heights?.scale?.[id]) || 1;
+  if (atlas) atlases.set(id, height === 1 ? atlas : { ...atlas, height });
   return !!atlas;
 }
 
@@ -95,8 +100,18 @@ export function attackFrame(n, strike, m, t, ms) {
   return Math.min(n - 1, s1 + 1 + Math.floor(r * rem));
 }
 
+/** the fighter's height-ranking scale (1 when the index has none) and its full stage draw scale */
+export function heightScale(atlas) { return atlas?.height || 1; }
+export function fighterScale(atlas) { return FIGHT_SCALE * heightScale(atlas); }
+
+/** stage offset of a strike tip from the feet pivot: height-scaled y, authored forward reach x */
+export function tipOffset(atlas, face, move, tip) {
+  const [px, py] = atlas.meta.pivot;
+  return { x: (tip[0] - px) * FIGHT_SCALE, y: (tip[1] - py) * fighterScale(atlas) };
+}
+
 /** draw frame i of row `row` with feet pivot at the current origin; face = +1 / -1. */
-export function drawFightFrame(c, atlas, row, i, face, scale = FIGHT_SCALE) {
+export function drawFightFrame(c, atlas, row, i, face, scale = fighterScale(atlas)) {
   const r = facingRows(atlas, face)[row]; if (!r) return null;
   const fr = r.frames[Math.max(0, Math.min(r.frames.length - 1, i))];
   const [px, py] = atlas.meta.pivot;
