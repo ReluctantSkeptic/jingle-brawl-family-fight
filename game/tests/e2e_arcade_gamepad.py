@@ -32,6 +32,34 @@ def press(page, i, b, hold=0.09):
     page.evaluate(f"__pad.set({i},{b},true)"); time.sleep(hold)
     page.evaluate(f"__pad.set({i},{b},false)"); time.sleep(0.09)
 
+def guide(page):
+    """Visible rects of the top controller/keyboard maps, plus whether the on-screen touch pad is showing."""
+    return page.evaluate("""() => {
+      const box = (s) => {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        const st = getComputedStyle(e), r = e.getBoundingClientRect();
+        if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0 || r.width < 2 || r.height < 2) return null;
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      };
+      const pad = document.querySelector('.arc-pad');
+      return { xbox: box('.arc-xbox'), legend: box('.arc-legend'), touch: !!(pad && getComputedStyle(pad).display !== 'none') };
+    }""")
+
+def assert_guide(page, kind):
+    g = guide(page)
+    if kind == "pad":
+        assert g["xbox"] and not g["legend"] and not g["touch"], ("expected only the controller guide on top", g)
+        assert g["xbox"]["top"] < 200, ("controller guide must sit at the top", g)
+    elif kind == "keyboard":
+        assert g["legend"] and not g["xbox"] and not g["touch"], ("expected only the keyboard guide on top", g)
+        assert g["legend"]["top"] < 200, ("keyboard guide must sit at the top", g)
+    elif kind == "none":
+        assert not g["xbox"] and not g["legend"], ("expected no controls guide", g)
+    else:
+        raise ValueError(kind)
+
+
 def state(page):
     return page.evaluate("__solo.state")
 
@@ -127,14 +155,14 @@ def teams_and_cpus(br, errors):
     press(page, 0, A); press(page, 1, A)
     page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
     time.sleep(0.8)
-    assert page.is_visible(".arc-xbox"), "controller map on the VS card"
+    assert_guide(page, "pad")
     shot(page, "xbox_popup_vs.png"); shot(page, "team_vs.png")
     page.wait_for_function("__solo.state.screen==='fight'", timeout=25000)
-    assert page.is_visible(".arc-xbox"), "controller map during the round intro"
-    time.sleep(0.7); shot(page, "xbox_popup_intro.png")
+    assert_guide(page, "pad")
+    time.sleep(0.7); shot(page, "xbox_popup_intro.png"); shot(page, "guide_pad.png")
     page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
     time.sleep(0.3)
-    assert not page.is_visible(".arc-xbox"), "gone once the round starts"
+    assert_guide(page, "none")
     fs = page.evaluate("__solo.game.fighters.map(f=>[f.pid,f.team])")
     assert len(fs) == 4 and sorted(f[1] for f in fs) == sorted(t), (fs, t)
     # A special must not freeze anyone else: 2P casts while 1P keeps walking and the clock runs.
@@ -185,6 +213,34 @@ def teams_and_cpus(br, errors):
     page.wait_for_function("__solo.game.phase==='fight'", timeout=30000)
     assert page.evaluate("__solo.game.fighters.length") == 4 and page.evaluate("!!__solo.game.party")
     page.close()
+
+def touch_guides(br, errors):
+    """On-screen virtual buttons: no controller or keyboard guide at all."""
+    page = br.new_page(viewport={"width": 1280, "height": 720}, has_touch=True)
+    page.add_init_script("""
+      const orig = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (/pointer:\\s*coarse/i.test(String(q)))
+        ? { matches: true, media: q, onchange: null, addListener(){}, removeListener(){},
+            addEventListener(){}, removeEventListener(){}, dispatchEvent(){ return false; } }
+        : orig(q);
+    """)
+    page.add_init_script(FAKE)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(BASE + "/solo")
+    page.wait_for_function("window.__solo && __solo.state.screen==='title'")
+    assert page.evaluate("document.querySelector('.arc').dataset.touch") == "1"
+    page.locator("[data-act=start]").click()
+    page.wait_for_function("__solo.state.screen==='select'", timeout=5000)
+    page.locator("[data-act=confirm]").click()
+    page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
+    assert_guide(page, "none")
+    page.wait_for_function("__solo.state.screen==='fight'", timeout=25000)
+    time.sleep(0.7)
+    assert_guide(page, "none")
+    assert page.locator(".pad-lp").is_visible(), "virtual buttons should be on screen"
+    shot(page, "guide_mobile.png")
+    page.close()
+
 
 def main():
     errors = []
@@ -288,7 +344,7 @@ def main():
         page.evaluate("__pad.unplug(4)"); time.sleep(0.2)
         assert state(page)["screen"] == "pause"
         assert page.evaluate("__solo.game.fighters.length") == 4, "the fighter stays in the match"
-        assert page.is_visible(".arc-xbox"), "pause shows the controller map"
+        assert_guide(page, "pad")
         shot(page, "xbox_popup_pause.png")
         shot(page, "06_unplug_pause.png")
         page.evaluate("__pad.plug(4)"); time.sleep(0.15); press(page, 4, START)
@@ -320,7 +376,12 @@ def main():
         page.keyboard.press("ArrowRight"); page.keyboard.press("Enter")
         page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
         assert state(page)["mode"] == "ladder"
+        assert_guide(page, "keyboard")
+        page.wait_for_function("__solo.state.screen==='fight'", timeout=25000)
+        assert_guide(page, "keyboard")
+        time.sleep(0.7); shot(page, "guide_keyboard.png")
         page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
+        assert_guide(page, "none")
         assert page.evaluate("!!__solo.game.get('cpu') && __solo.game.fighters.length===2")
         x0 = page.evaluate("__solo.game.get('human').x")
         page.keyboard.down("ArrowRight"); time.sleep(0.4); page.keyboard.up("ArrowRight")
@@ -346,6 +407,8 @@ def main():
         assert page.evaluate("__solo.game.get('p2').x") < x0 - 40, "2P pad walks"
         time.sleep(0.3)
         shot(page, "09_fight_2p_kb_vs_pad.png")
+        page.close()
+        touch_guides(br, errors)
         teams_and_cpus(br, errors)
         br.close()
     assert not errors, errors

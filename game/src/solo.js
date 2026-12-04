@@ -146,7 +146,6 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       </div>
       <div class="arc-callouts px-sr" aria-live="assertive"></div>
       <button type="button" class="arc-pausebtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
-      <p class="arc-legend" aria-hidden="true">${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"]].map(([g, t]) => `<span>${g.split(" ").map((x) => glyph(x)).join("")}<b>${t}</b></span>`).join("")}</p>
       <div class="arc-pad" aria-label="Game controls">
         <div class="pad-face" aria-hidden="true">${img("logo", "pad-logo")}<i class="pad-grill"></i><i class="pad-grill"></i></div>
         <div class="pad-move">
@@ -190,7 +189,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <h2 id="pause-h" class="pause-h px-title" data-t="Paused"><span>Paused</span></h2>
       <div class="arc-btns is-col"><button type="button" class="arc-btn px-plate is-hot" data-act="resume"><b class="px-jy">RESUME</b></button><button type="button" class="arc-btn px-plate" data-act="restart"><b class="px-jy">RESTART</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">QUIT</b></a></div>
     </section>
-    <aside class="arc-xbox" aria-hidden="true">
+    <aside class="arc-guide arc-xbox" aria-hidden="true">
       <h3>CONTROLLER</h3>
       <ul>
         <li><i class="xb xb-x">X</i><b>JAB</b></li>
@@ -201,6 +200,12 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         <li><i class="xb xb-t">LB</i><i class="xb xb-t">▲</i><b>JUMP</b></li>
         <li><i class="xb xb-t">L STICK</i><b>MOVE</b></li>
         <li><i class="xb xb-t">START</i><b>PAUSE</b></li>
+      </ul>
+    </aside>
+    <aside class="arc-guide arc-legend" aria-hidden="true">
+      <h3>KEYBOARD</h3>
+      <ul>
+        ${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"], ["P", "PAUSE"]].map(([g, t]) => `<li>${g.split(" ").map((x) => `<i class="xb xb-t">${glyph(x)}</i>`).join("")}<b>${t}</b></li>`).join("")}
       </ul>
     </aside>
     <i class="px-flashbox arc-wflash" aria-hidden="true"></i>
@@ -462,11 +467,11 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (paint && arc.dataset.screen === 'select') { moveCursor(cursor, { sound: false }); if (!multi()) moveCpu(cpuCursor); }
   }
   function paintSeats() {
+    arc.classList.toggle('has-pad', seats.list.some((x) => isPad(x.source)) || padT.indices.length > 0);
     if (!tiles) return;
     syncSeatSel();
     const many = multi();
     arc.classList.toggle('is-multi', many);
-    arc.classList.toggle('has-pad', seats.list.some((x) => isPad(x.source)));
     arc.classList.toggle('has-kb', seats.has('kb') || seats.count <= 1);
     tiles.forEach((t, k) => {
       let mk = t.querySelector('.sel-mk');
@@ -1037,11 +1042,12 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     let i = seats.indexOf(source);
     if (e.type === 'connect') {
       arc.classList.add('pad-seen');
-      if (i >= 0) { seats.setConnected(source, true); toast(`${seats.at(i).port}P CONTROLLER BACK`); paintSeats(); }
+      if (i >= 0) { seats.setConnected(source, true); toast(`${seats.at(i).port}P CONTROLLER BACK`); }
       else if (screen === 'select' || screen === 'title') {
         const gone = seats.list.find((x) => !x.connected);
         toast(gone ? `CONTROLLER CONNECTED · PRESS A TO TAKE ${gone.port}P` : seats.full ? 'CONTROLLER CONNECTED · 4 PLAYERS MAX' : 'CONTROLLER CONNECTED · PRESS A TO JOIN');
       }
+      paintSeats();
       return;
     }
     if (e.type === 'disconnect') {
