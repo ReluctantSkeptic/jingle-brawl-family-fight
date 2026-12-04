@@ -3,7 +3,7 @@
 Sheets per fighter (rebuild/<id>/<sheet>/): ih = idle 6 + hit 4 (2x5) | run (2x4, run guide) | jw = guard + jump 5 + wave 4 (2x5)
 | fail (2x4) | hp (2x4) | hk (3x3) | lp (2x3) | lk = lk 7 + guard (2x4). Cell 0 of every non-run sheet is the fighter's guard stance
 (the scale anchor). Proportions: head (top of hair to chin) = HEAD_PX / ladder height, so heads stay in one band across the roster.
-usage: py full_prep.py <id> [...] [--sheets ih,jw,...] [--ref-run] [--ref-ih]   (--ref-run: identity ref = the fighter's approved Luna run frame, so new rows match its proportions)"""
+usage: py full_prep.py <id> [...] [--sheets ih,jw,...] [--ref-run] [--ref-ih] [--r-ask R]   (--ref-run: identity ref = the fighter's approved Luna run frame, so new rows match its proportions)"""
 import json, sys, shutil
 from pathlib import Path
 from PIL import Image
@@ -77,11 +77,13 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     REFRUN = "--ref-run" in sys.argv; REFIH = "--ref-ih" in sys.argv; only = None
     if "--sheets" in sys.argv: only = sys.argv[sys.argv.index("--sheets") + 1].split(","); args = [a for a in args if a != ",".join(only)]
+    if "--r-ask" in sys.argv: args = [a for a in args if a != sys.argv[sys.argv.index("--r-ask") + 1]]
     for i in args:
         kind, ident = IDS[i]; H = ladder_pct(PCT[i]) / 100 * REF_PX; hp_ = head_px(H); r = hp_ / H
+        if "--r-ask" in sys.argv: r = float(sys.argv[sys.argv.index("--r-ask") + 1])   # Luna undershoots big-head asks by ~20%: ask more
         if r > 0.42:
-            prop = (f"Body proportions: CHIBI toddler proportions, exactly as big-headed as the reference: the head alone (top of the hair to the chin) is about "
-                    f"{round(r * 100)}% of her total standing height, i.e. only about {1 / r:.1f} heads tall; a tiny round body and short stubby arms and legs. "
+            prop = (f"Body proportions: SUPER-DEFORMED chibi (bobblehead) {'toddler' if i in ('remi', 'shiloh') else 'child'}: the head alone (top of the hair to the chin) is about "
+                    f"{round(r * 100)}% of {'his' if kind in ('boy', 'man') else 'her'} total standing height, i.e. only about {1 / r:.1f} heads tall; a tiny round body and short stubby arms and legs. "
                     "Do NOT draw an older, taller or slimmer child.")
         elif r > 0.36:
             prop = (f"Body proportions: CHIBI child proportions like the reference: a big head, the head alone (top of the hair to the chin) is about {round(r * 100)}% "

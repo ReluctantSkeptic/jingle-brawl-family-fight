@@ -5,7 +5,7 @@
   -> the new idle frame 0 height; run -> median run height = RUN_K x idle height
 - feet: lowest pixel -> 203 per frame (standing rows), jump keeps its lift (contacts = crouch/landing), run keeps flight per sheet row
 - x: idle body centre -> IDLE_CX; other rows: median head centre -> the idle's; run: body centre -> idle body centre
-- sp = hp frames 0,2,3,4,6,7; left = exact mirror; tips = farthest pixel; strike/ms kept from the current sheet
+- sp = hp frames 0,2,3,4,6,7 (sp_repoint.py: sp entries point at the hp atlas rects, no separate sp pixels); left = exact mirror; tips = farthest pixel; strike/ms kept from the current sheet
 - a row whose Luna sheet is missing keeps its current frames, rescaled about the pivot to the new idle height (reported)
 usage: py build_full.py <id> [--run-dir DIR] [--out PREFIX] [--review DIR]"""
 import argparse, json, subprocess, sys
@@ -102,6 +102,7 @@ def main():
             meta["directions"][d][row] = {**{k: v for k, v in m["directions"][d][row].items() if k != "frames"}, "frames": fl}
     out = Path(a.out or duel / a.id)
     atlas.save(str(out) + ".webp", "WEBP", quality=90, method=6); Path(str(out) + ".json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
+    subprocess.run([sys.executable, str(Path(__file__).with_name("sp_repoint.py")), str(out)], check=True, capture_output=True)   # sp frames point at hp rects
     rep["idle_h"] = [hgt(c) for c in idle_cells]; rep["sheet_scale"] = {k: round(v, 4) for k, v in sheet_scale.items()}
     rep["run_unique"] = len({c.tobytes() for c in new["run"]})
     if a.review: Path(a.review).mkdir(parents=True, exist_ok=True); (Path(a.review) / f"{a.id}_build.json").write_text(json.dumps(rep, indent=1))

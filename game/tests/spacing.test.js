@@ -135,3 +135,15 @@ test("the fighter who acted last draws on top; untouched fighters keep roster or
   assert.equal(g.drawOrder().at(-1).pid, "b", "landing a hit keeps the striker on top");
   b.ko = true; assert.equal(g.drawOrder()[0].pid, "b");
 });
+
+test("rebuilt (Luna stills) sheets reuse hp for sp: every sp frame points at an hp frame, both sides", async () => {
+  const index = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url)));
+  const ids = Object.keys(index.reach || {}); assert.ok(ids.length >= 18, "rebuilt fighters listed in index.json reach");
+  for (const id of ids) {
+    const meta = JSON.parse(await readFile(new URL(`../public/img/duel/${id}.json`, import.meta.url)));
+    for (const side of ["right", "left"]) {
+      const hp = meta.directions[side].hp.frames, sp = meta.directions[side].sp.frames;
+      [0, 2, 3, 4, 6, 7].forEach((j, k) => assert.deepEqual(sp[k], hp[j], `${id} ${side} sp ${k} = hp ${j}`));
+    }
+  }
+});
