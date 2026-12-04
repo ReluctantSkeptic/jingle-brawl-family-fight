@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8787").rstrip("/")
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else None
-A, B, X, Y, LB, RB, START, UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3, 4, 5, 9, 12, 13, 14, 15
+A, B, X, Y, LB, RB, LT, START, UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 15
 
 FAKE = """
 (() => {
@@ -34,6 +34,108 @@ def press(page, i, b, hold=0.09):
 
 def state(page):
     return page.evaluate("__solo.state")
+
+def lobby(br, errors, pads=1):
+    """Fresh /solo with `pads` virtual pads joined on the select screen."""
+    page = br.new_page(viewport={"width": 1280, "height": 720})
+    page.add_init_script(FAKE)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(BASE + "/solo")
+    page.wait_for_function("window.__solo && __solo.state.screen==='title'")
+    page.evaluate("__pad.plug(0)"); press(page, 0, A)
+    page.wait_for_function("__solo.state.screen==='select'", timeout=5000)
+    for i in range(1, pads):
+        page.evaluate(f"__pad.plug({i})"); time.sleep(0.1); press(page, i, A)
+    return page
+
+def strip(page):
+    return page.evaluate("[...document.querySelectorAll('.sel-seat')].map(li=>[li.querySelector('i').textContent,li.dataset.team,li.querySelector('b').textContent])")
+
+def teams_and_cpus(br, errors):
+    # 1P alone, no CPU: still the CPU ladder.
+    page = lobby(br, errors, 1)
+    press(page, 0, A)
+    page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
+    assert state(page)["mode"] == "ladder"
+    page.close()
+
+    # 1P + CPU: Y adds a CPU on the other team, it becomes a versus match with the chosen teams.
+    page = lobby(br, errors, 1)
+    press(page, 0, Y)
+    s = state(page)
+    assert len(s["cpus"]) == 1 and s["teams"] == [0, 1], s["teams"]
+    assert strip(page)[1][0] == "CPU" and strip(page)[1][1] == "1"
+    press(page, 0, RB)                      # 1P switches to Evergreen -> both on one team
+    press(page, 0, A)
+    time.sleep(0.3)
+    assert state(page)["screen"] == "select", "cannot start with everyone on one team"
+    assert "EACH TEAM" in page.inner_text(".arc-msg"), page.inner_text(".arc-msg")
+    assert state(page)["cursors"][0]["locked"] is False
+    shot(page, "team_toast_one_team.png")
+    press(page, 0, LT)                      # newest CPU switches to Candy Cane
+    assert state(page)["teams"] == [1, 0]
+    press(page, 0, X)                       # remove the CPU
+    assert len(state(page)["cpus"]) == 0
+    press(page, 0, LB); press(page, 0, Y)   # 1P to Candy Cane, CPU back (goes Evergreen)
+    assert state(page)["teams"] == [0, 1]
+    press(page, 0, A)
+    page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
+    page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
+    s = state(page)
+    assert s["mode"] == "versus" and sorted((l["pid"], l["team"]) for l in s["lineup"]) == [("cpu", 1), ("human", 0)], s["lineup"]
+    x0 = page.evaluate("__solo.game.get('cpu').x"); time.sleep(3)
+    assert page.evaluate("Math.abs(__solo.game.get('cpu').x-%s)>20 || __solo.game.get('cpu').atk" % x0), "the CPU plays"
+    page.close()
+
+    # 2 pads + 2 CPUs, mixed: 1P+cpu2 Candy Cane vs 2P+cpu Evergreen.
+    page = lobby(br, errors, 2)
+    press(page, 0, Y)      # 2 humans (C,E) + CPU -> goes Evergreen (tie, opposite of 1P)
+    press(page, 1, Y)      # next CPU goes to the smaller team: Candy Cane
+    s = state(page)
+    assert s["teams"] == [0, 1, 1, 0] and len(s["cpus"]) == 2, s["teams"]
+    row = strip(page)
+    assert [r[0] for r in row] == ["1P", "2P", "CPU", "CPU"] and [r[1] for r in row] == ["0", "1", "1", "0"], row
+    page.evaluate("__pad.plug(2)"); time.sleep(0.1); press(page, 2, A)
+    assert len(state(page)["players"]) == 3 and len(state(page)["cpus"]) == 1, "a person takes the newest CPU's slot"
+    page.evaluate("__pad.plug(3)"); time.sleep(0.1); press(page, 3, A)
+    assert len(state(page)["players"]) == 4 and len(state(page)["cpus"]) == 0
+    page.evaluate("__pad.plug(4)"); time.sleep(0.1); press(page, 4, A)
+    assert len(state(page)["players"]) == 4, "5th still refused"
+    assert "MAX" in page.inner_text(".arc-msg")
+    page.evaluate("__pad.unplug(2)"); page.evaluate("__pad.unplug(3)"); time.sleep(0.2)
+    press(page, 1, Y); press(page, 0, Y)
+    assert len(state(page)["players"]) == 2 and len(state(page)["cpus"]) == 2
+    press(page, 0, Y)
+    assert "MAX" in page.inner_text(".arc-msg"), "no 5th fighter via CPU either"
+    press(page, 0, LB); press(page, 1, RB)
+    press(page, 1, DOWN); press(page, 0, RIGHT)
+    time.sleep(0.5)
+    shot(page, "team_select_mixed.png")
+    t = state(page)["teams"]
+    assert 0 in t and 1 in t
+    press(page, 0, A); press(page, 1, A)
+    page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
+    time.sleep(0.8)
+    shot(page, "team_vs.png")
+    page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
+    fs = page.evaluate("__solo.game.fighters.map(f=>[f.pid,f.team])")
+    assert len(fs) == 4 and sorted(f[1] for f in fs) == sorted(t), (fs, t)
+    page.evaluate("__pad.axis(0,0,1)"); time.sleep(2.5); page.evaluate("__pad.axis(0,0,0)")
+    time.sleep(0.3)
+    shot(page, "team_fight_2v2.png")
+    gap = page.evaluate("(()=>{const xs=__solo.game.fighters.filter(f=>f.y>=Math.max(...__solo.game.fighters.map(g=>g.y))-1).map(f=>f.x).sort((a,b)=>a-b);let m=1e9;for(let k=1;k<xs.length;k++)m=Math.min(m,xs[k]-xs[k-1]);return m})()")
+    assert gap >= 100, f"2v2 spacing {gap}"
+    page.close()
+
+    # 1 pad + 3 CPUs: 1 v 3 with the team HUD, played out by the CPUs and the player.
+    page = lobby(br, errors, 1)
+    for _ in range(3): press(page, 0, Y)
+    s = state(page)
+    assert len(s["cpus"]) == 3 and 0 in s["teams"] and 1 in s["teams"], s["teams"]
+    press(page, 0, A)
+    page.wait_for_function("__solo.game.phase==='fight'", timeout=30000)
+    assert page.evaluate("__solo.game.fighters.length") == 4 and page.evaluate("!!__solo.game.party")
+    page.close()
 
 def main():
     errors = []
@@ -181,9 +283,10 @@ def main():
         assert page.evaluate("__solo.game.get('p2').x") < x0 - 40, "2P pad walks"
         time.sleep(0.3)
         shot(page, "09_fight_2p_kb_vs_pad.png")
+        teams_and_cpus(br, errors)
         br.close()
     assert not errors, errors
-    print("OK arcade gamepads: 4P join/select/fight/push/attack/hotplug/results, 5th refused, keyboard 1P ladder, new challenger")
+    print("OK arcade gamepads + teams/CPU: 4P join/select/fight/push/attack/hotplug/results, 5th refused, keyboard 1P ladder, new challenger, team pick, add/remove CPU, both-teams-required, 1-4 mixes")
 
 if __name__ == "__main__":
     main()

@@ -1,7 +1,8 @@
 // ARCADE: title -> select -> VS -> best of 3 -> next CPU (5-fighter ladder)
-// or continue -> ending card. With 2-4 local players (keyboard and/or gamepads,
-// see gamepad.js) select locks everyone in and it is a local versus match instead:
-// 1P+3P Team Candy Cane vs 2P+4P Team Evergreen (3 players get a CPU partner). Runs fully client side; uses the shared engine.
+// or continue -> ending card. With a second local player (keyboard and/or gamepads,
+// see gamepad.js) or any added CPU, select becomes a local versus lobby: up to 4
+// fighters, each human or CPU picks Team Candy Cane or Team Evergreen, a match needs
+// a fighter on each team. One person alone, no CPU added, is still the CPU ladder. Runs fully client side; uses the shared engine.
 // The whole front end sits on the fixed arcade board (pixelkit.js): 960x540,
 // or 540x960 on portrait phones, scaled as one piece.
 import { directionInput } from "./directionInput.js";
@@ -11,7 +12,7 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
-import { PadTracker, Seats, MAX_PLAYERS, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, seatPid, seatTeam, versusLineup } from "./gamepad.js";
+import { PadTracker, Seats, MAX_PLAYERS, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT } from "./gamepad.js";
 import { TEAMS } from "./roster.js";
 import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle } from "./audio.js";
 
@@ -115,7 +116,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <p class="sel-stage" aria-hidden="true"><i>STAGE</i><b class="px-jy">${esc(STAGES[DEFAULT_STAGE].label)}</b></p>
       <button type="button" class="sel-go px-plate is-red" data-act="confirm" aria-label="Fight!"><b class="px-jy">FIGHT!</b></button>
       ${coarse ? "" : prompts([["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["ESC", "BACK"]])}
-      <ol class="sel-join" aria-label="Players" aria-live="polite">${Array.from({ length: MAX_PLAYERS }, (_, i) => `<li class="sel-seat" data-seat="${i}"><i>${i + 1}P</i><b></b><span></span></li>`).join("")}</ol>
+      <ol class="sel-join" aria-label="Players" aria-live="polite">${Array.from({ length: MAX_PLAYERS }, (_, i) => `<li class="sel-seat" data-seat="${i}"><i>${i + 1}P</i><b></b><em></em><span></span></li>`).join("")}</ol>
+      <div class="sel-cpubtns"><button type="button" data-act="cpu-add" aria-label="Add CPU fighter">+ CPU</button><button type="button" data-act="cpu-del" aria-label="Remove CPU fighter">- CPU</button></div>
+      ${prompts([["LB RB", "TEAM", "pad"], ["Y", "+CPU", "pad"], ["X", "-CPU", "pad"], ["LT", "CPU TEAM", "pad"]]).replace('class="px-prompts"', 'class="px-prompts sel-teamhelp sel-th-pad"')}
+      ${prompts([["T", "TEAM"], ["C", "+CPU"], ["V", "-CPU"], ["Y", "CPU TEAM"]]).replace('class="px-prompts"', 'class="px-prompts sel-teamhelp sel-th-kb"')}
       <i class="sel-lock" aria-hidden="true"></i>
     </section>
 
@@ -238,12 +242,13 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   let player = null, ladder = [], stage = 0;
   // Local players. mode "ladder" = 1P vs the CPU ladder; "versus" = 2-4 players.
   const seats = new Seats(MAX_PLAYERS), padT = new PadTracker();
-  let mode = 'ladder', lineup = [], rematches = 0, challenger = false, vsToken = 0;
+  let mode = 'ladder', lineup = [], rematches = 0, challenger = false, vsToken = 0, ais = [];
   const seatSel = []; // seats 1-3 on select: { cursor, locked, char }; seat 0 uses cursor / p0Locked / p0Char
   let p0Locked = false, p0Char = null, p2Shown;
   const sideOf = (pid) => game.get(pid)?.team ?? -1;
+  const isCpu = (pid) => typeof pid === 'string' && pid.startsWith('cpu');
   const hooks = {
-    onCombo: (pid, n) => { const side = sideOf(pid); if (side >= 0) hudDraw.combo(side, n); if (pid === 'human' || (mode === 'versus' && pid !== 'cpu')) stats.best = Math.max(stats.best, n); },
+    onCombo: (pid, n) => { const side = sideOf(pid); if (side >= 0) hudDraw.combo(side, n); if (pid === 'human' || (mode === 'versus' && !isCpu(pid))) stats.best = Math.max(stats.best, n); },
     matchTarget: () => WINS,
     onSpecial: (f) => { if (f.pid === 'human') stats.specials++; },
     onHit: (_v, _d, _a, heavy) => { if (heavy) flash(.22); },
@@ -347,7 +352,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       selTimer = setInterval(() => {
         if (selectLocked || arc.dataset.screen !== 'select' || document.hidden) return;
         selLeft--; paintTimer();
-        if (selLeft <= 0) { clearInterval(selTimer); if (multi()) { for (let i = 0; i < seats.count; i++) if (!seatLocked(i)) seatConfirm(i, null); } else confirmSelect(null); }
+        if (selLeft <= 0) { clearInterval(selTimer); if (multi()) { ensureTeams(); for (let i = 0; i < seats.count; i++) if (!seatLocked(i)) seatConfirm(i, null); } else confirmSelect(null); }
       }, 1000);
     };
     if (instant) run(); else wipe(arc, run);
@@ -395,9 +400,9 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // ------------------------------------------------------------------ local players on select
   // Keyboard, mouse and touch are one seat ("kb"); each gamepad is its own seat.
-  const multi = () => seats.count > 1;
+  const multi = () => seats.total > 1;
   const kbSeat = () => seats.indexOf('kb');
-  const pointerSeat = () => { const k = kbSeat(); return k >= 0 ? k : multi() ? -1 : 0; };
+  const pointerSeat = () => { const k = kbSeat(); return k >= 0 ? k : seats.count === 1 ? 0 : -1; };
   const seatDevice = (i) => { const src = seats.at(i)?.source; return !src ? '' : isPad(src) ? 'PAD ' + (Number(src.slice(4)) + 1) : 'KEYS'; };
   const seatCursor = (i) => (i === 0 ? cursor : seatSel[i]?.cursor ?? 0);
   const seatLocked = (i) => (i === 0 ? p0Locked : !!seatSel[i]?.locked);
@@ -461,15 +466,59 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       mk.dataset.seat = String(on[0] + 1);
       mk.innerHTML = on.map((i) => `<i class="mk-p${i + 1}${seatLocked(i) ? ' is-ready' : ''}">${i + 1}P</i>`).join('');
     });
+    // Humans first, then CPUs, then empty slots.
     $$('.sel-seat').forEach((li, i) => {
-      const seat = seats.at(i);
-      li.classList.toggle('is-on', !!seat); li.classList.toggle('is-ready', !!seat && seatLocked(i)); li.classList.toggle('is-off', !!seat && !seat.connected);
-      const c = seat ? charAt(seatCursor(i)) : null;
-      li.querySelector('b').textContent = !seat ? (seats.full ? '-' : 'PRESS A') : !seat.connected ? 'RECONNECT' : seatLocked(i) ? 'READY!' : c ? c.name : 'RANDOM';
-      li.querySelector('span').textContent = seat ? seatDevice(i) : 'TO JOIN';
-      li.title = seat ? `${i + 1}P · ${seatDevice(i)}` : `${i + 1}P · press A on a controller to join`;
+      const seat = seats.at(i), cpu = !seat ? seats.cpus[i - seats.count] : null, entry = seat || cpu;
+      li.classList.toggle('is-on', !!entry); li.classList.toggle('is-cpu', !!cpu);
+      li.classList.toggle('is-ready', !!cpu || (!!seat && seatLocked(i))); li.classList.toggle('is-off', !!seat && !seat.connected);
+      li.dataset.team = entry ? String(entry.team) : '';
+      const c = seat ? charAt(seatCursor(i)) : cpu ? BY_ID[cpu.char] : null;
+      li.querySelector('i').textContent = cpu ? 'CPU' : `${i + 1}P`;
+      li.querySelector('b').textContent = !entry ? (seats.full ? '-' : 'PRESS A') : seat && !seat.connected ? 'RECONNECT' : seat && seatLocked(i) ? 'READY!' : c ? c.name : 'RANDOM';
+      li.querySelector('em').textContent = entry ? TEAM_SHORT[entry.team] : '';
+      li.querySelector('span').textContent = seat ? seatDevice(i) : cpu ? 'CPU' : 'TO JOIN';
+      li.title = entry ? `${cpu ? 'CPU' : `${i + 1}P · ${seatDevice(i)}`} · Team ${TEAMS[entry.team].short} (click to switch)` : `${i + 1}P · press A on a controller to join`;
     });
+    $('[data-act=cpu-add]').disabled = seats.full; $('[data-act=cpu-del]').disabled = !seats.cpus.length;
     paint2P();
+  }
+  // ---- team + CPU controls (any human seat; pads: LB/RB, Y, X, LT; keyboard: T, C, V, Y)
+  function setTeam(i, t) {
+    const s = seats.at(i);
+    if (selectLocked || !s || seatLocked(i) || s.team === t) return;
+    s.team = t; playMenuSound('focus'); toast(`${i + 1}P · TEAM ${TEAMS[t].short.toUpperCase()}`, 1200); paintSeats();
+  }
+  function addCpu(i) {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    const taken = new Set([...seats.list.map((_, k) => charAt(seatCursor(k))?.id), ...seats.cpus.map((c) => c.char)]);
+    const pool = SOLO_ROSTER.filter((c) => c.art !== 'placeholder' && c.id !== 'ally_b');
+    const fresh = pool.filter((c) => !taken.has(c.id));
+    const pick = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh : pool).length)];
+    const mine = seats.at(i)?.team ?? 0;
+    const k = seats.addCpu(pick.id, 1 - mine);
+    if (k < 0) { toast(`${MAX_PLAYERS} FIGHTERS MAX`); return; }
+    loadFighter(pick.id, art);
+    sfx.coin(); toast(`CPU ADDED · ${pick.name.toUpperCase()} · ${TEAMS[seats.cpus[k].team].short.toUpperCase()}`);
+    paintSeats();
+  }
+  function removeCpu() {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    if (!seats.removeCpu()) { toast('NO CPU TO REMOVE'); return; }
+    playMenuSound('back'); toast('CPU REMOVED'); paintSeats();
+  }
+  function flipCpu() {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    if (!seats.flipCpu()) { toast('NO CPU TO SWITCH'); return; }
+    playMenuSound('focus'); toast(`CPU · TEAM ${TEAMS[seats.cpus.at(-1).team].short.toUpperCase()}`, 1200); paintSeats();
+  }
+  // Fighters only on one side cannot play: say so, and on the timer move the newest entry over.
+  const lobbyEntries = () => [...seats.list, ...seats.cpus];
+  function ensureTeams() {
+    const all = lobbyEntries();
+    if (all.length < 2 || teamsReady(all)) return;
+    const last = seats.cpus.at(-1) || seats.list.at(-1);
+    last.team = 1 - last.team; paintSeats();
+    toast('TEAMS EVENED OUT', 2000);
   }
   // With 2+ players the right-hand panel shows 2P instead of the CPU.
   function paint2P() {
@@ -483,9 +532,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       return;
     }
     tiles.forEach((t) => t.classList.remove('is-cpu'));
-    panel.querySelector('.sel-badge').textContent = '2P';
+    // 2P when a second person is in; otherwise the first CPU you added.
+    const human = seats.count > 1, c = human ? charAt(seatSel[1].cursor) : BY_ID[seats.cpus[0].char], id = (human ? '2P:' : 'CPU:') + (c ? c.id : '');
+    panel.querySelector('.sel-badge').textContent = human ? '2P' : 'CPU';
     panel.classList.add('is-picked');
-    const c = charAt(seatSel[1].cursor), id = c ? c.id : null;
     panel.classList.toggle('is-random', !c);
     if (p2Shown === id) return;
     p2Shown = id;
@@ -504,7 +554,14 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (i === 0) { p0Locked = true; p0Char = c; kick($('.sel-p1'), 'is-lock'); p1Big.play('wave', true); }
     else { seatSel[i].locked = true; seatSel[i].char = c; if (i === 1) cpuBig.play('wave', true); }
     paintSeats();
-    if (seats.list.every((_, k) => seatLocked(k))) lockVersus();
+    if (!seats.list.every((_, k) => seatLocked(k))) return;
+    if (!teamsReady(lobbyEntries())) {
+      // Everyone is on one team: nobody can fight yet. Unlock this player so they can switch.
+      if (i === 0) { p0Locked = false; p0Char = null; } else { seatSel[i].locked = false; seatSel[i].char = null; }
+      playMenuSound('back'); toast('NEED A FIGHTER ON EACH TEAM · SWITCH TEAM OR ADD CPU', 3500); paintSeats();
+      return;
+    }
+    lockVersus();
   }
   function seatBack(i) {
     if (selectLocked || arc.dataset.screen !== 'select') return;
@@ -516,13 +573,17 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (i === 0) return backToTitle();
     playMenuSound('back'); toast(`${i + 1}P LEFT`); dropSeat(seats.at(i).source); paintSeats();
   }
+  // Click a row of the player list to switch that fighter's team.
+  $$('.sel-seat').forEach((li, i) => li.addEventListener('click', () => {
+    if (selectLocked || arc.dataset.screen !== 'select') return;
+    if (i < seats.count) setTeam(i, 1 - seats.at(i).team);
+    else if (seats.cpus[i - seats.count]) { const c = seats.cpus[i - seats.count]; c.team = 1 - c.team; playMenuSound('focus'); paintSeats(); }
+  }));
   async function lockVersus() {
     selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
-    const picks = seats.list.map((_, i) => (i === 0 ? p0Char : seatSel[i].char));
-    player = picks[0];
-    lineup = versusLineup(picks.map((c) => c.id));
-    const cpuSeat = lineup.find((l) => l.cpu);
-    if (cpuSeat) { const pool = SOLO_ROSTER.filter((c) => !picks.includes(c) && c.art !== 'placeholder' && c.id !== 'ally_b'); cpuSeat.char = pool[Math.floor(Math.random() * pool.length)].id; }
+    const humans = seats.list.map((s, i) => ({ char: (i === 0 ? p0Char : seatSel[i].char).id, team: s.team }));
+    lineup = buildLineup(humans, seats.cpus);
+    player = BY_ID[lineup.find((l) => l.team === 0).char]; // left side of the VS card and HUD
     mode = 'versus'; stage = 0; rematches = 0;
     Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() });
     for (const l of lineup) loadFighter(l.char, art);
@@ -557,7 +618,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       vsL.set(player.id, 'idle'); vsR.set(rival.id, 'idle');
       if (vsMode) {
         const names = (t) => sideOfLineup(t).map((l) => BY_ID[l.char].name).join(' & ');
-        const tags = (t) => (lineup.length > 2 ? TEAMS[t].short + ' · ' : '') + sideOfLineup(t).map(seatTag).join(' & ');
+        const tags = (t) => TEAMS[t].short + ' · ' + sideOfLineup(t).map(seatTag).join(' & ');
         $('.vs-stage').innerHTML = `<i>${lineup.length > 2 ? 'TEAM BATTLE' : 'VERSUS'}</i><b class="px-jy">${esc(stageEntry.label)}</b>`;
         $('.vs-l .vs-name b').textContent = names(0); $('.vs-l .vs-name span').textContent = tags(0);
         $('.vs-r .vs-name b').textContent = names(1); $('.vs-r .vs-name span').textContent = tags(1);
@@ -606,8 +667,9 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         ? lineup.map((l) => ({ pid: l.pid, char: l.char, team: l.team, name: party ? `${seatTag(l)} ${BY_ID[l.char].name}` : BY_ID[l.char].name }))
         : [{ pid: 'human', char: player.id, name: player.name, team: 0 }, { pid: 'cpu', char: rival.id, name: rival.name, team: 1 }]);
       game.party = party;
-      hudDraw.pair = mode === 'versus' ? (party ? null : ['human', 'p2']) : ['human', 'cpu'];
-      ai.reset();
+      hudDraw.pair = mode === 'versus' ? (party ? null : [0, 1].map((t) => lineup.find((l) => l.team === t).pid)) : ['human', 'cpu'];
+      ais = (mode === 'versus' ? lineup.filter((l) => l.cpu).map((l) => l.pid) : ['cpu']).map(makeAi);
+      for (const a of ais) a.reset();
       setScreen('fight');
       arc.classList.add('is-fighting');
       arc.classList.toggle('is-first', stage === 0 && roundNo === 1);
@@ -755,7 +817,9 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
   function rematch() {
     // Someone joined or left since the lock-in: pick again with everyone.
-    if (seats.count !== lineup.filter((l) => !l.cpu).length || seats.list.some((x) => !x.connected)) { resSpr.stop(); enterSelect(); return; }
+    const same = seats.count === lineup.filter((l) => !l.cpu).length && seats.cpus.length === lineup.filter((l) => l.cpu).length
+      && seats.list.every((s, i) => s.connected && s.team === lineup.find((l) => l.seat === i)?.team);
+    if (!same) { resSpr.stop(); enterSelect(); return; }
     rematches++;
     Object.assign(stats, { best: 0, perfects: 0, specials: 0, cleared: false, started: performance.now() });
     versus(() => resSpr.stop());
@@ -771,36 +835,36 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
 
   // ------------------------------------------------------------------ CPU
-  const ai = {
+  const makeAi = (pid) => ({
     wait: .6, want: 150, chain: null,
     reset() { this.wait = .7; this.want = 150; this.chain = null; this.specialCheck = 1.5; },
     step(dt) {
       if (game.phase !== 'fight' || game.flash) return;
-      const cpu = game.get('cpu'), p = cpu && game.nearestEnemy(cpu);
-      if (!p || !cpu || p.ko || cpu.ko) { game.releaseInput('cpu'); return; }
+      const cpu = game.get(pid), p = cpu && game.nearestEnemy(cpu);
+      if (!p || !cpu || p.ko || cpu.ko) { game.releaseInput(pid); return; }
       const L = CPU_LEVELS[Math.min(mode === 'versus' ? 2 : stage, CPU_LEVELS.length - 1)];
       const dx = p.x - cpu.x, dist = Math.abs(dx), side = Math.sign(dx) || cpu.face;
       this.wait -= dt; this.specialCheck -= dt;
-      if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack('cpu', this.chain); this.chain = null; }
-      if (cpu.atk || cpu.stun > 0 || cpu.mode) { if (cpu.stun > 0) game.releaseInput('cpu'); return; }
+      if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack(pid, this.chain); this.chain = null; }
+      if (cpu.atk || cpu.stun > 0 || cpu.mode) { if (cpu.stun > 0) game.releaseInput(pid); return; }
       if (cpu.meter >= 100 && L.special && this.specialCheck <= 0) {
         this.specialCheck = 1;
-        if (Math.random() < L.special && dist < 900) { game.releaseInput('cpu'); game.aim(cpu, side); game.attack('cpu', 'sp', side); return; }
+        if (Math.random() < L.special && dist < 900) { game.releaseInput(pid); game.aim(cpu, side); game.attack(pid, 'sp', side); return; }
       }
       const go = dist > this.want;
-      game.setInput('cpu', { l: go && dx < 0, r: go && dx > 0 });
+      game.setInput(pid, { l: go && dx < 0, r: go && dx > 0 });
       if (go || this.wait > 0) return;
-      game.releaseInput('cpu');
+      game.releaseInput(pid);
       game.aim(cpu, side);
-      if (Math.random() < L.jump) game.jump('cpu');
+      if (Math.random() < L.jump) game.jump(pid);
       const r = Math.random();
       const move = dist < 135 ? (r < .45 ? 'lp' : r < .8 ? 'lk' : 'hp') : (r < .55 ? 'lk' : 'hk');
-      game.attack('cpu', move, side);
+      game.attack(pid, move, side);
       this.chain = Math.random() < L.chain ? (move === 'lp' ? 'lk' : move === 'lk' ? 'hk' : null) : null;
       this.wait = L.think * (.75 + Math.random() * .5);
       this.want = 135 + Math.random() * 40;
     },
-  };
+  });
 
   // ------------------------------------------------------------------ controls
   // Seat -> fighter in the current match (late joiners have none until the next select).
@@ -817,7 +881,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   function clearControls() {
     arrows.clear(); for (const d of padArrows.values()) d.clear();
     game.releaseInput('human');
-    for (const f of game.fighters) if (f.pid !== 'cpu') game.releaseInput(f.pid);
+    for (const f of game.fighters) if (!isCpu(f.pid)) game.releaseInput(f.pid);
     for (const b of root.querySelectorAll('.arc-pad .pressed')) b.classList.remove('pressed');
   }
   function action(move, pid = kbPid()) {
@@ -869,7 +933,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'up', ArrowDown: 'down' }[k];
       const ok = k === 'Enter' || k === ' ' || k === 'a' || k === 'A';
       const back = k === 'Escape' || k === 'Backspace';
-      if (!dir && !ok && !back) return;
+      const extra = { t: 'team', c: 'add', v: 'del', y: 'flip' }[k.length === 1 ? k.toLowerCase() : ''];
+      if (!dir && !ok && !back && !extra) return;
       ev.preventDefault();
       let i = kbSeat();
       if (i < 0) {
@@ -878,7 +943,9 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         return;
       }
       seats.join('kb'); // the keyboard is in use, so it is no longer a soft placeholder
-      if (dir) seatMove(i, dir); else if (ok) seatConfirm(i, ev); else seatBack(i);
+      if (extra === 'team') setTeam(i, 1 - seats.at(i).team);
+      else if (extra === 'add') addCpu(i); else if (extra === 'del') removeCpu(); else if (extra === 'flip') flipCpu();
+      else if (dir) seatMove(i, dir); else if (ok) seatConfirm(i, ev); else seatBack(i);
       return;
     }
     if (screen === 'vs' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); vsSkip?.(); return; }
@@ -886,7 +953,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (screen === 'cont' && k === 'Escape') { ev.preventDefault(); continueNo(); return; }
     if (screen === 'pause' && (k === 'Escape' || k === 'p' || k === 'P')) { ev.preventDefault(); pause(false); return; }
   }
-  function backToTitle() { playMenuSound('back'); clearInterval(cpuRoam); clearInterval(selTimer); wipe(arc, () => { setScreen('title'); p1Big.stop(); cpuBig.stop(); $('[data-act=start]').focus({ preventScroll: true }); }, { color: 'b' }); }
+  function backToTitle() { playMenuSound('back'); clearInterval(cpuRoam); clearInterval(selTimer); seats.clearCpus(); wipe(arc, () => { setScreen('title'); p1Big.stop(); cpuBig.stop(); $('[data-act=start]').focus({ preventScroll: true }); }, { color: 'b' }); }
   addEventListener('keydown', onKey);
   addEventListener('keyup', onKey);
   addEventListener('blur', clearControls);
@@ -898,6 +965,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (act === 'back') { e.preventDefault(); backToTitle(); return; }
     unlockAudio(e);
     if (act === 'start') startFromTitle();
+    else if (act === 'cpu-add') addCpu(Math.max(0, pointerSeat()));
+    else if (act === 'cpu-del') removeCpu();
     else if (act === 'confirm') { const ps = pointerSeat(); if (ps >= 0) seatConfirm(ps, e); }
     else if (act === 'yes') continueYes();
     else if (act === 'no') continueNo();
@@ -982,6 +1051,14 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const down = e.type === 'down';
     const ok = down && (e.button === BTN.A || e.button === BTN.START);
     const back = down && (e.button === BTN.B || e.button === BTN.BACK);
+    if (screen === 'select' && down) {
+      // Teams and CPUs: LB/L1 Candy Cane, RB/R1 Evergreen, Y/triangle add CPU, X/square remove CPU, LT/L2 switch the newest CPU's team.
+      if (e.button === BTN.LB) return setTeam(i, 0);
+      if (e.button === BTN.RB) return setTeam(i, 1);
+      if (e.button === BTN.Y) return addCpu(i);
+      if (e.button === BTN.X) return removeCpu();
+      if (e.button === BTN.LT) return flipCpu();
+    }
     if (!nav && !ok && !back) return;
     if (screen === 'title') { if (ok) startFromTitle(); else if (back) location.assign('/#menu'); return; }
     if (screen === 'select') { if (nav) seatMove(i, nav); else if (ok) seatConfirm(i, null); else seatBack(i); return; }
@@ -1007,18 +1084,18 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (live) {
       syncPadDirs();
       acc += dt;
-      while (acc >= STEP) { ai.step(STEP); game.step(STEP); acc -= STEP; }
+      while (acc >= STEP) { for (const a of ais) a.step(STEP); game.step(STEP); acc -= STEP; }
       game.render();
       syncHud(dt);
     }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); game.releaseInput('cpu'); if (arc.dataset.screen === 'fight') pause(true); } previous = undefined; acc = 0; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearControls(); for (const f of game.fighters) if (isCpu(f.pid)) game.releaseInput(f.pid); if (arc.dataset.screen === 'fight') pause(true); } previous = undefined; acc = 0; });
   addEventListener('pagehide', (e) => { clearControls(); previous = undefined; acc = 0; if (!e.persisted) { alive = false; cancelAnimationFrame(raf); } });
 
   // Debug/test hook (read-only state, plus a fast-forward for automated checks).
-  window.__solo = { game, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats }, mode, players: seats.list.map((x) => ({ source: x.source, soft: !!x.soft, connected: x.connected })), lineup: lineup.map((l) => ({ ...l })), cursors: seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i) })) }; } };
+  window.__solo = { game, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats }, mode, players: seats.list.map((x) => ({ source: x.source, soft: !!x.soft, connected: x.connected })), lineup: lineup.map((l) => ({ ...l })), cpus: seats.cpus.map((c) => ({ ...c })), teams: [...seats.list, ...seats.cpus].map((x) => x.team), cursors: seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i) })) }; } };
 
   // Two random rivals square off on the title card.
   const titlePool = shuffle(SOLO_ROSTER.filter((c) => c.art !== 'placeholder' && c.id !== 'ally_b'));

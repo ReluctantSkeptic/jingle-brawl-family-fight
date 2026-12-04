@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readPad, PadTracker, Seats, BTN, FIGHT_BUTTONS, MAX_PLAYERS, padSource, seatPid, versusLineup } from "../src/gamepad.js";
+import { readPad, PadTracker, Seats, BTN, FIGHT_BUTTONS, MAX_PLAYERS, padSource, seatPid, cpuPid, buildLineup, teamsReady } from "../src/gamepad.js";
 import { Game, BODY_HALF, GROUND } from "../src/game.js";
 
 // Fake Gamepad API objects: pad(0, { buttons: [BTN.A], x: -1 })
@@ -90,17 +90,73 @@ test("a pad takes over the untouched keyboard placeholder as 1P; a used keyboard
   assert.equal(t.join(padSource(0)), 1, "keyboard was used, pad becomes 2P");
 });
 
-test("versus lineup: 1P+3P Candy Cane vs 2P+4P Evergreen, 3 players get a CPU partner", () => {
-  assert.deepEqual(versusLineup(["yuriy", "faya"]).map((l) => [l.pid, l.team]), [["human", 0], ["p2", 1]]);
-  const three = versusLineup(["yuriy", "faya", "matt"]);
-  assert.deepEqual(three.map((l) => [l.pid, l.team, !!l.cpu]), [["human", 0, false], ["p2", 1, false], ["p3", 0, false], ["cpu", 1, true]]);
-  assert.deepEqual(versusLineup(["a", "b", "c", "d", "e"]).map((l) => l.pid), ["human", "p2", "p3", "p4"], "never more than 4");
+test("teams are chosen, not tied to the seat: new entries fill the smaller team", () => {
+  const s = new Seats();
+  s.join(padSource(0)); s.join(padSource(1)); s.join(padSource(2)); s.join(padSource(3));
+  assert.deepEqual(s.list.map((x) => x.team), [0, 1, 0, 1], "default alternates Candy Cane / Evergreen");
+  assert.equal(s.setTeam(padSource(1), 0), true);
+  assert.deepEqual(s.list.map((x) => x.team), [0, 0, 0, 1]);
+  assert.equal(s.setTeam("nobody", 1), false);
+  assert.deepEqual(buildLineup(s.list.map((x, i) => ({ char: "c" + i, team: x.team }))).map((l) => [l.pid, l.team]), [["human", 0], ["p2", 0], ["p3", 0], ["p4", 1]]);
+});
+
+test("CPUs: add and remove, share the four slots, land on the smaller team", () => {
+  const s = new Seats();
+  s.join(padSource(0));
+  assert.equal(s.addCpu("faya", 1), 0);
+  assert.equal(s.cpus[0].team, 1, "1P (Candy Cane) alone: the CPU goes to Evergreen");
+  assert.equal(s.addCpu("matt", 1), 1);
+  assert.equal(s.cpus[1].team, 1, "tie (1 v 1) goes to the asker's opponent side");
+  assert.equal(s.addCpu("abby", 0), 2);
+  assert.equal(s.cpus[2].team, 0, "Candy Cane (1) is smaller than Evergreen (2)");
+  assert.equal(s.full, true);
+  assert.equal(s.total, 4);
+  assert.equal(s.addCpu("x", 0), -1, "a 5th fighter is refused");
+  assert.equal(s.join(padSource(1)), 1, "a person joining a full lobby replaces the newest CPU");
+  assert.equal(s.count, 2); assert.equal(s.cpus.length, 2);
+  assert.equal(s.join(padSource(2)), 2, "and again");
+  assert.equal(s.join(padSource(3)), 3);
+  assert.equal(s.count, 4); assert.equal(s.cpus.length, 0);
+  assert.equal(s.join(padSource(4)), -1, "5th still refused");
+  const t = new Seats(); t.addCpu("a", 1); t.addCpu("b", 1);
+  assert.equal(t.removeCpu().char, "b");
+  assert.equal(t.removeCpu().char, "a");
+  assert.equal(t.removeCpu(), null, "nothing left to remove");
+  t.addCpu("a", 1); const before = t.cpus[0].team;
+  assert.equal(t.flipCpu(), true); assert.equal(t.cpus[0].team, 1 - before);
+  t.clearCpus(); assert.equal(t.flipCpu(), false);
+});
+
+test("1-4 players, humans and CPUs mixed, always at most four fighters", () => {
+  for (let humans = 1; humans <= 4; humans++) for (let cpus = 0; cpus <= 4; cpus++) {
+    const s = new Seats();
+    for (let i = 0; i < humans; i++) s.join(padSource(i));
+    for (let k = 0; k < cpus; k++) s.addCpu("c" + k, 1);
+    assert.equal(s.total, Math.min(4, humans + cpus), `${humans} humans + ${cpus} cpus`);
+    const lineup = buildLineup(s.list.map((x, i) => ({ char: "h" + i, team: x.team })), s.cpus);
+    assert.ok(lineup.length <= MAX_PLAYERS);
+    assert.deepEqual(lineup.filter((l) => l.cpu).map((l) => l.pid), s.cpus.map((_, k) => cpuPid(k)));
+    assert.equal(new Set(lineup.map((l) => l.pid)).size, lineup.length, "unique pids");
+  }
+  assert.deepEqual([0, 1, 2, 3].map(cpuPid), ["cpu", "cpu2", "cpu3", "cpu4"]);
   assert.equal(seatPid(0), "human");
+});
+
+test("a match needs a fighter on each team", () => {
+  assert.equal(teamsReady([{ team: 0 }, { team: 0 }]), false);
+  assert.equal(teamsReady([{ team: 1 }]), false);
+  assert.equal(teamsReady([{ team: 0 }, { team: 1 }]), true);
+  assert.equal(teamsReady([{ team: 0 }, { team: 0 }, { team: 0 }, { team: 1 }]), true, "3 v 1 is allowed");
+  const s = new Seats(); s.join("kb"); s.join(padSource(0)); s.setTeam("kb", 1); s.setTeam(padSource(0), 1);
+  assert.equal(teamsReady([...s.list, ...s.cpus]), false, "everyone on Evergreen");
+  s.addCpu("faya", 1);
+  assert.equal(s.cpus[0].team, 0, "the empty team is the smaller one, so a new CPU fixes it");
+  assert.equal(teamsReady([...s.list, ...s.cpus]), true);
 });
 
 test("four local fighters all keep body spacing (no walking through) and still land hits", () => {
   const g = new Game({ getContext: () => ({}) }, {});
-  g.startRound(versusLineup(["yuriy", "faya", "matt", "abby"]).map((l) => ({ ...l, name: l.pid })));
+  g.startRound(buildLineup(["yuriy", "faya", "matt", "abby"].map((char, i) => ({ char, team: i % 2 }))).map((l) => ({ ...l, name: l.pid })));
   g.phase = "fight";
   assert.equal(g.fighters.length, 4, "no training snowman added");
   assert.deepEqual(g.fighters.map((f) => f.team).sort(), [0, 0, 1, 1]);
@@ -130,7 +186,7 @@ test("four local fighters all keep body spacing (no walking through) and still l
 
 test("with four on the floor a fighter can still jump over the crowd and land clear", () => {
   const g = new Game({ getContext: () => ({}) }, {});
-  g.startRound(versusLineup(["yuriy", "faya", "matt", "abby"]).map((l) => ({ ...l, name: l.pid })));
+  g.startRound(buildLineup(["yuriy", "faya", "matt", "abby"].map((char, i) => ({ char, team: i % 2 }))).map((l) => ({ ...l, name: l.pid })));
   g.phase = "fight";
   const xs = { human: 600, p2: 800, p3: 1000, p4: 1300 };
   for (const f of g.fighters) { f.x = xs[f.pid]; f.inv = 9; }

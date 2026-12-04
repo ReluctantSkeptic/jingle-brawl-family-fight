@@ -76,13 +76,31 @@ export class PadTracker {
 export const padSource = (index) => "pad:" + index;
 export const isPad = (source) => typeof source === "string" && source.startsWith("pad:");
 
-// Up to MAX_PLAYERS local seats. Seat 0 is 1P. A "soft" seat is the keyboard
-// placeholder the screen starts with; the first pad to join takes it over if
-// the keyboard has not been used, so a pads-only couch never waits on it.
+// Up to MAX_PLAYERS entries: human seats (keyboard / one per pad) plus CPU fighters.
+// Seat 0 is 1P. Every entry picks a team (0 Candy Cane, 1 Evergreen). A "soft" seat
+// is the keyboard placeholder the screen starts with; the first pad to join takes it
+// over if the keyboard has not been used, so a pads-only couch never waits on it.
 export class Seats {
-  constructor(max = MAX_PLAYERS) { this.max = max; this.list = []; }
+  constructor(max = MAX_PLAYERS) { this.max = max; this.list = []; this.cpus = []; }
   get count() { return this.list.length; }
-  get full() { return this.list.length >= this.max; }
+  get total() { return this.list.length + this.cpus.length; }
+  get full() { return this.total >= this.max; }
+  // The team with fewer entries; on a tie, `prefer` (default: alternate).
+  defaultTeam(prefer) {
+    const all = [...this.list, ...this.cpus];
+    const n0 = all.filter((e) => e.team === 0).length, n1 = all.length - n0;
+    return n0 < n1 ? 0 : n1 < n0 ? 1 : prefer ?? all.length % 2;
+  }
+  // CPU fighters. A new CPU lands on the smaller team (a tie goes to `prefer`).
+  addCpu(char, prefer) {
+    if (this.full) return -1;
+    this.cpus.push({ char, team: this.defaultTeam(prefer) });
+    return this.cpus.length - 1;
+  }
+  removeCpu() { return this.cpus.pop() || null; }
+  flipCpu() { const c = this.cpus.at(-1); if (!c) return false; c.team = 1 - c.team; return true; }
+  clearCpus() { this.cpus = []; }
+  setTeam(source, team) { const s = this.list[this.indexOf(source)]; if (!s) return false; s.team = team === 1 ? 1 : 0; return true; }
   at(i) { return this.list[i] || null; }
   indexOf(source) { return this.list.findIndex((s) => s.source === source); }
   has(source) { return this.indexOf(source) >= 0; }
@@ -92,11 +110,12 @@ export class Seats {
     if (have >= 0) { if (!soft) this.list[have].soft = false; return have; }
     const softAt = this.list.findIndex((s) => s.soft);
     if (!soft && isPad(source) && softAt >= 0 && this.list.length === 1) {
-      this.list[softAt] = { source, soft: false, connected: true };
+      this.list[softAt] = { source, soft: false, connected: true, team: this.list[softAt].team };
       return softAt;
     }
+    if (this.full && !soft && this.cpus.length) this.cpus.pop(); // a person takes a CPU's place
     if (this.full) return -1;
-    this.list.push({ source, soft, connected: true });
+    this.list.push({ source, soft, connected: true, team: this.defaultTeam() });
     return this.list.length - 1;
   }
   // Leaving closes the gap, so the remaining players stay 1P..nP.
@@ -107,15 +126,18 @@ export class Seats {
     return i;
   }
   setConnected(source, on) { const s = this.list[this.indexOf(source)]; if (s) s.connected = on; return !!s; }
-  clear() { this.list = []; }
+  clear() { this.list = []; this.cpus = []; }
 }
 
 // Seat -> fighter: 1P keeps pid "human" (the 1P ladder, tests and HUD use it).
 export const seatPid = (i) => (i === 0 ? "human" : "p" + (i + 1));
-export const seatTeam = (i) => i % 2; // 1P+3P Candy Cane, 2P+4P Evergreen
-// Local versus lineup. Three players get a CPU on Evergreen so it is 2 v 2.
-export function versusLineup(picks) {
-  const out = picks.slice(0, MAX_PLAYERS).map((char, i) => ({ seat: i, pid: seatPid(i), char, team: seatTeam(i) }));
-  if (out.length === 3) out.push({ seat: -1, pid: "cpu", char: null, team: 1, cpu: true });
+export const cpuPid = (k) => (k === 0 ? "cpu" : "cpu" + (k + 1));
+// Local versus lineup from humans [{char, team}] (seat order) and CPUs [{char, team}].
+export function buildLineup(humans, cpus = []) {
+  const out = humans.slice(0, MAX_PLAYERS).map((h, i) => ({ seat: i, pid: seatPid(i), char: h.char, team: h.team }));
+  cpus.slice(0, MAX_PLAYERS - out.length).forEach((c, k) => out.push({ seat: -1, pid: cpuPid(k), char: c.char, team: c.team, cpu: true }));
   return out;
 }
+// A match needs a fighter on each team.
+export const teamsReady = (entries) => entries.some((e) => e.team === 0) && entries.some((e) => e.team === 1);
+export const TEAM_SHORT = ["CANDY", "GREEN"];
