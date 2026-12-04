@@ -6,7 +6,8 @@ export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
 // Height ranking (index.json heights, from polish/forge/height_scales.py + tiers.json, Roman = 100): each fighter's
 // standing height is a DRAW scale on top of FIGHT_SCALE, so no sheet is re-rasterized (Ares/Vasily pixel art and the
 // Pixel copies stay as authored). Strike tips follow the drawn height (y) but keep their authored forward reach (x), so
-// a shorter fighter's normals and chains connect exactly as before (no reach nerf for the kids).
+// a shorter fighter's normals and chains connect exactly as before (no reach nerf for the kids). Sheets rebuilt with the
+// Luna stills pipeline draw shorter limbs, so index.json reach scales their tips' x back to the reach the game was tuned with.
 
 const atlases = new Map();                 // Only decoded images are available to the renderer.
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
@@ -72,8 +73,8 @@ export async function preloadFightAtlas(id) {
     })().catch(() => { sheets.delete(stem); return null; }));
   }
   const atlas = await sheets.get(stem);
-  const height = Number(index.heights?.scale?.[id]) || 1;
-  if (atlas) atlases.set(id, height === 1 ? atlas : { ...atlas, height });
+  const height = Number(index.heights?.scale?.[id]) || 1, reach = index.reach?.[id];
+  if (atlas) atlases.set(id, height === 1 && !reach ? atlas : { ...atlas, height, reach });
   return !!atlas;
 }
 
@@ -104,10 +105,11 @@ export function attackFrame(n, strike, m, t, ms) {
 export function heightScale(atlas) { return atlas?.height || 1; }
 export function fighterScale(atlas) { return FIGHT_SCALE * heightScale(atlas); }
 
-/** stage offset of a strike tip from the feet pivot: height-scaled y, authored forward reach x */
+/** stage offset of a strike tip from the feet pivot: height-scaled y; forward reach x = authored, times the fighter's
+ *  index.json reach factor for a rebuilt sheet (polish/forge/reach_keep.py keeps the reach the old art was tuned with) */
 export function tipOffset(atlas, face, move, tip) {
   const [px, py] = atlas.meta.pivot;
-  return { x: (tip[0] - px) * FIGHT_SCALE, y: (tip[1] - py) * fighterScale(atlas) };
+  return { x: (tip[0] - px) * FIGHT_SCALE * (atlas.reach?.[move] || 1), y: (tip[1] - py) * fighterScale(atlas) };
 }
 
 /** draw frame i of row `row` with feet pivot at the current origin; face = +1 / -1. */

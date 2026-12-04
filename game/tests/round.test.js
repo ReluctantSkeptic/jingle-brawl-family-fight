@@ -213,7 +213,7 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
             assert.equal(live.height || 1, index.heights.scale[id], id + " height scale from index.json");
             assert.deepEqual(tip, { x: f.x + o.x, y: f.y + o.y });
             assert.equal(o.y, (frame.tip[1] - meta.pivot[1]) * fighterScale(live), "tips use the fighter's height scale");
-            assert.equal(o.x, (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE, "forward reach stays as authored");
+            assert.equal(o.x, (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE * (index.reach?.[id]?.[row] || 1), "forward reach = authored x the index.json reach factor (rebuilt sheets keep the tuned reach)");
             assert.ok((tip.x - f.x) * face > 0, id + "/" + row);
           }
         }

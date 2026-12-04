@@ -83,10 +83,11 @@ test("every authored normal still reaches a rival standing at the spacing distan
   assert.ok(sheets.filter((s) => s.label === "realistic").length >= 29, "29 main sheets");
   assert.ok(sheets.filter((s) => s.label === "pixel").length >= 8, "8 pixel copies");
   const [g] = duel();
-  const heights = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url))).heights?.scale || {};
+  const index = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url)));
+  const heights = index.heights?.scale || {}, reach = index.reach || {};
   for (const { label, name, meta } of sheets) {
     for (const face of [1, -1]) for (const move of ["lp", "hp", "lk", "hk"]) {
-      const m = MOVES[move], atlas = { meta, height: heights[name.replace(/\.json$/, "")] || 1 };
+      const m = MOVES[move], id = name.replace(/\.json$/, ""), atlas = { meta, height: heights[id] || 1, reach: reach[id] };
       const f = { x: 900, y: GROUND, face }, target = { x: 900 + face * 2 * BODY_HALF, y: GROUND };
       let connected = false;
       for (let t = m.startup; t < m.startup + m.active && !connected; t += 1 / 60) {
@@ -98,7 +99,7 @@ test("every authored normal still reaches a rival standing at the spacing distan
   }
 });
 
-test("height ranking: every fighter has a draw scale and standing heights follow the tiers (Roman tallest)", async () => {
+test("height ranking: every fighter has a draw scale, heights follow the tier ladder, Roman tallest, smallest kid about half", async () => {
   const dir = new URL("../public/img/duel/", import.meta.url);
   const index = JSON.parse(await readFile(new URL("index.json", dir)));
   const h = index.heights; assert.ok(h && h.scale, "index.json heights");
@@ -107,13 +108,15 @@ test("height ranking: every fighter has a draw scale and standing heights follow
     const meta = JSON.parse(await readFile(new URL(`${index.aliases?.[id] || id}.json`, dir)));
     const hs = meta.directions.right.idle.frames.map((f) => meta.pivot[1] + 1 - f.oy).sort((a, b) => a - b);
     const med = (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2;
-    assert.ok(h.scale[id] > 0.5 && h.scale[id] < 1.1, `${id} scale ${h.scale[id]}`);
+    assert.ok(h.scale[id] > 0.4 && h.scale[id] < 1.2, `${id} scale ${h.scale[id]}`);
     stand[id] = med * h.scale[id];
-    assert.ok(Math.abs(stand[id] - h.pct[id] / 100 * h.reference_px) <= 1, `${id} stands ${stand[id].toFixed(1)} px, tier ${h.pct[id]}%`);
+    assert.ok(Math.abs(stand[id] - h.ladder_pct[id] / 100 * h.reference_px) <= 1, `${id} stands ${stand[id].toFixed(1)} px, ladder ${h.ladder_pct[id]}%`);
   }
   const ids = index.chars.slice().sort((a, b) => h.pct[a] - h.pct[b]);
   for (let i = 1; i < ids.length; i++) if (h.pct[ids[i]] > h.pct[ids[i - 1]]) assert.ok(stand[ids[i]] > stand[ids[i - 1]], `${ids[i]} taller than ${ids[i - 1]}`);
   assert.equal(Math.max(...Object.values(stand)), stand.roman);
+  const shortest = Math.min(...Object.values(stand)) / stand.roman;
+  assert.ok(shortest > 0.47 && shortest < 0.53, `shortest kid is ${(shortest * 100).toFixed(1)}% of Roman (about half)`);
 });
 
 test("the fighter who acted last draws on top; untouched fighters keep roster order; KOs lie underneath", () => {
