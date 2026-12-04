@@ -387,12 +387,6 @@
 .arc.is-multi .sel-cpu .sel-mystery { display: none; }
 .arc.is-multi .sel-go { visibility: hidden; }
 
-.arc-legend-pad { bottom: 76px; }
-.arc:not(.has-pad) .arc-legend-pad { display: none !important; }
-.arc.has-pad:not(.has-kb) .arc-legend:not(.arc-legend-pad) { display: none !important; }
-.arc.has-pad .arc-legend-pad { display: none; }
-.arc.is-first.has-pad .arc-legend-pad { display: flex; animation: arc-legend 7s steps(1) forwards; }
-
 .res-vs { display: none; }
 .arc-results.is-versus .res-h img, .arc-results.is-versus .res-rank { display: none; }
 .arc-results.is-versus .res-vs { display: block; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 54px; line-height: 1; font-weight: normal; color: var(--gold); text-transform: uppercase; text-align: center; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 4px 4px 0 var(--ink); }
@@ -406,3 +400,25 @@
 .arc-select .px-prompts.sel-teamhelp { bottom: 30px; z-index: 30; }
 .sel-th-pad { display: none; } .arc.has-pad .sel-th-pad { display: flex; } .arc.has-pad .sel-th-kb { display: none; }
 .arc[data-touch="1"]:not(.pad-seen) .sel-teamhelp, .arc[data-orient="port"] .sel-teamhelp { display: none; }
+
+/* ---- stable player colours (port = 1P red, 2P blue, 3P green, 4P orange) ---- */
+.sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #ff2e48; } .sel-mk .mk-p1 { background: #ff2e48; }
+.arc[data-p0="2"] .sel-tile.is-p1::before { content: "2P"; background: #2e8bff; } .arc[data-p0="2"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #2e8bff, inset 0 0 0 1px #fff; animation: none; }
+.arc[data-p0="3"] .sel-tile.is-p1::before { content: "3P"; background: #23b45a; } .arc[data-p0="3"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #23b45a, inset 0 0 0 1px #fff; animation: none; }
+.arc[data-p0="4"] .sel-tile.is-p1::before { content: "4P"; background: #e8961a; } .arc[data-p0="4"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #e8961a, inset 0 0 0 1px #fff; animation: none; }
+
+/* ---- Xbox controller pop-up: before each round (VS card, round intro) and on the pause screen ---- */
+.arc-xbox { display: none; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: 612px; padding: 6px 10px 8px; z-index: 95; background: rgba(14,6,30,.9); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold), 4px 6px 0 4px rgba(0,0,0,.45); pointer-events: none; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; }
+.arc-xbox h3 { margin: 0 0 6px; text-align: center; font-weight: normal; font-size: 16px; color: var(--gold); letter-spacing: 2px; }
+.arc-xbox ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 6px; }
+.arc-xbox li { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.arc-xbox li b { font-weight: normal; margin-left: 3px; text-shadow: 1px 1px 0 var(--ink); }
+.arc-xbox .xb { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px 2px; border-radius: 12px; font-style: normal; color: #fff; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 2px 0 var(--ink); }
+.arc-xbox .xb-x { background: #2b6fd6; } .arc-xbox .xb-y { background: #f0c020; color: var(--ink); text-shadow: none; } .arc-xbox .xb-a { background: #3aa13a; } .arc-xbox .xb-b { background: #d63a3a; }
+.arc-xbox .xb-t { background: #3a3a52; border-radius: 6px; font-size: 16px; }
+.arc.has-pad[data-screen="vs"] .arc-xbox, .arc.has-pad[data-screen="pause"] .arc-xbox, .arc.has-pad.is-intro[data-screen="fight"] .arc-xbox { display: block; }
+.arc[data-orient="port"] .arc-xbox { display: none !important; }
+
+/* VS card and round intro: the map sits up top (names and the ladder are at the bottom); pause keeps it low and moves toasts out of its way. */
+.arc[data-screen="vs"] .arc-xbox, .arc[data-screen="fight"] .arc-xbox { bottom: auto; top: 62px; }
+.arc[data-screen="pause"] .arc-msg { bottom: auto; top: 72px; }

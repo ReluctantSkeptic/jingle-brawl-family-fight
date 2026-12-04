@@ -62,7 +62,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   }
   function act(f,other,i) {
     const bot=bots[i], dx=other.x-f.x, side=Math.sign(dx)||f.face;
-    if(f.ko||f.mode||f.stun>0||f.atk||game.flash)return;
+    if(f.ko||f.mode||f.stun>0||f.atk||f.cast)return;
     const distance=Math.abs(dx);
     if(sceneClock>=bot.special) {
       f.meter=100;game.aim(f,side);game.releaseInput(f.pid);

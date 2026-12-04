@@ -102,7 +102,18 @@ def teams_and_cpus(br, errors):
     page.evaluate("__pad.plug(4)"); time.sleep(0.1); press(page, 4, A)
     assert len(state(page)["players"]) == 4, "5th still refused"
     assert "MAX" in page.inner_text(".arc-msg")
+    # Two pads drop out: their seats stay (greyed) with their numbers; a new pad takes the first one back.
     page.evaluate("__pad.unplug(2)"); page.evaluate("__pad.unplug(3)"); time.sleep(0.2)
+    s = state(page)
+    assert [(x["port"], x["connected"]) for x in s["players"]] == [(1, True), (2, True), (3, False), (4, False)], s["players"]
+    page.evaluate("__pad.plug(6)"); time.sleep(0.1); press(page, 6, A)
+    s = state(page)
+    assert [(x["source"], x["port"], x["connected"]) for x in s["players"]][2] == ("pad:6", 3, True), s["players"]
+    page.locator(".sel-seat").nth(3).click()          # clicking a greyed row frees that seat
+    assert [x["port"] for x in state(page)["players"]] == [1, 2, 3], state(page)["players"]
+    page.evaluate("__pad.unplug(6)"); time.sleep(0.2)
+    page.locator(".sel-seat").nth(2).click()
+    assert [x["port"] for x in state(page)["players"]] == [1, 2]
     press(page, 1, Y); press(page, 0, Y)
     assert len(state(page)["players"]) == 2 and len(state(page)["cpus"]) == 2
     press(page, 0, Y)
@@ -116,15 +127,53 @@ def teams_and_cpus(br, errors):
     press(page, 0, A); press(page, 1, A)
     page.wait_for_function("__solo.state.screen==='vs'", timeout=8000)
     time.sleep(0.8)
-    shot(page, "team_vs.png")
+    assert page.is_visible(".arc-xbox"), "controller map on the VS card"
+    shot(page, "xbox_popup_vs.png"); shot(page, "team_vs.png")
+    page.wait_for_function("__solo.state.screen==='fight'", timeout=25000)
+    assert page.is_visible(".arc-xbox"), "controller map during the round intro"
+    time.sleep(0.7); shot(page, "xbox_popup_intro.png")
     page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
+    time.sleep(0.3)
+    assert not page.is_visible(".arc-xbox"), "gone once the round starts"
     fs = page.evaluate("__solo.game.fighters.map(f=>[f.pid,f.team])")
     assert len(fs) == 4 and sorted(f[1] for f in fs) == sorted(t), (fs, t)
-    page.evaluate("__pad.axis(0,0,1)"); time.sleep(2.5); page.evaluate("__pad.axis(0,0,0)")
+    # A special must not freeze anyone else: 2P casts while 1P keeps walking and the clock runs.
+    page.evaluate("__solo.game.get('p2').meter=100")
+    page.evaluate("window.__s0=[__solo.game.get('human').x,__solo.game.timer]")
+    page.evaluate("__pad.axis(0,0,1)")
+    page.evaluate("__pad.set(1,5,true)"); time.sleep(0.12); page.evaluate("__pad.set(1,5,false)"); time.sleep(0.12)
+    shot(page, "special_no_freeze.png")
+    cast, moved, clock = page.evaluate("[__solo.game.casts.length, __solo.game.get('human').x-__s0[0], __s0[1]-__solo.game.timer]")
+    assert cast == 1 and moved > 40 and clock > 0.12, (cast, moved, clock)
+    time.sleep(0.9)
+    page.evaluate("__pad.axis(0,0,0)")
+    assert page.evaluate("__solo.game.casts.length") == 0
     time.sleep(0.3)
     shot(page, "team_fight_2v2.png")
     gap = page.evaluate("(()=>{const xs=__solo.game.fighters.filter(f=>f.y>=Math.max(...__solo.game.fighters.map(g=>g.y))-1).map(f=>f.x).sort((a,b)=>a-b);let m=1e9;for(let k=1;k<xs.length;k++)m=Math.min(m,xs[k]-xs[k-1]);return m})()")
     assert gap >= 100, f"2v2 spacing {gap}"
+    page.close()
+
+    # A replacement pad takes over a fight seat mid-match (new index, same player).
+    page = lobby(br, errors, 2)
+    press(page, 0, Y)                                  # a CPU for 2P's opponent side
+    press(page, 0, A); press(page, 1, A)
+    page.wait_for_function("__solo.game.phase==='fight'", timeout=30000)
+    ids = page.evaluate("__solo.game.fighters.map(f=>f.pid)")
+    page.evaluate("__pad.unplug(1)"); time.sleep(0.2)
+    assert state(page)["screen"] == "pause"
+    assert page.evaluate("__solo.game.fighters.map(f=>f.pid)") == ids, "nobody vanished"
+    s = state(page)
+    assert [(x["port"], x["connected"]) for x in s["players"]] == [(1, True), (2, False)]
+    page.evaluate("__pad.plug(5)"); time.sleep(0.1); press(page, 5, A)
+    s = state(page)
+    assert [(x["source"], x["port"], x["connected"]) for x in s["players"]] == [("pad:0", 1, True), ("pad:5", 2, True)], s["players"]
+    press(page, 5, START)
+    page.wait_for_function("__solo.state.screen==='fight'", timeout=3000)
+    page.evaluate("__solo.game.get('p2').x=900; __solo.game.get('p2').atk=null")
+    press(page, 5, X, 0.05); time.sleep(0.1)
+    assert page.evaluate("!!__solo.game.get('p2').atk"), "the replacement pad drives 2P's fighter"
+    assert page.evaluate("__solo.game.fighters.map(f=>f.pid)") == ids
     page.close()
 
     # 1 pad + 3 CPUs: 1 v 3 with the team HUD, played out by the CPUs and the player.
@@ -165,11 +214,14 @@ def main():
         assert "4 PLAYERS MAX" in page.inner_text(".arc-msg"), page.inner_text(".arc-msg")
         page.evaluate("__pad.unplug(4)")
 
-        # Hotplug on select: 4P unplugs (seat frees), a new pad takes the seat.
-        page.evaluate("__pad.unplug(3)"); time.sleep(0.15)
-        assert len(state(page)["players"]) == 3
+        # Hotplug on select: 4P's pad drops out. Nobody is renumbered and the seat stays (greyed);
+        # a replacement pad pressing A takes that same seat back instead of becoming a 5th player.
+        page.evaluate("__pad.unplug(3)"); time.sleep(0.2)
+        s = state(page)
+        assert [(x["port"], x["connected"]) for x in s["players"]] == [(1, True), (2, True), (3, True), (4, False)], s["players"]
         page.evaluate("__pad.plug(4)"); time.sleep(0.1); press(page, 4, A)
-        assert [x["source"] for x in state(page)["players"]] == ["pad:0", "pad:1", "pad:2", "pad:4"]
+        s = state(page)
+        assert [(x["source"], x["port"], x["connected"]) for x in s["players"]] == [("pad:0", 1, True), ("pad:1", 2, True), ("pad:2", 3, True), ("pad:4", 4, True)], s["players"]
 
         # Each moves its own cursor.
         press(page, 1, RIGHT); press(page, 1, RIGHT)
@@ -230,9 +282,14 @@ def main():
         time.sleep(0.3)
         shot(page, "05_fight_4p_hits.png")
 
-        # Unplug mid-fight pauses; plug back + START resumes.
+        # Fighters are keyed by port: pid human,p2,p3,p4 never shuffle.
+        assert sorted(page.evaluate("__solo.game.fighters.map(f=>f.pid)")) == ["human", "p2", "p3", "p4"]
+        # Unplug mid-fight pauses; nobody else is touched; plug back + START resumes.
         page.evaluate("__pad.unplug(4)"); time.sleep(0.2)
         assert state(page)["screen"] == "pause"
+        assert page.evaluate("__solo.game.fighters.length") == 4, "the fighter stays in the match"
+        assert page.is_visible(".arc-xbox"), "pause shows the controller map"
+        shot(page, "xbox_popup_pause.png")
         shot(page, "06_unplug_pause.png")
         page.evaluate("__pad.plug(4)"); time.sleep(0.15); press(page, 4, START)
         page.wait_for_function("__solo.state.screen==='fight'", timeout=3000)
@@ -268,16 +325,22 @@ def main():
         x0 = page.evaluate("__solo.game.get('human').x")
         page.keyboard.down("ArrowRight"); time.sleep(0.4); page.keyboard.up("ArrowRight")
         assert page.evaluate("__solo.game.get('human').x") > x0 + 40, "keyboard walks"
+        # A stray pad press never aborts the fight in progress...
         page.evaluate("__pad.plug(0)"); time.sleep(0.1); press(page, 0, START)
+        time.sleep(0.3)
+        assert state(page)["screen"] == "fight" and page.evaluate("__solo.game.phase") == "fight", "stray pad must not end the fight"
+        # ...but from the pause screen, a pad that has no seat is a new challenger.
+        page.keyboard.press("Escape"); page.wait_for_function("__solo.state.screen==='pause'")
+        page.evaluate("__pad.plug(1)"); time.sleep(0.1); press(page, 1, A)
         page.wait_for_function("__solo.state.screen==='select'", timeout=6000)
         s = state(page)
-        assert [x["source"] for x in s["players"]] == ["kb", "pad:0"], s["players"]
+        assert [x["source"] for x in s["players"]] == ["kb", "pad:0", "pad:1"], s["players"]
         time.sleep(0.4)
         shot(page, "08_new_challenger_select.png")
-        page.keyboard.press("Enter"); press(page, 0, A)
+        page.keyboard.press("Enter"); press(page, 0, A); press(page, 1, A)
         page.wait_for_function("__solo.game.phase==='fight'", timeout=25000)
         assert state(page)["mode"] == "versus"
-        assert sorted(page.evaluate("__solo.game.fighters.map(f=>f.pid)")) == ["human", "p2"]
+        assert sorted(page.evaluate("__solo.game.fighters.map(f=>f.pid)")) == ["human", "p2", "p3"]
         x0 = page.evaluate("__solo.game.get('p2').x")
         page.evaluate("__pad.axis(0,0,-1)"); time.sleep(0.4); page.evaluate("__pad.axis(0,0,0)")
         assert page.evaluate("__solo.game.get('p2').x") < x0 - 40, "2P pad walks"

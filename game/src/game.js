@@ -14,6 +14,7 @@ const ANIM = { idle: [0, 6, 6], runR: [1, 8, 12], runL: [1, 8, 12], wave: [2, 4,
 const ROUND_TIME = 99;
 const ROUND_INTRO = 2.2;
 const SPECIAL_RELEASE = 0.54;
+const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);
 // The jump row is planted → lift → tuck → unfold → planted. The world
 // supplies vertical travel; only show the planted cels close to the floor.
@@ -51,7 +52,7 @@ export class Game {
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
     this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop();
     this.reduceStageMotion = () => false;
-    this.time = 0; this.shake = 0; this.flash = null; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
+    this.time = 0; this.shake = 0; this.casts = []; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0; this.actSeq = 0;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     // Game feel: a camera that tracks and zooms a little, KO slow motion, impact frames.
@@ -62,7 +63,7 @@ export class Game {
   startRound(players) {
     this.round++;
     this.pending = []; this.shake = 0; this.dark = 0;
-    this.ents = []; this.parts = []; this.pops = []; this.flash = null; this.winner = null;
+    this.ents = []; this.parts = []; this.pops = []; this.casts = []; this.winner = null;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     this.slowmo = 0; this.impact = 0; this.koFocus = null; this.cam = { x: W / 2, z: 1 };
     const list = players.slice();
@@ -98,7 +99,7 @@ export class Game {
     // The phone can deliver turn and attack between two host simulation ticks.
     // Record the requested facing immediately, but never turn an ongoing action.
     const dir = k.aim === -1 || k.aim === 1 ? k.aim : axis(f.input);
-    if (dir && this.phase === "fight" && !this.flash && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
+    if (dir && this.phase === "fight" && !f.cast && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
       this.aim(f, dir);
       f.spPoseT = 0;
     }
@@ -122,7 +123,7 @@ export class Game {
 
   jump(pid) {
     const f = this.get(pid);
-    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (!f || f.ko || f.cast || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.acted(f); this.sfx.jump(); }
   }
 
@@ -136,7 +137,7 @@ export class Game {
 
   attack(pid, move, queuedFace = 0, chained = false) {
     const f = this.get(pid);
-    if (!f || f.ko || this.flash || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (!f || f.ko || f.cast || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.atk) {
       const { m, t } = f.atk;
       if (!Object.hasOwn(MOVES, move)) return;
@@ -259,7 +260,10 @@ export class Game {
   special(f) {
     f.meter = 0;
     f.specialArt = this.captureArt(f);
-    this.flash = { f, char: f.char, name: f.name, t: 0, dur: 0.85 }; f.spPoseT = SPECIAL_RELEASE;
+    // The caster winds up for SPECIAL_CAST seconds, untouchable and rooted, while everyone else
+    // keeps moving, fighting and running the clock. The special fires when the wind-up ends.
+    f.cast = { f, char: f.char, name: f.name, t: 0, dur: SPECIAL_CAST };
+    this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, SPECIAL_CAST + 0.05); f.vx = 0;
     this.sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
@@ -360,10 +364,12 @@ export class Game {
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
 
-    if (this.flash) {
-      this.flash.t += dt;
-      if (this.flash.t >= this.flash.dur) { const { f, char } = this.flash; this.flash = null; if (!f.ko) this.doSpecial(f, char); }
-      return;
+    if (this.casts.length) {
+      for (const c of this.casts.slice()) {
+        if (this.phase !== "fight") { c.f.cast = null; this.casts.splice(this.casts.indexOf(c), 1); continue; }
+        c.t += dt;
+        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseT = SPECIAL_RELEASE; this.doSpecial(c.f, c.char); } }
+      }
     }
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
     if (this.phase === "over") { this.overT -= dt; this.physics(dt, true); return; }
@@ -420,7 +426,7 @@ export class Game {
         else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
       }
       // movement
-      const busy = f.ko || f.stun > 0 || f.mode || frozenInputs;
+      const busy = f.ko || f.stun > 0 || f.mode || f.cast || frozenInputs;
       const onGround = f.y >= GROUND - 1;
       if (!busy && !f.dummy) {
         let dir = axis(f.input);
@@ -637,7 +643,7 @@ export class Game {
       for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
     }
     if (this.whiteout > 0) { c.save(); c.globalAlpha = Math.min(0.55, this.whiteout * 2.6); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.restore(); }
-    if (this.flash) this.drawFlash();
+    this.casts.forEach((c, i) => this.drawFlash(c, i));
     this.drawHud();
     this.drawCombos();
     if (this.phase === "intro") {
@@ -659,7 +665,7 @@ export class Game {
     // shadow
     c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, 70 * (1 - (GROUND - f.y) / 1200), 14, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
-    const showingSpecial = this.flash?.f === f || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
+    const showingSpecial = f.cast || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
     const at = held ? held.atlas : f.char && fightAtlas(f.char);
     if (at) { this.drawFighterAtlas(f, at, held?.name); return; }
@@ -712,7 +718,7 @@ export class Game {
     if (this.phase === "over") return this.winner === f.team ? ["wave", Math.floor(f.animT * 8) % rows.wave.frames.length] : ["fail", Math.min(rows.fail.frames.length - 1, 3 + Math.floor(f.animT * 3))];
     if (f.stun > 0) return ["hit", f.hitT < 0.09 ? 0 : f.hitT < 0.24 ? 1 : f.stun < 0.1 ? 3 : 2];
     const [spStart, spEnd] = at.meta.strike.sp;
-    if (this.flash?.f === f) return ["sp", Math.min(spStart - 1, Math.floor(this.flash.t / this.flash.dur * spStart))];
+    if (f.cast) return ["sp", Math.min(spStart - 1, Math.floor(f.cast.t / f.cast.dur * spStart))];
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
     if (f.spPoseT > 0 && !f.atk) {
       const n = rows.sp.frames.length, elapsed = 1 - f.spPoseT / SPECIAL_RELEASE;
@@ -937,10 +943,10 @@ export class Game {
     }
   }
 
-  drawFlash() {
-    const c = this.ctx, { f, char, name } = this.flash;
-    const x = f.team === 0 ? 65 : W - 580, y = 150;
-    c.save();
+  drawFlash(cast, row = 0) {
+    const c = this.ctx, { f, char, name } = cast;
+    const x = f.team === 0 ? 65 : W - 580, y = 150 + row * 125;
+    c.save(); c.globalAlpha = 0.92;
     c.fillStyle = "#1a0b2eea"; c.strokeStyle = TEAMS[f.team].color; c.lineWidth = 5;
     c.beginPath(); c.roundRect(x, y, 515, 115, 14); c.fill(); c.stroke();
     c.font = "800 25px 'Nunito', sans-serif"; c.textBaseline = "top";

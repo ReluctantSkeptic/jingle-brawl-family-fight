@@ -104,21 +104,37 @@ export class Seats {
   at(i) { return this.list[i] || null; }
   indexOf(source) { return this.list.findIndex((s) => s.source === source); }
   has(source) { return this.indexOf(source) >= 0; }
-  // Returns the seat index, or -1 when all seats are taken.
+  // Stable player numbers: a seat gets the lowest free port (1P-4P) when it joins and
+  // keeps it until that person leaves. Other seats never renumber (a Smash-style port).
+  freePort() { for (let p = 1; p <= this.max; p++) if (!this.list.some((s) => s.port === p)) return p; return 0; }
+  // Returns the seat index (the list stays in port order), or -1 when all seats are taken.
   join(source, { soft = false } = {}) {
     const have = this.indexOf(source);
     if (have >= 0) { if (!soft) this.list[have].soft = false; return have; }
     const softAt = this.list.findIndex((s) => s.soft);
     if (!soft && isPad(source) && softAt >= 0 && this.list.length === 1) {
-      this.list[softAt] = { source, soft: false, connected: true, team: this.list[softAt].team };
+      this.list[softAt] = { source, soft: false, connected: true, team: this.list[softAt].team, port: this.list[softAt].port };
       return softAt;
     }
     if (this.full && !soft && this.cpus.length) this.cpus.pop(); // a person takes a CPU's place
     if (this.full) return -1;
-    this.list.push({ source, soft, connected: true, team: this.defaultTeam() });
-    return this.list.length - 1;
+    const port = this.freePort(), team = this.defaultTeam();
+    const at = this.list.findIndex((s) => s.port > port);
+    const seat = { source, soft, connected: true, team, port };
+    if (at < 0) { this.list.push(seat); return this.list.length - 1; }
+    this.list.splice(at, 0, seat);
+    return at;
   }
-  // Leaving closes the gap, so the remaining players stay 1P..nP.
+  // A pad that lost its seat (new index after a reconnect, or a replacement pad) takes
+  // over the first seat whose controller is gone. Returns that seat index, or -1.
+  claim(source) {
+    if (this.has(source)) return -1;
+    const i = this.list.findIndex((s) => !s.connected && !s.soft);
+    if (i < 0) return -1;
+    this.list[i].source = source; this.list[i].connected = true;
+    return i;
+  }
+  // Only a deliberate leave frees a port; the others keep their numbers.
   leave(source) {
     const i = this.indexOf(source);
     if (i < 0) return -1;
@@ -129,12 +145,15 @@ export class Seats {
   clear() { this.list = []; this.cpus = []; }
 }
 
-// Seat -> fighter: 1P keeps pid "human" (the 1P ladder, tests and HUD use it).
+// Port (index 0 = 1P) -> fighter pid. 1P keeps "human" (the 1P ladder, tests and HUD use it).
 export const seatPid = (i) => (i === 0 ? "human" : "p" + (i + 1));
+// Player colours (cursor, strip, tag over the fighter): 1P red, 2P blue, 3P green, 4P orange.
+export const PORT_COLORS = ["#ff2e48", "#2e8bff", "#23b45a", "#e8961a"];
 export const cpuPid = (k) => (k === 0 ? "cpu" : "cpu" + (k + 1));
-// Local versus lineup from humans [{char, team}] (seat order) and CPUs [{char, team}].
+// Local versus lineup from humans [{char, team, port, seat}] and CPUs [{char, team}].
+// A human's pid and tag follow their port, not their place in the list.
 export function buildLineup(humans, cpus = []) {
-  const out = humans.slice(0, MAX_PLAYERS).map((h, i) => ({ seat: i, pid: seatPid(i), char: h.char, team: h.team }));
+  const out = humans.slice(0, MAX_PLAYERS).map((h, i) => ({ seat: h.seat ?? i, port: h.port ?? i + 1, pid: seatPid((h.port ?? i + 1) - 1), char: h.char, team: h.team }));
   cpus.slice(0, MAX_PLAYERS - out.length).forEach((c, k) => out.push({ seat: -1, pid: cpuPid(k), char: c.char, team: c.team, cpu: true }));
   return out;
 }

@@ -69,10 +69,9 @@ test("a heavy contact holds its two fighters while a teammate keeps moving", () 
 test("delayed snowballs follow the fight clock and expire when a new round starts", () => {
   const g = fight();
   g.doSpecial(g.get("a"));
-  g.special(g.get("b"));
-  for (let i = 0; i < 40; i++) g.step(1 / 60);
+  for (let i = 0; i < 5; i++) g.step(1 / 60);
   assert.equal(g.ents.some(e => e.kind === "snowball"), false);
-  for (let i = 0; i < 28; i++) g.step(1 / 60);
+  for (let i = 0; i < 70; i++) g.step(1 / 60);
   assert.ok(g.ents.some(e => e.kind === "snowball"));
   g.startRound(players);
   for (let i = 0; i < 250; i++) g.step(1 / 60);
@@ -83,10 +82,9 @@ test("a charged move keeps its caster's fighter and a competing input keeps its 
   const g = fight(), a = g.get("a"), b = g.get("b");
   a.meter = b.meter = 100;
   g.attack("b", "sp");
-  g.attack("a", "sp");
   b.char = "mars";
-  assert.equal(a.meter, 100);
-  for (let i = 0; i < 52; i++) g.step(1 / 60);
+  assert.equal(a.meter, 100, "casting does not touch the other fighter's meter");
+  for (let i = 0; i < 40; i++) g.step(1 / 60);
   assert.ok(g.ents.some(e => e.kind === "fruitcake"));
 });
 
@@ -166,7 +164,7 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   expect(picker, "Mars"); // duel arrived during the cut-in
   f.char = "ares"; f.name = "Ares";
   expect(picker, "Mars"); // even the handoff does not change the onstage caster
-  g.step(0.86);
+  for (let i = 0; i < 31; i++) g.step(1 / 60);
   assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
   for (let i = 0; i < 35; i++) g.step(1 / 60);
   assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
@@ -175,7 +173,7 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
 
   g.special(f); f.char = "mars"; f.name = "Mars";
   expect(fightAtlas("ares").img, "Ares"); // already decoded at the start
-  g.step(0.86); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
+  for (let i = 0; i < 31; i++) g.step(1 / 60); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
   for (let i = 0; i < 35; i++) g.step(1 / 60);
   expect(fightAtlas("mars").img, "Mars");
 });
@@ -222,8 +220,8 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
       f.vx = -face * 200; assert.equal(g.atlasPick(f, atlas)[0], "run"); f.vx = 0;
       g.special(f);
       assert.deepEqual(g.atlasPick(f, atlas), ["sp", 0]);
-      g.flash.t = g.flash.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0] - 1);
-      g.flash = null; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
+      f.cast.t = f.cast.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0] - 1);
+      f.cast = null; g.casts.length = 0; f.spPoseT = 0.54; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
       f.spPoseT = 0.001; assert.equal(g.atlasPick(f, atlas)[1], rows.sp.frames.length - 1);
       f.spPoseT = 0;
     }

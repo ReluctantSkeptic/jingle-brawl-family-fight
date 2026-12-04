@@ -69,15 +69,36 @@ test("four players max: a fifth pad cannot join", () => {
   assert.equal(s.join(padSource(2)), 2, "re-joining an existing pad keeps its seat");
 });
 
-test("hotplug: leaving frees a seat (players stay 1P..nP) and a new pad can take it", () => {
+test("hotplug: nobody is renumbered. A port belongs to its player; a leaver frees only theirs", () => {
   const s = new Seats();
   ["kb", padSource(0), padSource(1), padSource(2)].forEach((x) => s.join(x));
+  assert.deepEqual(s.list.map((x) => x.port), [1, 2, 3, 4]);
   assert.equal(s.leave(padSource(0)), 1);
-  assert.deepEqual(s.list.map((x) => x.source), ["kb", "pad:1", "pad:2"]);
-  assert.equal(s.join(padSource(5)), 3, "the newly plugged pad becomes 4P");
+  assert.deepEqual(s.list.map((x) => [x.source, x.port]), [["kb", 1], ["pad:1", 3], ["pad:2", 4]], "the others keep 1P, 3P, 4P");
+  assert.equal(s.join(padSource(5)), 1, "the newly plugged pad takes the freed port 2P, in port order");
+  assert.deepEqual(s.list.map((x) => x.port), [1, 2, 3, 4]);
   assert.equal(s.setConnected("pad:1", false), true);
-  assert.equal(s.at(1).connected, false);
+  assert.equal(s.at(2).connected, false);
   assert.equal(s.leave("nobody"), -1);
+});
+
+test("an unplugged seat stays, and a pad with a new index takes it back (its port, team and fighter stay)", () => {
+  const s = new Seats();
+  [padSource(0), padSource(1), padSource(2)].forEach((x) => s.join(x));
+  s.setTeam(padSource(1), 0);
+  s.setConnected(padSource(1), false);
+  assert.equal(s.count, 3, "the seat is not removed");
+  assert.equal(s.claim(padSource(0)), -1, "a pad that already has a seat claims nothing");
+  assert.equal(s.claim(padSource(7)), 1, "a new pad takes over the unplugged seat");
+  assert.deepEqual(s.list.map((x) => [x.source, x.port, x.team, x.connected]), [["pad:0", 1, 0, true], ["pad:7", 2, 0, true], ["pad:2", 3, 0, true]]);
+  assert.equal(s.claim(padSource(8)), -1, "nothing left to claim");
+  const lineup = buildLineup(s.list.map((x, i) => ({ char: "c" + i, team: x.team, port: x.port, seat: i })));
+  assert.deepEqual(lineup.map((l) => [l.pid, l.port]), [["human", 1], ["p2", 2], ["p3", 3]]);
+});
+
+test("a fighter's pid and tag follow its port even when a lower port is empty or sits out", () => {
+  const lineup = buildLineup([{ char: "a", team: 0, port: 2, seat: 0 }, { char: "b", team: 1, port: 4, seat: 1 }]);
+  assert.deepEqual(lineup.map((l) => [l.pid, l.port, l.seat]), [["p2", 2, 0], ["p4", 4, 1]]);
 });
 
 test("a pad takes over the untouched keyboard placeholder as 1P; a used keyboard keeps its seat", () => {
@@ -200,4 +221,44 @@ test("with four on the floor a fighter can still jump over the crowd and land cl
   assert.equal(a.y, GROUND);
   const xsNow = g.fighters.map((f) => f.x).sort((p, q) => p - q);
   for (let k = 1; k < xsNow.length; k++) assert.ok(xsNow[k] - xsNow[k - 1] >= 2 * BODY_HALF - 1, `eased apart after landing: ${xsNow.join(",")}`);
+});
+
+test("a special does not pause the match: the clock, other fighters and their attacks keep going", () => {
+  const g = new Game({ getContext: () => ({}) }, {});
+  g.startRound(buildLineup(["yuriy", "faya", "matt", "abby"].map((char, i) => ({ char, team: i % 2 }))).map((l) => ({ ...l, name: l.pid })));
+  g.phase = "fight";
+  const a = g.get("human"), b = g.get("p2"), c = g.get("p3");
+  a.meter = 100; a.x = 400; b.x = 1500; c.x = 700; g.get("p4").x = 1700;
+  g.attack("human", "sp");
+  assert.ok(a.cast, "the caster is winding up");
+  const t0 = g.timer, bx = b.x, cx = c.x;
+  g.setInput("p2", { l: true }); g.setInput("p3", { r: true });
+  g.attack("p3", "lp");
+  for (let i = 0; i < 15; i++) g.step(1 / 60);
+  assert.ok(a.cast, "still winding up");
+  assert.ok(g.timer < t0 - 0.2, "round clock keeps running");
+  assert.ok(b.x < bx - 80, "2P keeps walking");
+  assert.ok(c.atk || c.x > cx, "3P keeps acting");
+  const ax = a.x; g.setInput("human", { r: true }); g.jump("human");
+  g.step(1 / 60);
+  assert.equal(a.x, ax, "only the caster is held");
+  g.setInput("human", {});
+  for (let i = 0; i < 25; i++) g.step(1 / 60);
+  assert.equal(a.cast, null, "the special has fired");
+  assert.equal(a.meter < 100, true);
+});
+
+test("a caster is held and cannot be hit during the wind-up, and a round ending cancels it", () => {
+  const g = new Game({ getContext: () => ({}) }, {});
+  g.startRound([{ pid: "a", name: "A", char: "yuriy", team: 0 }, { pid: "b", name: "B", char: "inna", team: 1 }]);
+  g.phase = "fight";
+  const a = g.get("a"), b = g.get("b");
+  a.meter = 100; a.x = 900; b.x = 980;
+  g.attack("a", "sp");
+  g.attack("b", "lp");
+  for (let i = 0; i < 12; i++) g.step(1 / 60);
+  assert.equal(a.hp, 100, "untouchable while casting");
+  g.endRound(1);
+  g.step(1 / 60);
+  assert.equal(a.cast, null, "no special after the round is over");
 });
