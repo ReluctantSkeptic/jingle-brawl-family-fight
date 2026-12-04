@@ -1,9 +1,14 @@
 import { Game,W,H } from "./game.js";
 import { STAGES, DEFAULT_STAGE } from "./stages.js";
+import { createPairQueue } from "./demoQueue.js";
 
 const motion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const STEP=1/60;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+// One queue per roster for the page lifetime: the title attract mounts a fresh demo each time, so the order has to outlive it.
+const queues=new Map();
+const queueFor=(ids)=>{const k=ids.join("|");if(!queues.has(k))queues.set(k,createPairQueue(ids));return queues.get(k);};
+window.__demoSeq=window.__demoSeq||[];
 
 export function mountDemo({parent, roster, loadFighter, onExit}) {
   const view=document.createElement("section");
@@ -23,6 +28,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   let villageReady=village.decode().catch(()=>{});
   let pool=roster.filter(c=>c.art!=="placeholder");
   if(pool.length<2) pool=roster;
+  const nextPair=queueFor(pool.map(c=>c.id).sort());
   const setView=(v)=>view.dataset.phase=v;
   function resize() {
     const s=Math.min(innerWidth/W,innerHeight/H);
@@ -44,8 +50,8 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   async function next() {
     setView("loading");
     let a,b,key;
-    do {a=pick(pool);b=pick(pool.filter(c=>c.id!==a.id)); key=[a.id,b.id].sort().join("-");}
-    while(pool.length>2&&key===lastPair);
+    const [ia,ib]=nextPair();a=pool.find(c=>c.id===ia);b=pool.find(c=>c.id===ib);key=[a.id,b.id].sort().join("-");
+    window.__demoSeq.push(a.id,b.id);
     let stage=pick(STAGES.filter(s=>s!==stagePrev));stagePrev=stage;lastPair=key;
     const stageReady=stage.native ? game.houseBackdrop.prepare().ready : villageReady;
     await Promise.race([Promise.allSettled([loadFighter(a.id,art),loadFighter(b.id,art),stageReady,villageReady]),
