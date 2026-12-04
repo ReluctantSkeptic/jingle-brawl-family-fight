@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 PY = sys.executable; log = Path(sys.argv[1]); dirs = [Path(d) for d in sys.argv[2:]]
 def call(d, prompt):
-    t = time.time(); r = subprocess.run([PY, "luna_still.py", str(d), str(prompt), str(d / "ref_idle.png"), str(d / "guide.png")], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    t = time.time(); r = subprocess.run([PY, "luna_still.py", str(d), str(prompt), str(d / "ref_idle.png"), str(d / "guide.png")] + ([str(d / "ref_portrait.png")] if (d / "ref_portrait.png").exists() else []), capture_output=True, text=True, encoding="utf-8", errors="replace")
     last = (r.stdout.strip().splitlines() or [""])[-1]
     try: info = json.loads(last)
     except Exception: info = {"raw": last[-300:], "stderr": r.stderr[-300:]}

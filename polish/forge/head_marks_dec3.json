@@ -1,5 +1,5 @@
 {
- "note": "hand-read head height (top of hair to chin) on right idle frame 0. before_sheet_px: sheet px on the f9622e8 sheets; after_stage_px: stage px (index scale x 1.25) on the rebuilt sheets (12b2496). Unchanged sheets: after = before_sheet_px x new scale x 1.25. Dec 3 7pm: shiloh back on her f9622e8 sheet (clothed) -> uses before_sheet_px. Dec 4 11:30am: round2 chibi sheets for remi/shiloh/nora/mars/grandpa re-read on the stage montage (after_stage_px).",
+ "note": "hand-read head height (top of hair to chin) on right idle frame 0. before_sheet_px: sheet px on the f9622e8 sheets; after_stage_px: stage px (index scale x 1.25) on the rebuilt sheets (12b2496). Unchanged sheets: after = before_sheet_px x new scale x 1.25. Dec 3 7pm: shiloh back on her f9622e8 sheet (clothed) -> uses before_sheet_px. Dec 4 11:30am: round2 chibi sheets for remi/shiloh/nora/mars/grandpa re-read on the stage montage (after_stage_px). Dec 4 12:30pm: Luna-stills redo of grandma_kb/grandma_st/grandpa_st read on the stage ruler montage (after_stage_px).",
  "before_sheet_px": {
   "abby": 76,
   "alla_s": 50,
@@ -50,7 +50,10 @@
   "remi": 52,
   "slavic": 85,
   "yuriy": 85,
-  "shiloh": 53
+  "shiloh": 53,
+  "grandma_kb": 67,
+  "grandma_st": 81,
+  "grandpa_st": 79
  },
  "round1_4ccf647_stage_px": {
   "remi": 45,

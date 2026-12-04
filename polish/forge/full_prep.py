@@ -28,7 +28,14 @@ IDS = {
  "gracy": ("girl", "the girl Gracy (about 11): long strawberry-blonde hair, green eyes, white long-sleeve top with a red X print, rolled-cuff blue jeans, white sneakers"),
  "inna": ("woman", "the woman Inna: dark olive knit beanie, long wavy auburn hair, black crop top, black leggings, black-and-white sneakers"),
  "shiloh": ("girl", "the toddler girl Shiloh (about 2): big curly golden-blonde hair, a cream puff-sleeve dress, small brown shoes"),
+ "alla_s": ("woman", "the young woman Ally S: long wavy blonde balayage hair, a bright smile, a CREAM knee-length dress with a MAROON waistband and maroon trim at the collar, short sleeves and hem (the cream dress with maroon trim is clearly visible in every cell), white sneakers"),
+ "ally_b": ("woman", "the young woman Ally B: long wavy honey-blonde hair, blue eyes, a cream cable-knit turtleneck sweater, light-blue jeans, beige boots"),
+ "grandma_kb": ("woman", "the grandmother Grandma KB (about 60): long straight brown hair past the shoulders, an older woman's face with smile lines and crow's feet, a soft warm smile, a mustard-yellow cable-knit turtleneck sweater, brown trousers, brown boots; a mature fully ADULT woman's figure, clearly a grandmother in her sixties, never a girl or teenager"),
+ "grandma_st": ("woman", "the grandmother Grandma St (about 65): chin-length wavy dark-brown bob with soft grey strands at the temples, an older grandmother's face with visible smile lines and crow's feet, soft fuller cheeks, a warm smile, a dusty-mauve knit cardigan, grey trousers, brown low shoes; a soft, slightly fuller, fully ADULT woman's figure, clearly a grandmother, never a girl or teenager"),
+ "grandpa_st": ("man", "the grandfather Grandpa St (about 65): short grey-brown hair neatly side-parted, a friendly older face with smile lines, clean-shaven, a black suit jacket, white shirt, black tie, black trousers, black dress shoes"),
 }
+PORTRAIT = {"alla_s": "alla_s", "ally_b": "ally_b", "grandma_kb": "grandma_kb_v3", "grandma_st": "grandma_st_v3", "grandpa_st": "grandpa_st_v2"}   # approved portrait (<dir>/refs/portrait.png), ih sheet only
+ELDER = {"grandpa", "grandma_kb", "grandma_st", "grandpa_st"}
 PIXEL = {"em", "esther", "esty", "elizabeth", "harper", "mars", "remi", "nora", "grandpa", "phoebe", "slavic", "bella", "gracy", "inna", "shiloh"}
 REF_PX = 189
 def ladder_pct(p): return 50 + (p - 66) * 40 / 24 if p <= 90 else p        # kids 66..90 -> 50..90, adults unchanged
@@ -81,7 +88,10 @@ def main():
     for i in args:
         kind, ident = IDS[i]; H = ladder_pct(PCT[i]) / 100 * REF_PX; hp_ = head_px(H); r = hp_ / H
         if "--r-ask" in sys.argv: r = float(sys.argv[sys.argv.index("--r-ask") + 1])   # Luna undershoots big-head asks by ~20%: ask more
-        if r > 0.42:
+        if kind in ("man", "woman") and r > 0.33:
+            prop = (f"Body proportions: stylized cartoon game-sprite ADULT with a large head like the other adults in this game: the head alone (top of the hair to the chin) is about {round(r * 100)}% "
+                    f"of the total standing height, i.e. about {1 / r:.1f} heads tall, on a fully ADULT body (adult shoulders, torso, hips and legs). Do NOT draw a child or teenager.")
+        elif r > 0.42:
             prop = (f"Body proportions: SUPER-DEFORMED chibi (bobblehead) {'toddler' if i in ('remi', 'shiloh') else 'child'}: the head alone (top of the hair to the chin) is about "
                     f"{round(r * 100)}% of {'his' if kind in ('boy', 'man') else 'her'} total standing height, i.e. only about {1 / r:.1f} heads tall; a tiny round body and short stubby arms and legs. "
                     "Do NOT draw an older, taller or slimmer child.")
@@ -91,7 +101,13 @@ def main():
         else:
             prop = (f"Body proportions: the head (top of the hair to the chin) is about {round(r * 100)}% of the standing height (about {1 / r:.1f} heads tall), "
                     "natural " + ("adult" if kind in ("man", "woman") else "child") + " proportions.")
-        style = ("Keep the chunky pixel-art game-sprite look of the reference (hard dark outline, flat colour areas)." if i in PIXEL
+        if i in PORTRAIT and "--ref-ih" not in sys.argv:
+            style = ("RENDER STYLE: a clean cel-shaded cartoon game sprite: a THICK dark outline around every shape, FLAT colour fills with at most one hard shadow tone, a big simple cartoon eye and a simplified cartoon face. "
+                     "Do NOT copy the soft painted shading, thin outline or realistic face of the FIRST reference; take only identity, outfit, colours and pose layout from it.")
+        else:
+            style = None
+        if style: pass
+        else: style = ("Keep the chunky pixel-art game-sprite look of the reference (hard dark outline, flat colour areas)." if i in PIXEL
                  else "Keep the clean cartoon game-sprite rendering, outline weight and colours of the reference.")
         root = Path(f"rebuild/{i}")
         for sh in (only or ["ih", "run", "jw", "fail", "hp", "hk", "lp", "lk"]):
@@ -106,11 +122,17 @@ def main():
                 g, poses = SHEETS[sh]; shutil.copy(f"retakes/{g}/guide.png", w / "guide.png")
                 G = open(f"retakes/{g}/prompt.txt", encoding="utf-8").read()
                 tail = G[:G.index("After generation")].replace("Background: real transparency, or one flat chroma colour absent from the character.", "Background: one flat pure magenta #FF00FF everywhere outside the character (no gradient, no shadow).")
-                poses = [p.replace("KICKH", "chest" if i == "grandpa" else "head") for p in poses]
+                poses = [p.replace("KICKH", "chest" if i in ELDER else "head") for p in poses]
                 body = (f"Art direction for one game sprite sheet of ONE character: {ident}.\nThe FIRST reference is this exact character (her/his own sprite, identity reference): "
                         f"copy the identity, face, age, hair, clothing and colours EXACTLY" + (" (it shows the character mid-run in side profile; keep exactly that head size and body proportions)" if REFRUN else " (it is this character's own guard stance in side profile: keep exactly that face, hair, head size and body proportions)" if REFIH else "") + f". {style}\n{prop} Every cell has the SAME head size and body scale; "
                         f"cell 0 is the plain guard stance at full scale.\n{PROFILE}\nThe SECOND reference (guide.png) is a layout guide only.\n\n" + tail +
                         "Poses, one per cell, left to right, top row first:\n" + "\n".join(f"{k}. {p}" for k, p in enumerate(poses)) + "\n")
+            pr = w / "ref_portrait.png"
+            if i in PORTRAIT and sh == "ih" and "--ref-ih" not in sys.argv:
+                im = Image.open(f"{PORTRAIT[i]}/refs/portrait.png").convert("RGB"); im.thumbnail((1024, 1024)); im.save(pr)
+                body += ("\nThe THIRD reference (portrait.png) is this same person's approved character portrait: use it ONLY for the face likeness, age, hair, skin tone and clothing colours. "
+                         "Do NOT copy its front-facing view, its framing or its painted rendering; the sheet stays strict side profile facing right, full body, in the flat cel-shaded cartoon sprite style described above.\n")
+            elif pr.exists(): pr.unlink()
             (w / "prompt.txt").write_text(body, encoding="utf-8")
         print(i, f"ladder {H:.1f}px head {hp_:.1f}px r {r:.3f}")
 main()
