@@ -6,7 +6,7 @@
         --ground shared lowest pixel of the whole set -> 203 (fail / knockdown rows)
 - x: new frames' median head centre -> the old row's median head centre
 - right row replaced, left row = exact mirror; tips recomputed (right: rightmost pixel, left: 255-x); everything else kept
-usage: py splice_row.py <id> <row> <frames_dir> [--pick 0,1,2] [--scale-from 5,6] [--ground each|jump|shared] [--src PREFIX] [--out PREFIX] [--pixel] [--review DIR]"""
+usage: py splice_row.py <id> <row> <frames_dir> [--pick 0,1,2] [--scale-from 5,6] [--match-height] [--ground each|jump|shared] [--src PREFIX] [--out PREFIX] [--pixel] [--review DIR]"""
 import argparse, json
 from pathlib import Path
 import numpy as np
@@ -21,7 +21,7 @@ def head_cx(im):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("id"); ap.add_argument("row"); ap.add_argument("frames"); ap.add_argument("--pick"); ap.add_argument("--scale-from", help="frame indices (of all frames, before --pick) whose head sets the scale; default the picked frames")
-    ap.add_argument("--ground", default="each"); ap.add_argument("--contact"); ap.add_argument("--src"); ap.add_argument("--out"); ap.add_argument("--pixel", action="store_true"); ap.add_argument("--review")
+    ap.add_argument("--ground", default="each"); ap.add_argument("--contact"); ap.add_argument("--src"); ap.add_argument("--out"); ap.add_argument("--pixel", action="store_true"); ap.add_argument("--review"); ap.add_argument("--match-height", action="store_true", help="scale = idle frame 0 height / median height of the --scale-from frames (guard cells), instead of the head ratio")
     ap.add_argument("--duel", default="../../game/public/img/duel"); a = ap.parse_args()
     srcp = Path(a.src) if a.src else Path(a.duel) / a.id
     m = json.loads(Path(str(srcp) + ".json").read_text(encoding="utf-8")); at = Image.open(str(srcp) + ".webp").convert("RGBA"); cells = sheet_cells(m, at)
@@ -33,6 +33,8 @@ def main():
     old = cells[("right", a.row)]; assert len(src) == len(old), (len(src), len(old))
     ih = float(np.median([h for h in (head(c)[0] for c in cells[("right", "idle")]) if h]))
     nh = float(np.median([h for h in (head(c)[0] for c in ref) if h])); s = ih / nh
+    if a.match_height:
+        b0 = cells[("right", "idle")][0].getbbox(); s = (b0[3] - b0[1]) / float(np.median([r.getbbox()[3] - r.getbbox()[1] for r in ref]))
     pal = None
     if a.pixel: A = np.asarray(at); pal = np.unique(A[A[..., 3] > 0][:, :3], axis=0).astype(np.int32)
     scaled = []
