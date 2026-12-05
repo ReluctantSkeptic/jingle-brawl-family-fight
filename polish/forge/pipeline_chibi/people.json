@@ -10,7 +10,19 @@
   "group": "kid",
   "who": "the girl Phoebe (about 9)",
   "facts": "a 9-year-old girl; long wavy auburn-brown hair worn down past the shoulders; a red hoodie; blue jeans; red-and-white sneakers.",
-  "portrait": "polish/forge/phoebe_v1/refs/portrait.png"
+  "portrait": "polish/forge/phoebe_v1/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_poses": [
+   "GUARD",
+   "special: PROP appears in her front hand with a tiny sparkle and a squish (the toy squashed a little in her grip); still in fighting guard, a delighted smile",
+   "special: graceful ballet wind-up: up on tiptoe, one leg pointed out low behind her, the arm with the pink DUMPLING TOY raised gracefully over her head, the other arm extended out",
+   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 1 of 4: tipping sideways to the right, one hand reaching down to the ground, legs rising in a V",
+   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 2 of 4: upside down on one hand, legs straight up in a wide V with pointed toes, the other hand holding the dumpling toy out",
+   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 3 of 4: coming over, legs sweeping across in an arc, the dumpling toy swinging forward",
+   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 4 of 4: landing on the first foot, body rising, the dumpling toy thrust forward to the RIGHT, squished flat",
+   "special: elegant landing: a ballet finish pose, both feet on the ground line, one arm raised gracefully, the DUMPLING TOY vanishing in a small pink puff of hearts"
+  ],
+  "sp_prop": "a giant pink squishy DUMPLING TOY (a soft squishy plush shaped like a big round dumpling with a pleated top, pastel pink, a cute little face, about as big as her head)"
  },
  "ares": {
   "group": "kid",

@@ -21,7 +21,7 @@ const SPECIAL_RELEASE = 0.54;
 // stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
 export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5 };
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
-// dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16). Balance comes later (t139u).
+// dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, dumpling 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
@@ -35,7 +35,6 @@ const LEGACY = {
   gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true },
   harper: { kind: "chestnut", r: 38, y: 38, boom: ["#ff6a1f", "#ffcf33"] },
   nora: { kind: "snowball", r: 44, y: 44, boom: ["#fff", "#cfe8ff"] },
-  phoebe: { kind: "tree", h: 130, y: 0, half: 80, boom: ["#22a35a", "#ffd23f", "#fff"] },
   remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"] },
   shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"] },
   yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"] },

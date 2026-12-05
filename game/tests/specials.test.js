@@ -140,8 +140,8 @@ test("Vasily's Venik Hurricane: spins across low, one damage event with a leaf b
   assert.ok(b.x > a.x + 60, "the rival is pushed away");
 });
 
-test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars)", () => {
-  for (const id of ["vasily", "em", "mars"]) {
+test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars, Phoebe)", () => {
+  for (const id of ["vasily", "em", "mars", "phoebe"]) {
     const R = BY_ID[id].rush;
     const { g, a, b } = duel(id, "remi", [800, 1000]);
     a.meter = 100; g.attack("a", "sp", 1);
@@ -216,4 +216,15 @@ test("Mars's Thunder Tail Tornado: an electric spin kick across low, lightning b
   let arcs = 0;
   for (let i = 0; i < 400 && b.hp === 100; i++) { g.step(T); if (a.mode?.rule && g.parts.some((q) => q.type === "bolt")) arcs++; assert.ok(!a.mode?.rule || GROUND - a.y < S.clear, "low enough to jump over"); }
   assert.equal(b.hp, 100 - M.dmg); assert.ok(arcs > 5, "electric arcs while spinning"); assert.ok(g.pops.some((p) => p.text === "ZAP!"));
+});
+
+const D = BY_ID.phoebe.rush;
+test("Phoebe's Squishy Dumpling Cartwheel: a cartwheel across on the floor, SQUISH with a pink puff at the rival, 16 damage", () => {
+  assert.equal(BY_ID.phoebe.specialFx, "rush"); assert.equal(D.dmg, 16); assert.equal(D.hover, 0);
+  const { g, a, b } = duel("phoebe", "remi", [400, 1500]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < 400 && b.hp === 100; i++) g.step(T);
+  assert.equal(b.hp, 100 - D.dmg); assert.ok(g.pops.some((p) => p.text === "SQUISH!"));
+  const puff = g.parts.filter((q) => q.type === "crumb" && D.burst.includes(q.c));
+  assert.ok(puff.length >= 8 && puff.every((q) => Math.abs(q.x - b.x) < 200), "pink puff at the rival");
 });
