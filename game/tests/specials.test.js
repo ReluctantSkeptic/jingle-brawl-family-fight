@@ -81,7 +81,7 @@ test("2v2: the special locks the nearest enemy at the wind-up and lands on that 
 const V = BY_ID.vasily.rush;
 test("Vasily's Venik Hurricane: spins toward the rival (tracking a jump), one damage event, push-back, landing and locked recovery", () => {
   const { g, a, b } = duel("vasily", "remi", [400, 1500]);
-  assert.equal(BY_ID.vasily.specialFx, "rush"); assert.ok(V.dmg >= 16 && V.dmg <= 18);
+  assert.equal(BY_ID.vasily.specialFx, "rush"); assert.equal(V.dmg, 16);
   a.meter = 100; g.attack("a", "sp", 1);
   for (let i = 0; i < Math.round(V.startup * 60) + 2; i++) g.step(T);
   assert.equal(a.mode?.type, "rush", "spinning after the wind-up"); const x0 = a.x;
@@ -90,6 +90,8 @@ test("Vasily's Venik Hurricane: spins toward the rival (tracking a jump), one da
   let hits = 0, hp = b.hp;
   for (let i = 0; i < 300 && a.mode; i++) { g.step(T); if (b.hp < hp) { hits++; hp = b.hp; } }
   assert.equal(a.mode, null); assert.equal(hits, 1); assert.equal(b.hp, 100 - V.dmg, "one damage event");
+  const leaves = g.parts.filter((q) => q.type === "crumb" && /^#(2f7d2a|5cae38|9bd155)/.test(q.c));
+  assert.ok(leaves.length >= 8, "leaf burst where the veniks connect"); assert.ok(leaves.every((q) => Math.abs(q.x - b.x) < 200), "at the rival, not at the kick");
   for (let i = 0; i < 20; i++) { g.step(T); assert.equal(b.hp, 100 - V.dmg, "no extra damage from the burst run"); }
   assert.ok(b.x > a.x + 60, "the rival is pushed away");
 });

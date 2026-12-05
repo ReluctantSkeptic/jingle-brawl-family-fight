@@ -48,15 +48,16 @@ SP_THROW = [GUARD, "special: a PROP appears with a tiny sparkle, held open in fr
 SHEETS["sp"] = ("6", 2, 3, SP_THROW)
 # rush specials (Dec 5, FGDF-23: Vasily's venik hurricane kick): people.json "sp_kind": "rush" -> an 8-frame sp row
 # (0 guard, 1 prop appears, 2 wind-up | 3-6 spin loop | 7 landing); build.py: strike.sp = [3, 6] = the loop
-SPIN = ("special: HURRICANE SPIN KICK like Street Fighter's tatsumaki, his whole body OFF the ground (both feet clearly above the ground line), upright torso, "
-        "one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the PROP held out at arm's length in one hand; ")
-SP_RUSH = [GUARD, "special: a PROP appears with a tiny sparkle in his REAR hand, held up by its tied handle, the green leafy bundle clearly visible; still in fighting guard",
-           "special: wind-up: knees deeply bent in a crouch, torso twisted back, the PROP raised high behind him, about to leap into a spin",
-           SPIN + "spin phase 1 of 4: facing the viewer, the kicking leg straight out to the RIGHT, the PROP held out to the LEFT",
-           SPIN + "spin phase 2 of 4: turned a quarter, the kicking leg pointing toward the viewer (foreshortened), the PROP swinging out to the RIGHT behind him",
-           SPIN + "spin phase 3 of 4: seen from the back, the kicking leg straight out to the LEFT, the PROP held out to the RIGHT",
-           SPIN + "spin phase 4 of 4: turned a quarter more, the kicking leg pointing away from the viewer, the PROP swinging toward the viewer on the LEFT",
-           "special: landing: both feet back on the ground line, knees bent absorbing the landing, the PROP lowered in his rear hand at his side"]
+SPIN = ("special: HELICOPTER VENIK WHIRL like a spinning top: he spins on the spot hovering just above the ground (both feet slightly OFF the ground line, "
+        "legs together pointing straight down, NO kick, no leg sticking out), upright torso, BOTH arms stretched straight out sideways at shoulder height like helicopter blades, "
+        "a PROP gripped in EACH hand at the ends of his arms, green leaves flying off them; ")
+SP_RUSH = [GUARD, "special: a PROP appears with a tiny sparkle in EACH hand (two of them, one per fist), held up by their tied handles, the green leafy bundles clearly visible; still in fighting guard",
+           "special: wind-up: knees bent in a crouch, torso twisted back, both arms swung out wide to the sides, one PROP in each hand, about to whirl",
+           SPIN + "spin phase 1 of 4: facing the viewer, the left arm and its PROP straight out to the LEFT, the right arm and its PROP straight out to the RIGHT, both leafy bundles fanned out",
+           SPIN + "spin phase 2 of 4: turned a quarter (side-on), one arm and its PROP swinging toward the viewer (foreshortened, big), the other arm and its PROP behind him, curved motion streaks",
+           SPIN + "spin phase 3 of 4: seen from the back, both arms straight out to the LEFT and RIGHT with a PROP in each hand, leaves trailing",
+           SPIN + "spin phase 4 of 4: turned a quarter more (side-on the other way), one PROP swinging away behind him, the other PROP swinging toward the viewer, curved motion streaks",
+           "special: landing: both feet back on the ground line, knees bent absorbing the landing, a PROP lowered in each hand at his sides"]
 # roll specials (Dec 5: Matt's log): 6 frames like the throw, release on frame 4, the PROP launched along the ground with a shove
 SP_ROLL = [GUARD, "special: a PROP appears with a tiny sparkle, lying on the ground line in front of his front foot",
            "special: crouching low behind the PROP, both hands planted on it, ready to shove",

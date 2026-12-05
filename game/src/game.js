@@ -17,7 +17,7 @@ const ROUND_INTRO = 2.2;
 const SPECIAL_RELEASE = 0.54;
 // Guaranteed special damage on the locked target (Dec 5, t136u): each special's designed single-target damage. Multi-piece
 // specials (chestnuts, snowballs, marshmallows) guarantee about two pieces' worth; more pieces landing still add.
-// Projectile and rush specials use their roster config dmg (laptop 16, venik 17).
+// Projectile and rush specials use their roster config dmg (laptop 16, venik 16, log 16).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
@@ -59,6 +59,7 @@ export function pairGap(a, b) {
 }
 const CRASH_VY = 650;      // landing faster than this kicks up a pixel dust puff
 
+const LEAVES = ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"];   // Vasily's venik leaf burst
 export class Game {
   constructor(canvas, images, hooks = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
@@ -471,7 +472,9 @@ export class Game {
     f.vy = 0; f.y += clamp(want - f.y, -p.speed * dt, p.speed * dt);
     f.vx = Math.abs(dx) > reach ? dir * p.speed : 0;
     if (Math.abs(dx) <= reach + p.speed * dt && Math.abs(tg.y - p.hover - f.y) < 140 && tg.inv <= 0) {
-      const at = { x: f.x + dir * reach * 0.6, y: f.y - 110 };
+      // the veniks are the hitbox: contact at the near edge of the rival, at outstretched-arm (shoulder) height, with a leaf burst
+      const at = { x: tg.x - dir * 30, y: f.y - 118 };
+      for (let i = 0; i < 16; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: LEAVES[i % LEAVES.length] });
       this.hurt(tg, p.dmg, dir * p.kb, p.up, p.stun, f, true, at);
       for (let k = 1; k < p.bursts; k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
       f.mode = null; f.vx = -dir * p.pushBack; f.vy = -260;

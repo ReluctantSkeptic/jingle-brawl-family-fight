@@ -19,7 +19,7 @@ const PLACEHOLDER = "placeholder";
 // he connects once (dmg), then a hit burst (visual multi-hit, one damage event), push-back and a locked recovery with the landing frame.
 // The sp row is 8 frames: 0-2 startup (the wind-up), strike.sp = the spin loop, then the landing frame(s).
 export const RUSHES = {
-  venik: { dmg: 17, speed: 820, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6 },
+  venik: { dmg: 16, speed: 820, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6 },
 };
 
 export const PROJECTILES = {
@@ -58,7 +58,7 @@ export const CHARACTERS = {
   // Stasyuk-only
   grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", families: ["stasyuk"] }),
   grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", families: ["stasyuk"] }),
-  vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls across the yard in a spinning kick, sauna venik first, until it lands.", specialFx: "rush", families: ["stasyuk"],
+  vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls a leafy sauna venik in each hand like helicopter blades and whips rivals off their feet.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.venik }),
   ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
   esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
