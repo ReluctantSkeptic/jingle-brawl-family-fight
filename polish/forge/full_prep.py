@@ -9,6 +9,10 @@ from pathlib import Path
 from PIL import Image
 D = Path("../../game/public/img/duel")
 IDS = {
+ "liliya": ("woman", "the young woman Liliya (about 28): long wavy caramel-brown hair with golden highlights worn down, warm brown eyes, a fitted long-sleeve burgundy-maroon top, blue jeans, white sneakers"),
+ "paul": ("man", "the man Paul (about 35): short spiky ginger-auburn hair, a short trimmed ginger beard, a red-and-black plaid flannel shirt worn open over a dark t-shirt, a brown backpack with tan straps, blue jeans, brown boots"),
+ "vasily": ("man", "the man Vasily (about 40): short dark-brown hair, a full trimmed dark-brown beard with a moustache, warm brown eyes, tanned skin, a WHITE short-sleeved polo shirt with a small blue-and-yellow Ukrainian flag patch on the chest, dark charcoal trousers, dark brown shoes; a solid, fully ADULT man's build"),
+ "ares": ("boy", "the boy Ares (about 9): spiky tousled brown hair with lighter golden-brown tips, big brown eyes, light skin, a navy-blue pullover hoodie, grey trousers, dark sneakers"),
  "em": ("girl", "the girl Em (about 11): long wavy brown hair, light-blue long-sleeve sweatshirt, blue jeans, white sneakers"),
  "esther": ("woman", "the young woman Esther: long wavy auburn hair with a small dark hair clip, small gold hoop earrings, a denim jacket over a black top, blue jeans, white sneakers"),
  "esty": ("girl", "the girl Esty (about 11): long brown hair in two braids, a beige belted trench coat, brown boots"),
@@ -34,7 +38,7 @@ IDS = {
  "grandma_st": ("woman", "the grandmother Grandma St (about 65): chin-length wavy dark-brown bob with soft grey strands at the temples, an older grandmother's face with visible smile lines and crow's feet, soft fuller cheeks, a warm smile, a dusty-mauve knit cardigan, grey trousers, brown low shoes; a soft, slightly fuller, fully ADULT woman's figure, clearly a grandmother, never a girl or teenager"),
  "grandpa_st": ("man", "the grandfather Grandpa St (about 65): short grey-brown hair neatly side-parted, a friendly older face with smile lines, clean-shaven, a black suit jacket, white shirt, black tie, black trousers, black dress shoes"),
 }
-PORTRAIT = {"alla_s": "alla_s", "ally_b": "ally_b", "grandma_kb": "grandma_kb_v3", "grandma_st": "grandma_st_v3", "grandpa_st": "grandpa_st_v2"}   # approved portrait (<dir>/refs/portrait.png), ih sheet only
+PORTRAIT = {"alla_s": "alla_s", "ally_b": "ally_b", "grandma_kb": "grandma_kb_v3", "grandma_st": "grandma_st_v3", "grandpa_st": "grandpa_st_v2", "vasily": "vasily_v1", "ares": "ares_v1", "liliya": "liliya", "paul": "paul", "phoebe": "phoebe_v1"}   # approved portrait (<dir>/refs/portrait.png), ih sheet only
 ELDER = {"grandpa", "grandma_kb", "grandma_st", "grandpa_st"}
 PIXEL = {"em", "esther", "esty", "elizabeth", "harper", "mars", "remi", "nora", "grandpa", "phoebe", "slavic", "bella", "gracy", "inna", "shiloh"}
 REF_PX = 189
@@ -102,7 +106,8 @@ def main():
             prop = (f"Body proportions: the head (top of the hair to the chin) is about {round(r * 100)}% of the standing height (about {1 / r:.1f} heads tall), "
                     "natural " + ("adult" if kind in ("man", "woman") else "child") + " proportions.")
         if i in PORTRAIT and "--ref-ih" not in sys.argv:
-            style = ("RENDER STYLE: a clean cel-shaded cartoon game sprite: a THICK dark outline around every shape, FLAT colour fills with at most one hard shadow tone, a big simple cartoon eye and a simplified cartoon face. "
+            eye = ("SMALL simple cartoon eyes like the other small children in this game: ONE small solid dark-brown oval eye (only about one tenth of the head width and a little taller than wide), NO big colored iris, NO white of the eye ring, NO thick eyelashes, just one tiny white highlight dot; the eye must be clearly SMALLER than the eye in the portrait reference, a small simple nose and a tiny mouth; " if i == "phoebe" else "a big simple cartoon eye and a simplified cartoon face. ")
+            style = ("RENDER STYLE: a clean cel-shaded cartoon game sprite: a THICK solid BLACK outline around every shape (the whole figure, hair, clothes and limbs), FLAT colour fills with at most one hard shadow tone, " + eye +
                      "Do NOT copy the soft painted shading, thin outline or realistic face of the FIRST reference; take only identity, outfit, colours and pose layout from it.")
         else:
             style = None
