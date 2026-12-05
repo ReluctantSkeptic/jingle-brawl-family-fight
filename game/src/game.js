@@ -400,11 +400,15 @@ export class Game {
   }
   spawnProjectile(f, p, target = this.nearestEnemy(f)) {
     const dir = this.sideOf(f, target); f.face = dir;
+    if (p.pop) this.pops.push({ text: p.pop, x: f.x + dir * 60, y: f.y - 300, t: 0, color: p.popColor || "#e8364a", big: true });
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+      tick: (e) => {   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
+        if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4); }
+      },
       onHit: (e) => {
         if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
           this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
-          this.boom(e.x, e.y + 10, ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
+          this.boom(e.x, e.y + 10, p.boom || ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
         }
       },
       onEnd: (e) => this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }) }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
@@ -1038,7 +1042,10 @@ export class Game {
       }
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
-        if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
+        const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
+        if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
+          if (sq) { c.translate(0, e.proj.y); c.scale(1 + 0.28 * sq, 1 - 0.32 * sq); c.translate(0, -e.proj.y); }
+          drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }

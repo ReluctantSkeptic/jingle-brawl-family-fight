@@ -289,3 +289,22 @@ test("Faya's vine lets go when Faya is hit", () => {
   for (let i = 0; i < 5; i++) g.step(T);
   assert.equal(a.vineE, null); assert.equal(g.ents.filter((x) => x.kind === "vine" && x.t < x.life).length, 0);
 });
+
+// Gracie (FGDF-32): a spiked volleyball that slams the floor and rolls like Matt's log, under the jump rule and the carry
+test("Gracie's Volleyball Spike Roll: spiked down, slams the floor once, rolls low at the shared speed, carries the rival to the wall, 16 total", () => {
+  const P = BY_ID.gracy.projectile; assert.equal(BY_ID.gracy.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.slam);
+  const { g, a, b } = duel("gracy", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let ball = null, slammedAt = null, xs = [], spike = false;
+  for (let i = 0; i < 600; i++) { g.step(T); ball ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    if (ball && ball.slammed && slammedAt === null) slammedAt = ball.t; spike ||= g.pops.some((p) => p.text === "SPIKE!");
+    if (ball && ball.t < ball.life && !ball.carry) { xs.push(ball.x); assert.ok(Math.abs(ball.y - (GROUND - P.y)) < 1, "rolls on the floor"); } }
+  assert.ok(ball, "spiked"); assert.ok(slammedAt !== null && slammedAt < 0.25, "slams the floor right away");
+  const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - b.x < 260, "carried to the wall"); assert.ok(spike, "SPIKE!");
+});
+test("Gracie's volleyball is jump-only: a jumper is cleared", () => {
+  const { g, a, b } = duel("gracy", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+  for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(b.hp, 100);
+});

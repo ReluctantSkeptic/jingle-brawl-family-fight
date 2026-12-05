@@ -217,8 +217,26 @@
  "gracy": {
   "group": "kid",
   "who": "the girl Gracy (about 11)",
-  "facts": "long strawberry-blonde hair, green eyes, white long-sleeve top with a red X print, rolled-cuff blue jeans, white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/gracy.png"
+  "facts": "long straight strawberry-blonde hair, green eyes, the SAME face and hair as her approved sprite; dressed as a CHEERLEADER (no jeans, no long-sleeve top): a sleeveless red-and-white cheer top with a white chevron stripe, a pleated red cheer skirt with white trim, white ankle socks and white cheer sneakers, a red-and-white bow in her hair",
+  "portrait": "polish/forge/_pipeline_chibi_runs/gracy_cheer/photo/gracy.png",
+  "style_ref": "polish/forge/_pipeline_chibi_runs/gracy_cheer/gracy_own.png",
+  "style_ref_note": "is THIS character's own approved chibi sprite (her current look): keep her FACE and HAIR EXACTLY as drawn here (the same face shape, eyes, eye size, nose, smile, hair colour, hairstyle, parting and hair length) and the same drawing style and proportions. ONLY the clothes change: ignore its white X top and jeans and draw the cheerleader outfit from the IDENTITY FACTS.",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a GIANT VOLLEYBALL (as big as her torso: white, with curved yellow and blue panels and dark panel seams)",
+  "sp_poses": [
+   "GUARD",
+   "special: a PROP pops into existence with a tiny sparkle, held up above her head in both hands, a confident grin",
+   "special: the toss: knees bent low, both arms swinging up as she tosses the PROP high above her head (the PROP at the top of the cell), eyes on it",
+   "special: the jump: a small jump, both feet OFF the ground line, the hitting arm cocked far back behind her head, the other arm pointing up at the PROP which is just above and in front of her",
+   "special: the SPIKE: still in the air, her hitting arm whipped forward and DOWN, the open palm smashing the PROP which is right at her hand in front of her, a white impact star burst at the contact, the PROP flattened a little by the hit",
+   "special: release: landing on the ground line, knees bent, the hitting arm swung all the way down in follow-through; the PROP has LEFT, draw NO prop in this pose",
+   "special: follow-through: straightening up, the hitting arm still low and forward, EMPTY hands (no prop), a fierce smile",
+   "special: cheer finish: standing on the ground line, one fist pumped high in the air like a cheerleader, the other hand on her hip, a big smile, EMPTY hands (no prop)"
+  ]
  },
  "inna": {
   "group": "adult",

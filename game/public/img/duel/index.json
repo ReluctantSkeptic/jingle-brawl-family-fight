@@ -109,7 +109,7 @@
       "esther": 173.4,
       "esty": 162.3,
       "faya": 173.4,
-      "gracy": 162.3,
+      "gracy": 163.4,
       "grandma_kb": 173.4,
       "grandma_st": 173.4,
       "grandpa": 184.6,
@@ -481,11 +481,11 @@
       }
     },
     "gracy": {
-      "lp": 1.712,
-      "hp": 2.018,
-      "lk": 1.19,
-      "hk": 1.582,
-      "sp": 1.327,
+      "lp": 2.149,
+      "hp": 2.176,
+      "lk": 1.596,
+      "hk": 1.667,
+      "sp": 1.028,
       "_old": {
         "lp": 101,
         "hp": 111,
@@ -715,8 +715,8 @@
       161
     ],
     "gracy": [
-      40,
-      38,
+      36,
+      26,
       151
     ],
     "grandma_kb": [
@@ -815,6 +815,7 @@
     "esther",
     "esty",
     "faya",
+    "gracy",
     "mars",
     "matt",
     "phoebe",
@@ -830,6 +831,9 @@
     ],
     "faya": [
       "fx/faya_vine"
+    ],
+    "gracy": [
+      "fx/gracy_volleyball"
     ]
   }
 }
