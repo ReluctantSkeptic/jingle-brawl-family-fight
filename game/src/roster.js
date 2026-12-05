@@ -65,7 +65,8 @@ export const CHARACTERS = {
   yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Naughty List Audit", desc: "Unrolls a mile-long naughty list. Every rival gets stamped NAUGHTY and zapped by holiday justice.", families: SHARED }),
   inna: C("inna", "Inna", { title: "Party Captain", special: "Beanie Bundle Bump", desc: "A giant cozy beanie drops over the nearest rivals and bunches them up like a holiday hug.", specialFx: "present", families: SHARED }),
   ares: C("ares", "Ares", { title: "Fruitcake Comet", special: "Fruitcake Comet", desc: "Calls down Great-Aunt's 1987 fruitcake from orbit. It is heavier than a planet and twice as chewy.", families: SHARED }),
-  mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Rocket Reindeer Rodeo", desc: "Saddles up a rocket-powered reindeer and stampedes through everyone in the way. Yee-haw!", families: SHARED }),
+  mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", families: SHARED,
+    rush: RUSHES.thunder }),
 
   // Stasyuk-only
   grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", families: ["stasyuk"] }),

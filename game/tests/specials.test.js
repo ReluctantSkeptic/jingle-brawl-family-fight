@@ -140,8 +140,8 @@ test("Vasily's Venik Hurricane: spins across low, one damage event with a leaf b
   assert.ok(b.x > a.x + 60, "the rival is pushed away");
 });
 
-test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em)", () => {
-  for (const id of ["vasily", "em"]) {
+test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars)", () => {
+  for (const id of ["vasily", "em", "mars"]) {
     const R = BY_ID[id].rush;
     const { g, a, b } = duel(id, "remi", [800, 1000]);
     a.meter = 100; g.attack("a", "sp", 1);
@@ -208,3 +208,12 @@ test("Esty's Booster Shot Slide: a low slide, syringe first, sparkle burst at th
   assert.ok(land.includes(6) && land.includes(7) && land.indexOf(6) < land.indexOf(7), `knee then stand (${[...new Set(land)]})`);
 });
 
+const M = BY_ID.mars.rush;
+test("Mars's Thunder Tail Tornado: an electric spin kick across low, lightning burst and ZAP at the rival, arcs on the way", () => {
+  assert.equal(BY_ID.mars.specialFx, "rush"); assert.equal(M.dmg, 16);
+  const { g, a, b } = duel("mars", "remi", [400, 1500]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  let arcs = 0;
+  for (let i = 0; i < 400 && b.hp === 100; i++) { g.step(T); if (a.mode?.rule && g.parts.some((q) => q.type === "bolt")) arcs++; assert.ok(!a.mode?.rule || GROUND - a.y < S.clear, "low enough to jump over"); }
+  assert.equal(b.hp, 100 - M.dmg); assert.ok(arcs > 5, "electric arcs while spinning"); assert.ok(g.pops.some((p) => p.text === "ZAP!"));
+});

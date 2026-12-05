@@ -41,10 +41,9 @@ const LEGACY = {
   yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"] },
   present: { kind: "present", r: 40, y: 40, spin: true },
 };
-// Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat, Mars rides the reindeer.
+// Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat.
 const RIDERS = {
   grandpa: { mode: "flop", dmg: 20, kb: 1000, up: 800, stun: 0.7, hover: 0, recover: 0.55, pushBack: 200, bursts: 4, maxT: 6, hitY: 80, startPop: "HO HO HO!", burst: ["#fff", "#e8364a", "#cfe8ff"] },
-  mars: { mode: "rodeo", dmg: 16, kb: 900, up: 700, stun: 0.6, hover: 0, recover: 0.4, pushBack: 220, bursts: 3, maxT: 6, burst: ["#8a5a2b", "#e8364a", "#fff"] },
 };
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);

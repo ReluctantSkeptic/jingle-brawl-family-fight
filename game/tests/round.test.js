@@ -163,9 +163,9 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   f.char = "ares"; f.name = "Ares";
   expect(picker, "Mars"); // even the handoff does not change the onstage caster
   for (let i = 0; i < 31; i++) g.step(1 / 60);
-  assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
+  assert.equal(f.mode.type, "rush"); expect(picker, "Mars");
   for (let i = 0; i < 35; i++) g.step(1 / 60);
-  assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
+  assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rush"); expect(picker, "Mars");
   // the jump rule (FGDF-25): the ride crosses the arena at the shared speed, then a short recovery; the caster's art holds throughout
   for (let i = 0; i < 600 && f.mode; i++) { g.step(1 / 60); if (f.mode) expect(picker, "Mars"); }
   for (let i = 0; i < 120 && f.spPoseT > 0; i++) g.step(1 / 60);
