@@ -57,8 +57,15 @@ SP_RUSH = [GUARD, "special: a PROP appears with a tiny sparkle in his REAR hand,
            SPIN + "spin phase 3 of 4: seen from the back, the kicking leg straight out to the LEFT, the PROP held out to the RIGHT",
            SPIN + "spin phase 4 of 4: turned a quarter more, the kicking leg pointing away from the viewer, the PROP swinging toward the viewer on the LEFT",
            "special: landing: both feet back on the ground line, knees bent absorbing the landing, the PROP lowered in his rear hand at his side"]
+# roll specials (Dec 5: Matt's log): 6 frames like the throw, release on frame 4, the PROP launched along the ground with a shove
+SP_ROLL = [GUARD, "special: a PROP appears with a tiny sparkle, lying on the ground line in front of his front foot",
+           "special: crouching low behind the PROP, both hands planted on it, ready to shove",
+           "special: big shove: both arms pushing the PROP forward along the ground to the right, front leg bent, rear leg driving",
+           "special: release: arms and body fully extended forward to the right at waist height, hands open; the PROP has rolled away, draw NO prop in this pose",
+           "special: follow-through: straightening up, arms still forward, EMPTY hands (no prop), weight on the front leg"]
 def spec(i, sh):
-    return ("8", 2, 4, SP_RUSH) if sh == "sp" and i and PEOPLE.get(i, {}).get("sp_kind") == "rush" else SHEETS[sh]   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
+    kind = PEOPLE.get(i, {}).get("sp_kind") if i and sh == "sp" else None
+    return ("8", 2, 4, SP_RUSH) if kind == "rush" else ("6", 2, 3, SP_ROLL) if kind == "roll" else SHEETS[sh]   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
 KIT_IDS = json.loads((P / "kit/exemplars.json").read_text(encoding="utf-8")); KIT_IDS = KIT_IDS["kids"] + KIT_IDS["adults"]
 KIT_DESC = ("is the STYLE KIT: fourteen existing game characters (children, and on the right of the bottom row adults), used for STYLE only. "
             "Take ONLY their drawing style from them: the chibi proportions of the matching age, the pixel size and crisp pixel edges, the dark outline, the hard-edged pixel shading, the eye style, and the three-quarter fighting stance. "

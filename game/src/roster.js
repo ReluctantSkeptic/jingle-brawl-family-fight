@@ -23,6 +23,9 @@ export const RUSHES = {
 };
 
 export const PROJECTILES = {
+  // log: a ground roller (Dec 5, Matt): rolls along the floor toward the target, hops up to it when it is airborne and close,
+  // knocks it down (big launch) and breaks away
+  log: { sheet: "fx/matt_log", speed: 760, dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, ground: true, breakAway: true },
   laptop: { sheet: "fx/roman_laptop", speed: 900, dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 100, r: 48, fps: 12 },
 };
 
@@ -72,7 +75,8 @@ export const CHARACTERS = {
 
   // Kibitskiy-only (existing Grandpa art lives here)
   faya: C("faya", "Faya", { title: "Coming Soon", special: "Gift Wrap Whirl", desc: "Spins into a tornado of wrapping paper and tape.", specialFx: "present", families: ["kibitskiy"] }),
-  matt: C("matt", "Matt", { title: "Coming Soon", special: "Candy Cane Cyclone", desc: "A spinning candy cane whisks rivals off their feet.", specialFx: "present", families: ["kibitskiy"] }),
+  matt: C("matt", "Matt", { title: "Coming Soon", special: "Timber Tumble", desc: "Shoves a big rolling log across the yard that bowls rivals right off their feet.", specialFx: "projectile", families: ["kibitskiy"],
+    projectile: PROJECTILES.log }),
   em: C("em", "Em", { title: "Silent Sidekick", special: "Sneaky Stocking Stuffer", desc: "Vanishes in a puff of smoke, pops up behind a rival and stuffs them into a giant stocking.", families: ["kibitskiy"] }),
   phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Surprise Christmas Tree", desc: "A fully decorated Christmas tree bursts out of the ground under rivals and launches them sky-high.", families: ["kibitskiy"] }),
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),

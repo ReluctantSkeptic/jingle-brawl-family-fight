@@ -115,3 +115,23 @@ test("the CPU uses projectile and rush specials from range", async () => {
   const src = await (await import("node:fs/promises")).readFile(new URL("../src/solo.js", import.meta.url), "utf8");
   assert.match(src, /BY_ID\[cpu\.char\]\?\.projectile \|\| BY_ID\[cpu\.char\]\?\.rush \? 1500 : 900/);
 });
+
+const L = BY_ID.matt.projectile;
+test("Matt's Timber Tumble: a log rolls along the floor, hops up to a jumping rival, knocks them down once, breaks away", () => {
+  assert.equal(BY_ID.matt.specialFx, "projectile"); assert.ok(L.ground && L.dmg === 16);
+  const { g, a, b } = duel("matt", "remi", [400, 1500]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < Math.round(L.startup * 60) + 3; i++) g.step(T);
+  const e = g.ents.find((x) => x.kind === "projectile"); assert.ok(e, "rolling");
+  for (let i = 0; i < 20; i++) { g.step(T); assert.ok(Math.abs(e.y - (GROUND - L.y)) < 1, "on the floor while far"); }
+  let lift = 0, hp = b.hp, hits = 0, broke = false;
+  for (let i = 0; i < 300 && e.t < e.life; i++) {
+    if (Math.abs(b.x - e.x) < 380 && b.y >= GROUND - 1 && b.stun <= 0 && b.hp === 100) g.jump("b");
+    g.step(T); lift = Math.max(lift, GROUND - L.y - e.y);
+    if (b.hp < hp) { hits++; hp = b.hp; broke = g.ents.some((x) => x.kind === "fxbounce"); }
+  }
+  assert.equal(hits, 1); assert.equal(b.hp, 100 - L.dmg);
+  assert.ok(lift > 40, `hopped up to the airborne rival (${lift | 0}px)`);
+  assert.ok(broke, "the log breaks away"); assert.ok(b.stun > 0 || b.y < GROUND - 1, "knocked down");
+  assert.equal(g.ents.filter((x) => x.kind === "projectile").length, 0);
+});

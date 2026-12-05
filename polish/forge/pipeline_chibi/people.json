@@ -110,7 +110,9 @@
   "group": "adult",
   "who": "the man Matt, a lumberjack",
   "facts": "short brown hair, full brown beard, red-and-black plaid flannel shirt worn open over a grey t-shirt, blue jeans, brown work boots",
-  "portrait": "polish/forge/matt/refs/portrait.png"
+  "portrait": "polish/forge/matt/refs/portrait.png",
+  "sp_kind": "roll",
+  "sp_prop": "big LOG (a short thick tree trunk section, about as long as his arm and half as thick: rough dark-brown bark with a knot, one cut end facing the viewer showing pale tree rings), lying on its side"
  },
  "abby": {
   "group": "kid",

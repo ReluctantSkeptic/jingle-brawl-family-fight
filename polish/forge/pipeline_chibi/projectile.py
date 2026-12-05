@@ -17,17 +17,27 @@ PROMPT = """Art direction for one game sprite sheet image: a projectile for a 2D
 Request aspect 1:1. Do not state pixel sizes.
 - Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
 - Reference 2 (own_guard.png) is the fighter who throws it, in the final style: match its pixel size and outline weight exactly.
-Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+Draw {n} frames in {rows} rows x {cols} columns (read left to right, top row first) of ONE object: {obj}.
 It is flying through the air toward the RIGHT (thrown like a fireball / hadouken), seen in three-quarter side view so both halves read.
 Frame 0: lid open about 110 degrees. Frame 1: lid flapped a little more closed (about 70 degrees). Frame 2: lid open about 110 degrees again, tilted slightly as it spins. Frame 3: lid opened wider (about 140 degrees). The flat keyboard deck with its key rows stays visible in EVERY frame; it is always clearly a laptop, never a phone, tablet or book.
 In every frame add SHORT very pale blue / white pixel energy streaks trailing to the LEFT behind it (3-4 short horizontal streaks, light coloured, no dark outline on them), touching the object.
 The same object, same size and same position in every cell; it fills about 60% of each cell's width, centred, with empty space around it.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, shadows or checkerboard."""
-def gen(i, d, obj):
+ROLL = """Art direction for one game sprite sheet image: a rolling projectile for a 2D pixel-art fighting game.
+Request aspect 2:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who rolls it, in the final style: match its pixel size and outline weight exactly.
+Draw 8 frames in 2 rows x 4 columns (read left to right, top row first) of ONE object: {obj}.
+It ROLLS along the ground toward the RIGHT. View: a slight three-quarter angle, so the near cut end is an upright OVAL facing the viewer (pale tree rings, a dark centre, a crack) and the long bark-covered side stretches back diagonally behind it to the far end: the log is clearly a CYLINDER, about twice as long as it is tall, NOT a circle or a wheel.
+It rolls: from frame to frame the log turns a further 45 degrees about its long axis, so the rings' crack, a bark knot and the bark grooves visibly rotate (frames 0-7 make one full turn, looping).
+Frames 1 and 5: the log is a little higher (a small bounce). Frames 2, 3, 6, 7: two or three small wood chips and white snow puffs kicked up behind it at the bottom left.
+The same log, same size and same position in every cell; it fills about 65% of each cell's width, centred low in the cell, with empty space around it.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+def gen(i, d, obj, kind="fly"):
     d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
     g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
     bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
-    (d / "prompt.txt").write_text(PROMPT.format(obj=obj), encoding="utf-8")
+    (d / "prompt.txt").write_text((ROLL if kind == "roll" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
     subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
     print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
 def key(im):
@@ -47,13 +57,14 @@ def outline(n, dark, cells=0):
             big = 1 + int(np.argmax(ndi.sum(body, lab, range(1, m + 1)))); x0 = np.nonzero((lab == big).any(0))[0].min()
             glow[sl] |= (L[sl] > 150) & (cols[sl] - k * cw < x0 + 1)
     n = n.copy(); n[edge & (L > 95) & ~glow, :3] = dark; return n
-def build(d, out, W=52):
+def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mirror (keep e.g. a log's cut end on one side); minfrac: drop smaller bits
     im = key(Image.open(Path(d) / "sheet_raw.png")); w, h = im.size; fr = []
-    for r in range(2):
-        for c in range(2):
-            cell = im.crop((c * w // 2, r * h // 2, (c + 1) * w // 2, (r + 1) * h // 2)); a = np.asarray(cell)[..., 3] > 0
-            lab, n = ndi.label(a); sizes = ndi.sum(a, lab, range(1, n + 1)); keep = np.isin(lab, [k + 1 for k, s in enumerate(sizes) if s > 0.02 * sizes.max()])
-            t = np.asarray(cell).copy(); t[~keep, 3] = 0; cell = Image.fromarray(t); fr.append(cell.crop(cell.getbbox()))
+    for r in range(RC[0]):
+        for c in range(RC[1]):
+            cell = im.crop((c * w // RC[1], r * h // RC[0], (c + 1) * w // RC[1], (r + 1) * h // RC[0])); a = np.asarray(cell)[..., 3] > 0
+            lab, n = ndi.label(a); sizes = ndi.sum(a, lab, range(1, n + 1)); keep = np.isin(lab, [k + 1 for k, s in enumerate(sizes) if s > minfrac * sizes.max()])
+            t = np.asarray(cell).copy(); t[~keep, 3] = 0; cell = Image.fromarray(t); cell = cell.crop(cell.getbbox())
+            fr.append(cell.transpose(Image.FLIP_LEFT_RIGHT) if len(fr) in flip else cell)
     s = W / float(np.median([f.width for f in fr])); fr = [f.resize((max(2, round(f.width * s)), max(2, round(f.height * s))), Image.LANCZOS) for f in fr]
     cw = (max(f.width for f in fr) + 7) // 4 * 4; ch = (max(f.height for f in fr) + 7) // 4 * 4
     cells = []
@@ -72,6 +83,8 @@ def build(d, out, W=52):
 if __name__ == "__main__":
     a = sys.argv
     if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
-        obj = " ".join(a[4:]); obj = Path(obj[1:]).read_text(encoding="utf-8").strip() if obj.startswith("@") else obj
-        gen(a[2], a[3], obj)
-    else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52)
+        kind = "roll" if "--roll" in a else "fly"; rest = [x for x in a[4:] if x != "--roll"]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
+        obj = " ".join(rest); obj = Path(obj[1:]).read_text(encoding="utf-8-sig").strip() if obj.startswith("@") else obj
+        gen(a[2], a[3], obj, kind)
+    else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52, tuple(map(int, a[a.index("--grid") + 1].split("x"))) if "--grid" in a else (2, 2),
+               tuple(map(int, a[a.index("--flip") + 1].split(","))) if "--flip" in a else (), float(a[a.index("--minfrac") + 1]) if "--minfrac" in a else 0.02)

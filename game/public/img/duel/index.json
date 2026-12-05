@@ -1,822 +1,826 @@
 {
- "version": 2,
- "chars": [
-  "abby",
-  "alla_s",
-  "ally_b",
-  "ares",
-  "bella",
-  "elizabeth",
-  "em",
-  "esther",
-  "esty",
-  "faya",
-  "gracy",
-  "grandma_kb",
-  "grandma_st",
-  "grandpa",
-  "grandpa_st",
-  "harper",
-  "inna",
-  "liliya",
-  "mars",
-  "matt",
-  "nora",
-  "paul",
-  "phoebe",
-  "remi",
-  "roman",
-  "shiloh",
-  "slavic",
-  "vasily",
-  "yuriy"
- ],
- "aliases": {},
- "heights": {
-  "_doc": "Height ranking: draw scale per fighter; baked (chibi) sheets carry their height in the sheet and share one draw scale; rank = frozen relative height. See polish/forge/height_scales.py.",
-  "reference": "roman",
-  "reference_px": 189,
-  "pct": {
-   "abby": 90,
-   "alla_s": 92,
-   "ally_b": 90,
-   "ares": 83,
-   "bella": 83,
-   "elizabeth": 75,
-   "em": 87,
-   "esther": 92,
-   "esty": 87,
-   "faya": 92,
-   "gracy": 87,
-   "grandma_kb": 92,
-   "grandma_st": 92,
-   "grandpa": 98,
-   "grandpa_st": 93,
-   "harper": 75,
-   "inna": 92,
-   "liliya": 92,
-   "mars": 75,
-   "matt": 96,
-   "nora": 72,
-   "paul": 96,
-   "phoebe": 79,
-   "remi": 66,
-   "roman": 100,
-   "shiloh": 66,
-   "slavic": 98,
-   "vasily": 96,
-   "yuriy": 96
-  },
-  "ladder_pct": {
-   "abby": 90.0,
-   "alla_s": 92,
-   "ally_b": 90.0,
-   "ares": 81.25,
-   "bella": 81.25,
-   "elizabeth": 71.25,
-   "em": 86.25,
-   "esther": 92,
-   "esty": 86.25,
-   "faya": 92,
-   "gracy": 86.25,
-   "grandma_kb": 92,
-   "grandma_st": 92,
-   "grandpa": 98,
-   "grandpa_st": 93,
-   "harper": 71.25,
-   "inna": 92,
-   "liliya": 92,
-   "mars": 71.25,
-   "matt": 96,
-   "nora": 67.5,
-   "paul": 96,
-   "phoebe": 76.25,
-   "remi": 60.0,
-   "roman": 100,
-   "shiloh": 60.0,
-   "slavic": 98,
-   "vasily": 96,
-   "yuriy": 96
-  },
-  "standing_px": {
-   "abby": 170.1,
-   "alla_s": 174.6,
-   "ally_b": 171.2,
-   "ares": 153.4,
-   "bella": 153.4,
-   "elizabeth": 134.5,
-   "em": 163.4,
-   "esther": 173.4,
-   "esty": 162.3,
-   "faya": 173.4,
-   "gracy": 162.3,
-   "grandma_kb": 173.4,
-   "grandma_st": 173.4,
-   "grandpa": 184.6,
-   "grandpa_st": 175.7,
-   "harper": 135.6,
-   "inna": 174.6,
-   "liliya": 173.4,
-   "mars": 135.6,
-   "matt": 181.2,
-   "nora": 127.9,
-   "paul": 181.2,
-   "phoebe": 144.5,
-   "remi": 112.3,
-   "roman": 189.0,
-   "shiloh": 113.4,
-   "slavic": 185.7,
-   "vasily": 182.3,
-   "yuriy": 181.2
-  },
-  "scale": {
-   "abby": 1.1118,
-   "alla_s": 1.1118,
-   "ally_b": 1.1118,
-   "ares": 1.1118,
-   "bella": 1.1118,
-   "elizabeth": 1.1118,
-   "em": 1.1118,
-   "esther": 1.1118,
-   "esty": 1.1118,
-   "faya": 1.1118,
-   "gracy": 1.1118,
-   "grandma_kb": 1.1118,
-   "grandma_st": 1.1118,
-   "grandpa": 1.1118,
-   "grandpa_st": 1.1118,
-   "harper": 1.1118,
-   "inna": 1.1118,
-   "liliya": 1.1118,
-   "mars": 1.1118,
-   "matt": 1.1118,
-   "nora": 1.1118,
-   "paul": 1.1118,
-   "phoebe": 1.1118,
-   "remi": 1.1118,
-   "roman": 1.1118,
-   "shiloh": 1.1118,
-   "slavic": 1.1118,
-   "vasily": 1.1118,
-   "yuriy": 1.1118
-  },
-  "draw": 1.1118,
-  "baked": [
-   "abby",
-   "alla_s",
-   "ally_b",
-   "ares",
-   "bella",
-   "elizabeth",
-   "em",
-   "esther",
-   "esty",
-   "faya",
-   "gracy",
-   "grandma_kb",
-   "grandma_st",
-   "grandpa",
-   "grandpa_st",
-   "harper",
-   "inna",
-   "liliya",
-   "mars",
-   "matt",
-   "nora",
-   "paul",
-   "phoebe",
-   "remi",
-   "roman",
-   "shiloh",
-   "slavic",
-   "vasily",
-   "yuriy"
+  "version": 2,
+  "chars": [
+    "abby",
+    "alla_s",
+    "ally_b",
+    "ares",
+    "bella",
+    "elizabeth",
+    "em",
+    "esther",
+    "esty",
+    "faya",
+    "gracy",
+    "grandma_kb",
+    "grandma_st",
+    "grandpa",
+    "grandpa_st",
+    "harper",
+    "inna",
+    "liliya",
+    "mars",
+    "matt",
+    "nora",
+    "paul",
+    "phoebe",
+    "remi",
+    "roman",
+    "shiloh",
+    "slavic",
+    "vasily",
+    "yuriy"
   ],
-  "rank": {
-   "abby": 1.0186,
-   "alla_s": 1.0475,
-   "ally_b": 1.0186,
-   "ares": 0.9195,
-   "bella": 0.9195,
-   "elizabeth": 0.8063,
-   "em": 0.982,
-   "esther": 1.0475,
-   "esty": 0.9761,
-   "faya": 1.0443,
-   "gracy": 0.982,
-   "grandma_kb": 1.0412,
-   "grandma_st": 1.0443,
-   "grandpa": 1.1091,
-   "grandpa_st": 1.0494,
-   "harper": 0.8113,
-   "inna": 1.0475,
-   "liliya": 1.0443,
-   "mars": 0.8063,
-   "matt": 1.0865,
-   "nora": 0.7639,
-   "paul": 1.0897,
-   "phoebe": 0.8655,
-   "remi": 0.6811,
-   "roman": 0.9692,
-   "shiloh": 0.6832,
-   "slavic": 1.1091,
-   "vasily": 1.0897,
-   "yuriy": 1.0897
+  "aliases": {},
+  "heights": {
+    "_doc": "Height ranking: draw scale per fighter; baked (chibi) sheets carry their height in the sheet and share one draw scale; rank = frozen relative height. See polish/forge/height_scales.py.",
+    "reference": "roman",
+    "reference_px": 189,
+    "pct": {
+      "abby": 90,
+      "alla_s": 92,
+      "ally_b": 90,
+      "ares": 83,
+      "bella": 83,
+      "elizabeth": 75,
+      "em": 87,
+      "esther": 92,
+      "esty": 87,
+      "faya": 92,
+      "gracy": 87,
+      "grandma_kb": 92,
+      "grandma_st": 92,
+      "grandpa": 98,
+      "grandpa_st": 93,
+      "harper": 75,
+      "inna": 92,
+      "liliya": 92,
+      "mars": 75,
+      "matt": 96,
+      "nora": 72,
+      "paul": 96,
+      "phoebe": 79,
+      "remi": 66,
+      "roman": 100,
+      "shiloh": 66,
+      "slavic": 98,
+      "vasily": 96,
+      "yuriy": 96
+    },
+    "ladder_pct": {
+      "abby": 90.0,
+      "alla_s": 92,
+      "ally_b": 90.0,
+      "ares": 81.25,
+      "bella": 81.25,
+      "elizabeth": 71.25,
+      "em": 86.25,
+      "esther": 92,
+      "esty": 86.25,
+      "faya": 92,
+      "gracy": 86.25,
+      "grandma_kb": 92,
+      "grandma_st": 92,
+      "grandpa": 98,
+      "grandpa_st": 93,
+      "harper": 71.25,
+      "inna": 92,
+      "liliya": 92,
+      "mars": 71.25,
+      "matt": 96,
+      "nora": 67.5,
+      "paul": 96,
+      "phoebe": 76.25,
+      "remi": 60.0,
+      "roman": 100,
+      "shiloh": 60.0,
+      "slavic": 98,
+      "vasily": 96,
+      "yuriy": 96
+    },
+    "standing_px": {
+      "abby": 170.1,
+      "alla_s": 174.6,
+      "ally_b": 171.2,
+      "ares": 153.4,
+      "bella": 153.4,
+      "elizabeth": 134.5,
+      "em": 163.4,
+      "esther": 173.4,
+      "esty": 162.3,
+      "faya": 173.4,
+      "gracy": 162.3,
+      "grandma_kb": 173.4,
+      "grandma_st": 173.4,
+      "grandpa": 184.6,
+      "grandpa_st": 175.7,
+      "harper": 135.6,
+      "inna": 174.6,
+      "liliya": 173.4,
+      "mars": 135.6,
+      "matt": 181.2,
+      "nora": 127.9,
+      "paul": 181.2,
+      "phoebe": 144.5,
+      "remi": 112.3,
+      "roman": 189.0,
+      "shiloh": 113.4,
+      "slavic": 185.7,
+      "vasily": 182.3,
+      "yuriy": 181.2
+    },
+    "scale": {
+      "abby": 1.1118,
+      "alla_s": 1.1118,
+      "ally_b": 1.1118,
+      "ares": 1.1118,
+      "bella": 1.1118,
+      "elizabeth": 1.1118,
+      "em": 1.1118,
+      "esther": 1.1118,
+      "esty": 1.1118,
+      "faya": 1.1118,
+      "gracy": 1.1118,
+      "grandma_kb": 1.1118,
+      "grandma_st": 1.1118,
+      "grandpa": 1.1118,
+      "grandpa_st": 1.1118,
+      "harper": 1.1118,
+      "inna": 1.1118,
+      "liliya": 1.1118,
+      "mars": 1.1118,
+      "matt": 1.1118,
+      "nora": 1.1118,
+      "paul": 1.1118,
+      "phoebe": 1.1118,
+      "remi": 1.1118,
+      "roman": 1.1118,
+      "shiloh": 1.1118,
+      "slavic": 1.1118,
+      "vasily": 1.1118,
+      "yuriy": 1.1118
+    },
+    "draw": 1.1118,
+    "baked": [
+      "abby",
+      "alla_s",
+      "ally_b",
+      "ares",
+      "bella",
+      "elizabeth",
+      "em",
+      "esther",
+      "esty",
+      "faya",
+      "gracy",
+      "grandma_kb",
+      "grandma_st",
+      "grandpa",
+      "grandpa_st",
+      "harper",
+      "inna",
+      "liliya",
+      "mars",
+      "matt",
+      "nora",
+      "paul",
+      "phoebe",
+      "remi",
+      "roman",
+      "shiloh",
+      "slavic",
+      "vasily",
+      "yuriy"
+    ],
+    "rank": {
+      "abby": 1.0186,
+      "alla_s": 1.0475,
+      "ally_b": 1.0186,
+      "ares": 0.9195,
+      "bella": 0.9195,
+      "elizabeth": 0.8063,
+      "em": 0.982,
+      "esther": 1.0475,
+      "esty": 0.9761,
+      "faya": 1.0443,
+      "gracy": 0.982,
+      "grandma_kb": 1.0412,
+      "grandma_st": 1.0443,
+      "grandpa": 1.1091,
+      "grandpa_st": 1.0494,
+      "harper": 0.8113,
+      "inna": 1.0475,
+      "liliya": 1.0443,
+      "mars": 0.8063,
+      "matt": 1.0865,
+      "nora": 0.7639,
+      "paul": 1.0897,
+      "phoebe": 0.8655,
+      "remi": 0.6811,
+      "roman": 0.9692,
+      "shiloh": 0.6832,
+      "slavic": 1.1091,
+      "vasily": 1.0897,
+      "yuriy": 1.0897
+    },
+    "rank_ladder": {
+      "abby": 90.0,
+      "alla_s": 92,
+      "ally_b": 90.0,
+      "ares": 81.25,
+      "bella": 81.25,
+      "elizabeth": 71.25,
+      "em": 86.25,
+      "esther": 92,
+      "esty": 86.25,
+      "faya": 92,
+      "gracy": 86.25,
+      "grandma_kb": 92,
+      "grandma_st": 92,
+      "grandpa": 98,
+      "grandpa_st": 93,
+      "harper": 71.25,
+      "inna": 92,
+      "liliya": 92,
+      "mars": 71.25,
+      "matt": 96,
+      "nora": 67.5,
+      "paul": 96,
+      "phoebe": 76.25,
+      "remi": 60.0,
+      "roman": 100,
+      "shiloh": 60.0,
+      "slavic": 98,
+      "vasily": 96,
+      "yuriy": 96
+    }
   },
-  "rank_ladder": {
-   "abby": 90.0,
-   "alla_s": 92,
-   "ally_b": 90.0,
-   "ares": 81.25,
-   "bella": 81.25,
-   "elizabeth": 71.25,
-   "em": 86.25,
-   "esther": 92,
-   "esty": 86.25,
-   "faya": 92,
-   "gracy": 86.25,
-   "grandma_kb": 92,
-   "grandma_st": 92,
-   "grandpa": 98,
-   "grandpa_st": 93,
-   "harper": 71.25,
-   "inna": 92,
-   "liliya": 92,
-   "mars": 71.25,
-   "matt": 96,
-   "nora": 67.5,
-   "paul": 96,
-   "phoebe": 76.25,
-   "remi": 60.0,
-   "roman": 100,
-   "shiloh": 60.0,
-   "slavic": 98,
-   "vasily": 96,
-   "yuriy": 96
+  "reach": {
+    "remi": {
+      "lp": 3.0,
+      "hp": 3.452,
+      "lk": 2.704,
+      "hk": 2.447,
+      "sp": 2.677,
+      "_old": {
+        "lp": 99,
+        "hp": 107,
+        "lk": 73,
+        "hk": 115,
+        "sp": 83
+      }
+    },
+    "nora": {
+      "lp": 2.641,
+      "hp": 2.795,
+      "lk": 2.024,
+      "hk": 2.273,
+      "sp": 1.769,
+      "_old": {
+        "lp": 103,
+        "hp": 109,
+        "lk": 83,
+        "hk": 125,
+        "sp": 69
+      }
+    },
+    "harper": {
+      "lp": 2.234,
+      "hp": 2.306,
+      "lk": 1.824,
+      "hk": 1.983,
+      "sp": 1.531,
+      "_old": {
+        "lp": 105,
+        "hp": 113,
+        "lk": 93,
+        "hk": 117,
+        "sp": 75
+      }
+    },
+    "mars": {
+      "lp": 2.395,
+      "hp": 2.951,
+      "lk": 1.531,
+      "hk": 2.049,
+      "sp": 1.585,
+      "_old": {
+        "lp": 103,
+        "hp": 121,
+        "lk": 75,
+        "hk": 125,
+        "sp": 65
+      }
+    },
+    "elizabeth": {
+      "lp": 1.979,
+      "hp": 2.102,
+      "lk": 1.756,
+      "hk": 2.358,
+      "sp": 1.612,
+      "_old": {
+        "lp": 93,
+        "hp": 103,
+        "lk": 79,
+        "hk": 125,
+        "sp": 79
+      }
+    },
+    "em": {
+      "lp": 1.571,
+      "hp": 1.912,
+      "lk": 1.525,
+      "hk": 1.623,
+      "sp": 1.175,
+      "_old": {
+        "lp": 99,
+        "hp": 109,
+        "lk": 93,
+        "hk": 125,
+        "sp": 67
+      }
+    },
+    "esty": {
+      "lp": 1.83,
+      "hp": 1.981,
+      "lk": 1.328,
+      "hk": 1.582,
+      "sp": 1.415,
+      "_old": {
+        "lp": 97,
+        "hp": 105,
+        "lk": 81,
+        "hk": 125,
+        "sp": 75
+      }
+    },
+    "esther": {
+      "lp": 1.807,
+      "hp": 1.82,
+      "lk": 1.317,
+      "hk": 1.374,
+      "sp": 1.098,
+      "_old": {
+        "lp": 103,
+        "hp": 111,
+        "lk": 83,
+        "hk": 125,
+        "sp": 67
+      }
+    },
+    "grandpa": {
+      "lp": 1.4,
+      "hp": 1.769,
+      "lk": 1.116,
+      "hk": 1.115,
+      "sp": 1.277,
+      "_old": {
+        "lp": 105,
+        "hp": 115,
+        "lk": 77,
+        "hk": 97,
+        "sp": 83
+      }
+    },
+    "yuriy": {
+      "lp": 1.46,
+      "hp": 1.662,
+      "lk": 0.723,
+      "hk": 0.726,
+      "sp": 1.662,
+      "_old": {
+        "lp": 92,
+        "hp": 108,
+        "lk": 47,
+        "hk": 69,
+        "sp": 108
+      }
+    },
+    "faya": {
+      "lp": 1.404,
+      "hp": 1.737,
+      "lk": 0.836,
+      "hk": 0.82,
+      "sp": 1.737,
+      "_old": {
+        "lp": 80,
+        "hp": 99,
+        "lk": 56,
+        "hk": 73,
+        "sp": 99
+      }
+    },
+    "matt": {
+      "lp": 1.448,
+      "hp": 1.877,
+      "lk": 0.836,
+      "hk": 0.738,
+      "sp": 1.14,
+      "_old": {
+        "lp": 97,
+        "hp": 122,
+        "lk": 51,
+        "hk": 79,
+        "sp": 122
+      }
+    },
+    "abby": {
+      "lp": 1.311,
+      "hp": 1.684,
+      "lk": 0.932,
+      "hk": 0.94,
+      "sp": 1.684,
+      "_old": {
+        "lp": 80,
+        "hp": 96,
+        "lk": 55,
+        "hk": 78,
+        "sp": 96
+      }
+    },
+    "phoebe": {
+      "lp": 1.755,
+      "hp": 1.78,
+      "lk": 1.571,
+      "hk": 1.563,
+      "sp": 1.068,
+      "_old": {
+        "lp": 93,
+        "hp": 105,
+        "lk": 77,
+        "hk": 111,
+        "sp": 63
+      }
+    },
+    "slavic": {
+      "lp": 1.754,
+      "hp": 1.812,
+      "lk": 1.339,
+      "hk": 1.22,
+      "sp": 1.812,
+      "_old": {
+        "lp": 107,
+        "hp": 125,
+        "lk": 79,
+        "hk": 111,
+        "sp": 125
+      }
+    },
+    "bella": {
+      "lp": 1.792,
+      "hp": 2.02,
+      "lk": 1.612,
+      "hk": 1.708,
+      "sp": 1.745,
+      "_old": {
+        "lp": 95,
+        "hp": 103,
+        "lk": 79,
+        "hk": 111,
+        "sp": 89
+      }
+    },
+    "gracy": {
+      "lp": 1.712,
+      "hp": 2.018,
+      "lk": 1.19,
+      "hk": 1.582,
+      "sp": 1.327,
+      "_old": {
+        "lp": 101,
+        "hp": 111,
+        "lk": 75,
+        "hk": 125,
+        "sp": 73
+      }
+    },
+    "inna": {
+      "lp": 1.772,
+      "hp": 1.881,
+      "lk": 1.222,
+      "hk": 1.471,
+      "sp": 1.508,
+      "_old": {
+        "lp": 101,
+        "hp": 111,
+        "lk": 77,
+        "hk": 125,
+        "sp": 89
+      }
+    },
+    "shiloh": {
+      "lp": 2.935,
+      "hp": 3.258,
+      "lk": 3.065,
+      "hk": 2.814,
+      "sp": 2.226,
+      "_old": {
+        "lp": 91,
+        "hp": 101,
+        "lk": 95,
+        "hk": 121,
+        "sp": 69
+      }
+    },
+    "grandma_kb": {
+      "lp": 1.891,
+      "hp": 2.036,
+      "lk": 1.644,
+      "hk": 1.354,
+      "sp": 2.036,
+      "_old": {
+        "lp": 104,
+        "hp": 112,
+        "lk": 97,
+        "hk": 107,
+        "sp": 112
+      }
+    },
+    "grandma_st": {
+      "lp": 1.687,
+      "hp": 1.702,
+      "lk": 1.937,
+      "hk": 1.057,
+      "sp": 1.702,
+      "_old": {
+        "lp": 113,
+        "hp": 97,
+        "lk": 122,
+        "hk": 92,
+        "sp": 97
+      }
+    },
+    "grandpa_st": {
+      "lp": 1.695,
+      "hp": 1.966,
+      "lk": 1.797,
+      "hk": 1.289,
+      "sp": 1.966,
+      "_old": {
+        "lp": 100,
+        "hp": 116,
+        "lk": 106,
+        "hk": 107,
+        "sp": 116
+      }
+    },
+    "alla_s": {
+      "lp": 1.78,
+      "hp": 2.082,
+      "lk": 1.982,
+      "hk": 1.132,
+      "sp": 2.082,
+      "_old": {
+        "lp": 105,
+        "hp": 127,
+        "lk": 109,
+        "hk": 103,
+        "sp": 127
+      }
+    },
+    "ally_b": {
+      "lp": 1.922,
+      "hp": 1.778,
+      "lk": 1.677,
+      "hk": 1.235,
+      "sp": 1.778,
+      "_old": {
+        "lp": 98,
+        "hp": 112,
+        "lk": 109,
+        "hk": 105,
+        "sp": 112
+      }
+    },
+    "vasily": {
+      "lp": 1.535,
+      "hp": 1.725,
+      "lk": 1.349,
+      "hk": 1.437,
+      "sp": 0.682,
+      "_old": {
+        "lp": 109,
+        "hp": 119,
+        "lk": 85,
+        "hk": 125,
+        "sp": 73
+      }
+    },
+    "ares": {
+      "lp": 2.378,
+      "hp": 2.451,
+      "lk": 2.171,
+      "hk": 1.762,
+      "sp": 1.784,
+      "_old": {
+        "lp": 107,
+        "hp": 125,
+        "lk": 89,
+        "hk": 111,
+        "sp": 91
+      }
+    },
+    "liliya": {
+      "lp": 1.872,
+      "hp": 1.831,
+      "lk": 1.891,
+      "hk": 1.169,
+      "sp": 1.831,
+      "_old": {
+        "lp": 88,
+        "hp": 108,
+        "lk": 104,
+        "hk": 104,
+        "sp": 108
+      }
+    },
+    "paul": {
+      "lp": 1.366,
+      "hp": 1.826,
+      "lk": 1.437,
+      "hk": 1.236,
+      "sp": 1.826,
+      "_old": {
+        "lp": 97,
+        "hp": 126,
+        "lk": 102,
+        "hk": 110,
+        "sp": 126
+      }
+    },
+    "roman": {
+      "lp": 1.423,
+      "hp": 1.841,
+      "lk": 1.616,
+      "hk": 1.198,
+      "sp": 1.841,
+      "_old": {
+        "lp": 101,
+        "hp": 127,
+        "lk": 118,
+        "hk": 109,
+        "sp": 127
+      }
+    }
+  },
+  "body": {
+    "abby": [
+      38,
+      34,
+      157
+    ],
+    "alla_s": [
+      40,
+      32,
+      161
+    ],
+    "ally_b": [
+      38,
+      32,
+      157
+    ],
+    "ares": [
+      32,
+      22,
+      137
+    ],
+    "bella": [
+      32,
+      28,
+      139
+    ],
+    "elizabeth": [
+      32,
+      28,
+      123
+    ],
+    "em": [
+      42,
+      36,
+      151
+    ],
+    "esther": [
+      44,
+      36,
+      157
+    ],
+    "esty": [
+      38,
+      30,
+      151
+    ],
+    "faya": [
+      40,
+      36,
+      161
+    ],
+    "gracy": [
+      40,
+      38,
+      151
+    ],
+    "grandma_kb": [
+      40,
+      36,
+      161
+    ],
+    "grandma_st": [
+      40,
+      32,
+      159
+    ],
+    "grandpa": [
+      48,
+      44,
+      171
+    ],
+    "grandpa_st": [
+      42,
+      34,
+      161
+    ],
+    "harper": [
+      30,
+      30,
+      123
+    ],
+    "inna": [
+      40,
+      34,
+      159
+    ],
+    "liliya": [
+      42,
+      28,
+      159
+    ],
+    "mars": [
+      28,
+      22,
+      123
+    ],
+    "matt": [
+      42,
+      34,
+      165
+    ],
+    "nora": [
+      30,
+      22,
+      115
+    ],
+    "paul": [
+      44,
+      36,
+      165
+    ],
+    "phoebe": [
+      38,
+      34,
+      133
+    ],
+    "remi": [
+      18,
+      10,
+      103
+    ],
+    "roman": [
+      42,
+      34,
+      171
+    ],
+    "shiloh": [
+      22,
+      12,
+      101
+    ],
+    "slavic": [
+      42,
+      28,
+      169
+    ],
+    "vasily": [
+      42,
+      38,
+      165
+    ],
+    "yuriy": [
+      44,
+      34,
+      165
+    ]
+  },
+  "sp_rows": [
+    "matt",
+    "roman",
+    "vasily"
+  ],
+  "fx": {
+    "roman": [
+      "fx/roman_laptop"
+    ],
+    "matt": [
+      "fx/matt_log"
+    ]
   }
- },
- "reach": {
-  "remi": {
-   "lp": 3.0,
-   "hp": 3.452,
-   "lk": 2.704,
-   "hk": 2.447,
-   "sp": 2.677,
-   "_old": {
-    "lp": 99,
-    "hp": 107,
-    "lk": 73,
-    "hk": 115,
-    "sp": 83
-   }
-  },
-  "nora": {
-   "lp": 2.641,
-   "hp": 2.795,
-   "lk": 2.024,
-   "hk": 2.273,
-   "sp": 1.769,
-   "_old": {
-    "lp": 103,
-    "hp": 109,
-    "lk": 83,
-    "hk": 125,
-    "sp": 69
-   }
-  },
-  "harper": {
-   "lp": 2.234,
-   "hp": 2.306,
-   "lk": 1.824,
-   "hk": 1.983,
-   "sp": 1.531,
-   "_old": {
-    "lp": 105,
-    "hp": 113,
-    "lk": 93,
-    "hk": 117,
-    "sp": 75
-   }
-  },
-  "mars": {
-   "lp": 2.395,
-   "hp": 2.951,
-   "lk": 1.531,
-   "hk": 2.049,
-   "sp": 1.585,
-   "_old": {
-    "lp": 103,
-    "hp": 121,
-    "lk": 75,
-    "hk": 125,
-    "sp": 65
-   }
-  },
-  "elizabeth": {
-   "lp": 1.979,
-   "hp": 2.102,
-   "lk": 1.756,
-   "hk": 2.358,
-   "sp": 1.612,
-   "_old": {
-    "lp": 93,
-    "hp": 103,
-    "lk": 79,
-    "hk": 125,
-    "sp": 79
-   }
-  },
-  "em": {
-   "lp": 1.571,
-   "hp": 1.912,
-   "lk": 1.525,
-   "hk": 1.623,
-   "sp": 1.175,
-   "_old": {
-    "lp": 99,
-    "hp": 109,
-    "lk": 93,
-    "hk": 125,
-    "sp": 67
-   }
-  },
-  "esty": {
-   "lp": 1.83,
-   "hp": 1.981,
-   "lk": 1.328,
-   "hk": 1.582,
-   "sp": 1.415,
-   "_old": {
-    "lp": 97,
-    "hp": 105,
-    "lk": 81,
-    "hk": 125,
-    "sp": 75
-   }
-  },
-  "esther": {
-   "lp": 1.807,
-   "hp": 1.82,
-   "lk": 1.317,
-   "hk": 1.374,
-   "sp": 1.098,
-   "_old": {
-    "lp": 103,
-    "hp": 111,
-    "lk": 83,
-    "hk": 125,
-    "sp": 67
-   }
-  },
-  "grandpa": {
-   "lp": 1.4,
-   "hp": 1.769,
-   "lk": 1.116,
-   "hk": 1.115,
-   "sp": 1.277,
-   "_old": {
-    "lp": 105,
-    "hp": 115,
-    "lk": 77,
-    "hk": 97,
-    "sp": 83
-   }
-  },
-  "yuriy": {
-   "lp": 1.46,
-   "hp": 1.662,
-   "lk": 0.723,
-   "hk": 0.726,
-   "sp": 1.662,
-   "_old": {
-    "lp": 92,
-    "hp": 108,
-    "lk": 47,
-    "hk": 69,
-    "sp": 108
-   }
-  },
-  "faya": {
-   "lp": 1.404,
-   "hp": 1.737,
-   "lk": 0.836,
-   "hk": 0.82,
-   "sp": 1.737,
-   "_old": {
-    "lp": 80,
-    "hp": 99,
-    "lk": 56,
-    "hk": 73,
-    "sp": 99
-   }
-  },
-  "matt": {
-   "lp": 1.448,
-   "hp": 1.877,
-   "lk": 0.836,
-   "hk": 0.738,
-   "sp": 1.877,
-   "_old": {
-    "lp": 97,
-    "hp": 122,
-    "lk": 51,
-    "hk": 79,
-    "sp": 122
-   }
-  },
-  "abby": {
-   "lp": 1.311,
-   "hp": 1.684,
-   "lk": 0.932,
-   "hk": 0.94,
-   "sp": 1.684,
-   "_old": {
-    "lp": 80,
-    "hp": 96,
-    "lk": 55,
-    "hk": 78,
-    "sp": 96
-   }
-  },
-  "phoebe": {
-   "lp": 1.755,
-   "hp": 1.78,
-   "lk": 1.571,
-   "hk": 1.563,
-   "sp": 1.068,
-   "_old": {
-    "lp": 93,
-    "hp": 105,
-    "lk": 77,
-    "hk": 111,
-    "sp": 63
-   }
-  },
-  "slavic": {
-   "lp": 1.754,
-   "hp": 1.812,
-   "lk": 1.339,
-   "hk": 1.22,
-   "sp": 1.812,
-   "_old": {
-    "lp": 107,
-    "hp": 125,
-    "lk": 79,
-    "hk": 111,
-    "sp": 125
-   }
-  },
-  "bella": {
-   "lp": 1.792,
-   "hp": 2.02,
-   "lk": 1.612,
-   "hk": 1.708,
-   "sp": 1.745,
-   "_old": {
-    "lp": 95,
-    "hp": 103,
-    "lk": 79,
-    "hk": 111,
-    "sp": 89
-   }
-  },
-  "gracy": {
-   "lp": 1.712,
-   "hp": 2.018,
-   "lk": 1.19,
-   "hk": 1.582,
-   "sp": 1.327,
-   "_old": {
-    "lp": 101,
-    "hp": 111,
-    "lk": 75,
-    "hk": 125,
-    "sp": 73
-   }
-  },
-  "inna": {
-   "lp": 1.772,
-   "hp": 1.881,
-   "lk": 1.222,
-   "hk": 1.471,
-   "sp": 1.508,
-   "_old": {
-    "lp": 101,
-    "hp": 111,
-    "lk": 77,
-    "hk": 125,
-    "sp": 89
-   }
-  },
-  "shiloh": {
-   "lp": 2.935,
-   "hp": 3.258,
-   "lk": 3.065,
-   "hk": 2.814,
-   "sp": 2.226,
-   "_old": {
-    "lp": 91,
-    "hp": 101,
-    "lk": 95,
-    "hk": 121,
-    "sp": 69
-   }
-  },
-  "grandma_kb": {
-   "lp": 1.891,
-   "hp": 2.036,
-   "lk": 1.644,
-   "hk": 1.354,
-   "sp": 2.036,
-   "_old": {
-    "lp": 104,
-    "hp": 112,
-    "lk": 97,
-    "hk": 107,
-    "sp": 112
-   }
-  },
-  "grandma_st": {
-   "lp": 1.687,
-   "hp": 1.702,
-   "lk": 1.937,
-   "hk": 1.057,
-   "sp": 1.702,
-   "_old": {
-    "lp": 113,
-    "hp": 97,
-    "lk": 122,
-    "hk": 92,
-    "sp": 97
-   }
-  },
-  "grandpa_st": {
-   "lp": 1.695,
-   "hp": 1.966,
-   "lk": 1.797,
-   "hk": 1.289,
-   "sp": 1.966,
-   "_old": {
-    "lp": 100,
-    "hp": 116,
-    "lk": 106,
-    "hk": 107,
-    "sp": 116
-   }
-  },
-  "alla_s": {
-   "lp": 1.78,
-   "hp": 2.082,
-   "lk": 1.982,
-   "hk": 1.132,
-   "sp": 2.082,
-   "_old": {
-    "lp": 105,
-    "hp": 127,
-    "lk": 109,
-    "hk": 103,
-    "sp": 127
-   }
-  },
-  "ally_b": {
-   "lp": 1.922,
-   "hp": 1.778,
-   "lk": 1.677,
-   "hk": 1.235,
-   "sp": 1.778,
-   "_old": {
-    "lp": 98,
-    "hp": 112,
-    "lk": 109,
-    "hk": 105,
-    "sp": 112
-   }
-  },
-  "vasily": {
-   "lp": 1.535,
-   "hp": 1.725,
-   "lk": 1.349,
-   "hk": 1.437,
-   "sp": 0.682,
-   "_old": {
-    "lp": 109,
-    "hp": 119,
-    "lk": 85,
-    "hk": 125,
-    "sp": 73
-   }
-  },
-  "ares": {
-   "lp": 2.378,
-   "hp": 2.451,
-   "lk": 2.171,
-   "hk": 1.762,
-   "sp": 1.784,
-   "_old": {
-    "lp": 107,
-    "hp": 125,
-    "lk": 89,
-    "hk": 111,
-    "sp": 91
-   }
-  },
-  "liliya": {
-   "lp": 1.872,
-   "hp": 1.831,
-   "lk": 1.891,
-   "hk": 1.169,
-   "sp": 1.831,
-   "_old": {
-    "lp": 88,
-    "hp": 108,
-    "lk": 104,
-    "hk": 104,
-    "sp": 108
-   }
-  },
-  "paul": {
-   "lp": 1.366,
-   "hp": 1.826,
-   "lk": 1.437,
-   "hk": 1.236,
-   "sp": 1.826,
-   "_old": {
-    "lp": 97,
-    "hp": 126,
-    "lk": 102,
-    "hk": 110,
-    "sp": 126
-   }
-  },
-  "roman": {
-   "lp": 1.423,
-   "hp": 1.841,
-   "lk": 1.616,
-   "hk": 1.198,
-   "sp": 1.841,
-   "_old": {
-    "lp": 101,
-    "hp": 127,
-    "lk": 118,
-    "hk": 109,
-    "sp": 127
-   }
-  }
- },
- "body": {
-  "abby": [
-   38,
-   34,
-   157
-  ],
-  "alla_s": [
-   40,
-   32,
-   161
-  ],
-  "ally_b": [
-   38,
-   32,
-   157
-  ],
-  "ares": [
-   32,
-   22,
-   137
-  ],
-  "bella": [
-   32,
-   28,
-   139
-  ],
-  "elizabeth": [
-   32,
-   28,
-   123
-  ],
-  "em": [
-   42,
-   36,
-   151
-  ],
-  "esther": [
-   44,
-   36,
-   157
-  ],
-  "esty": [
-   38,
-   30,
-   151
-  ],
-  "faya": [
-   40,
-   36,
-   161
-  ],
-  "gracy": [
-   40,
-   38,
-   151
-  ],
-  "grandma_kb": [
-   40,
-   36,
-   161
-  ],
-  "grandma_st": [
-   40,
-   32,
-   159
-  ],
-  "grandpa": [
-   48,
-   44,
-   171
-  ],
-  "grandpa_st": [
-   42,
-   34,
-   161
-  ],
-  "harper": [
-   30,
-   30,
-   123
-  ],
-  "inna": [
-   40,
-   34,
-   159
-  ],
-  "liliya": [
-   42,
-   28,
-   159
-  ],
-  "mars": [
-   28,
-   22,
-   123
-  ],
-  "matt": [
-   42,
-   34,
-   165
-  ],
-  "nora": [
-   30,
-   22,
-   115
-  ],
-  "paul": [
-   44,
-   36,
-   165
-  ],
-  "phoebe": [
-   38,
-   34,
-   133
-  ],
-  "remi": [
-   18,
-   10,
-   103
-  ],
-  "roman": [
-   42,
-   34,
-   171
-  ],
-  "shiloh": [
-   22,
-   12,
-   101
-  ],
-  "slavic": [
-   42,
-   28,
-   169
-  ],
-  "vasily": [
-   42,
-   38,
-   165
-  ],
-  "yuriy": [
-   44,
-   34,
-   165
-  ]
- },
- "sp_rows": [
-  "roman",
-  "vasily"
- ],
- "fx": {
-  "roman": [
-   "fx/roman_laptop"
-  ]
- }
 }

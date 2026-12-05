@@ -315,10 +315,25 @@ export class Game {
       life: 12, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, single: true, target,
       hits: (e, o) => o === e.target && o.inv <= 0 && Math.abs(o.x - e.x) < e.r + 40 && Math.abs(o.y - p.y - e.y) < 110,
       hitAt: (e, o) => ({ x: e.x + Math.sign(o.x - e.x || e.face) * e.r * 0.6, y: e.y }),
-      onHitSelf: (e) => { e.life = 0; },
+      onHitSelf: (e) => {
+        e.life = 0;
+        if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
+          this.spawn({ kind: "fxbounce", sp: null, team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
+          this.boom(e.x, e.y + 10, ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
+        }
+      },
       update: (e, dt) => {
         if (!e.target || e.target.ko) e.target = this.nearestEnemy(f);
         if (!e.target) { e.life = 0; return; }
+        if (p.ground) {   // a roller: along the floor toward the target (a short skid to turn), hopping up to it when it is airborne and close
+          const ddx = e.target.x - e.x, floorY = GROUND - p.y;
+          e.vx += ((Math.sign(ddx) || e.face) * p.speed - e.vx) * Math.min(1, dt * 3.5);
+          const wantY = Math.abs(ddx) < 300 ? Math.min(floorY, e.target.y - p.y) : floorY;
+          e.vy = clamp((wantY - e.y) * 12, -1600, 1600);
+          if (Math.abs(e.vx) > 60) e.face = Math.sign(e.vx);
+          e.x = clamp(e.x, LEFT - 120, RIGHT + 120);
+          return;
+        }
         // steer: turn the heading toward the target at up to 9 rad/s (a U-turn loops up and over, about 100 px wide)
         const dx = e.target.x - e.x, dy = e.target.y - p.y - e.y, cur = Math.atan2(e.vy, e.vx);
         let da = Math.atan2(dy, dx) - cur; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 2.9) da = -Math.abs(da);
@@ -933,9 +948,9 @@ export class Game {
       case "mistletoe": fx.mistletoe(c, e.x, e.y, 1.3, this.time); break;
       case "eggnog": fx.eggnogWave(c, e.x, e.y, e.face, e.h, this.time); break;
       case "snowman": fx.snowmanBall(c, e.x, e.y, e.r, e.rot); break;
-      case "projectile": {
+      case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
-        if (sh) { c.save(); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
+        if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }
