@@ -4,7 +4,8 @@ import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
 const quietSfx = new Proxy({}, { get: () => () => {} });
-import { fightAtlas, facingRows, attackFrame, drawFightFrame, heightScale, tipOffset, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import { fightAtlas, facingRows, attackFrame, drawFightFrame, heightScale, tipOffset, drawnTipOffset, bodyExtent, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import * as pfx from "./pixelFx.js";
 
 import { HouseBackdrop } from "./stages.js";
 
@@ -37,12 +38,21 @@ const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Body spacing (see NOTES-overlap.md). Grounded fighters keep their centres at least
-// 2 * BODY_HALF = 108 px apart, roughly where guard fists meet. The shortest authored
+// pairGap() apart: the drawn guard fists touching, at most 2 * BODY_HALF = 108 px. The shortest authored
 // normal (light kick, ~113 px with normalImpact's 56 px allowance) still reaches; a test
 // enforces that for every sheet.
 export const BODY_HALF = 54;
 const PUSH_SPEED = 1500;   // max separation per second, so a landing on top eases apart instead of snapping
 const PUSH_AIR = 60;       // a fighter higher than this above the floor passes over the other
+// Drawn bodies touch: a grounded pair rests at the sum of their DRAWN guard extents (front of the guard fists,
+// index.json body), never further apart than 2 * BODY_HALF and never closer than MIN_PAIR. Every normal's gameplay
+// reach is longer than 2 * BODY_HALF, so resting closer never changes who can hit whom (tests/hit-fairness.test.js).
+export const MIN_PAIR = 60;
+export function pairGap(a, b) {
+  const ga = bodyExtent(fightAtlas(a.char)).guard, gb = bodyExtent(fightAtlas(b.char)).guard;
+  return clamp(ga + gb, MIN_PAIR, 2 * BODY_HALF);
+}
+const CRASH_VY = 650;      // landing faster than this kicks up a pixel dust puff
 
 export class Game {
   constructor(canvas, images, hooks = {}) {
@@ -196,20 +206,22 @@ export class Game {
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; this.acted(src); }
-    const px = at ? at.x : target.x, py = at ? at.y : target.y - 120;
+    // Effects sit on the DRAWN body: never above the visible head of a short fighter (the hurtbox itself stays 230 tall for everyone).
+    const vis = bodyExtent(fightAtlas(target.char));
+    const px = at ? at.x : target.x, py = clamp(at ? at.y : target.y - 120, target.y - vis.h * 0.9, target.y - 12);
     if (direction) {
       const until = this.time + (capped || target.hp <= 0 ? HIT_STOP.finish : heavy ? HIT_STOP.heavy : HIT_STOP.light);
       src.hitStopUntil = Math.max(src.hitStopUntil, until);
       target.hitStopUntil = Math.max(target.hitStopUntil, until);
     }
-    this.parts.push({ type: "spark", x: px, y: py, t: 0, life: direction ? (heavy ? 0.19 : 0.12) : (heavy ? 0.3 : 0.2), big: heavy, direction });
     const finisher = capped || target.hp <= 0;
-    this.parts.push({ type: "burst", x: px, y: py, t: 0, life: heavy || finisher ? 0.24 : 0.15, big: heavy || finisher, dir: direction || Math.sign(kbx) || 1, rot: rand(0, 6) });
+    // Small pixel burst, stretched just enough to span any gap between the drawn limb and the drawn body (at.cover).
+    this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: heavy || finisher ? 0.22 : 0.15, big: heavy || finisher, dir: direction || Math.sign(kbx) || 1, cover: at?.cover || 0 });
     if (heavy || finisher) this.impact = Math.max(this.impact, finisher ? 0.08 : 0.05);
-    const count = direction ? (heavy ? 7 : 3) : (heavy ? 12 : 6);
+    const count = direction ? (heavy ? 3 : 1) : (heavy ? 6 : 3);
     for (let i = 0; i < count; i++) {
-      this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 520) : rand(-500, 500),
-        vy: rand(-600, 100), t: 0, life: direction ? rand(0.16, 0.34) : rand(0.4, 0.8), r: rand(6, 12), rot: rand(0, 6) });
+      this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 420) : rand(-400, 400),
+        vy: rand(-500, 60), t: 0, life: direction ? rand(0.14, 0.28) : rand(0.3, 0.6), r: rand(4, 8), rot: rand(0, 6) });
     }
     if (combo.n >= 2) {
       if (src && combo.n > (src.bestCombo || 0)) src.bestCombo = combo.n;
@@ -220,7 +232,7 @@ export class Game {
       this.hooks.onCombo?.(src?.dummy ? null : src?.pid, combo.n, combo.dmg, target.dummy ? null : target.pid);
       if (combo.n >= 3) this.shake = Math.max(this.shake, 5 + combo.n);
     }
-    if (capped) this.parts.push({ type: "ring", x: px, y: py, t: 0, life: 0.35 });
+    if (capped) this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: 0.3, big: true, dir: direction || 1, cover: (at?.cover || 0) + 20 });
     if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     this.sfx.hit(heavy || dmg >= 9, dmg);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
@@ -245,15 +257,25 @@ export class Game {
     if (!row || !strike) return null;
     const tip = row.frames[attackFrame(row.frames.length, strike, attack.m, attack.t, row.ms)]?.tip;
     if (!tip) return null;
-    const o = tipOffset(atlas, f.face, attack.move, tip);
-    return { x: f.x + o.x, y: f.y + o.y };
+    const o = tipOffset(atlas, f.face, attack.move, tip), d = drawnTipOffset(atlas, tip);
+    return { x: f.x + o.x, y: f.y + o.y, drawX: f.x + d.x, drawY: f.y + d.y };
   }
 
   normalImpact(f, target, attack, fallbackY, tip = this.strikeTip(f, attack)) {
     if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
     // The extended limb also connects at close range. Allow eight stage pixels at its leading edge.
+    // Hit/miss is decided only by the gameplay tip against the size-blind hurtbox above.
     if ((target.x - tip.x) * f.face > 48 + 8 || tip.y < target.y - 230 - 8 || tip.y > target.y + 8) return null;
-    return { x: clamp(tip.x, target.x - 48, target.x + 48), y: clamp(tip.y, target.y - 230, target.y) };
+    return this.contactPoint(f, target, tip);
+  }
+
+  // Where a connected normal is SHOWN: on the drawn fist/foot if it reaches the target's drawn body, otherwise halfway
+  // between the two with `cover` = half the gap, so the pixel burst bridges it. Visual only; never decides a hit.
+  contactPoint(f, target, tip) {
+    const fx = tip.drawX ?? tip.x, fy = tip.drawY ?? tip.y, vis = bodyExtent(fightAtlas(target.char));
+    const edge = target.x - f.face * vis.chest, gap = (edge - fx) * f.face;
+    const x = gap > 0 ? (fx + edge) / 2 : f.face > 0 ? Math.min(fx, target.x) : Math.max(fx, target.x);
+    return { x, y: clamp(fy, target.y - vis.h * 0.9, target.y - 12), cover: gap > 0 ? gap / 2 + 6 : 0 };
   }
 
   spawn(e) { e.t = 0; e.hit = e.hit || new Set(); this.ents.push(e); return e; }
@@ -452,8 +474,12 @@ export class Game {
       if (f.stun > 0) f.stun -= dt;
       if (f.combo && f.stun <= 0 && f.y >= GROUND - 1) f.combo = null;
       if (!(f.mode && f.mode.type === "rodeo")) f.vy += 3200 * dt;
+      const airborne = f.y < GROUND - 1;
       f.x += f.vx * dt; f.y += f.vy * dt;
-      if (f.y >= GROUND) { f.y = GROUND; f.vy = 0; }
+      if (f.y >= GROUND) {
+        if (airborne && f.vy > CRASH_VY) this.landPuff(f);
+        f.y = GROUND; f.vy = 0;
+      }
       if (f.x < LEFT || f.x > RIGHT) {
         const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && Math.abs(f.vx) > 480;
         f.x = side > 0 ? LEFT : RIGHT;
@@ -521,7 +547,7 @@ export class Game {
     const live = this.fighters.filter((f) => !f.ko && !f.mode && f.y >= GROUND - PUSH_AIR);
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], dx = b.x - a.x;
-      const overlap = 2 * BODY_HALF - Math.abs(dx);
+      const overlap = pairGap(a, b) - Math.abs(dx);
       if (overlap <= 0) continue;
       const side = Math.sign(dx) || a.face || 1;           // b ends up on this side of a
       let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
@@ -542,7 +568,7 @@ export class Game {
       // A 1-D chain in last tick's left-to-right order; alternate sweeps converge fast.
       const row = live.slice().sort((p, q) => p.sepX - q.sepX);
       const hold = (a, b) => {
-        const was = b.sepX - a.sepX, need = was >= 2 * BODY_HALF - 2 ? 2 * BODY_HALF : was;
+        const gap = pairGap(a, b), was = b.sepX - a.sepX, need = was >= gap - 2 ? gap : was;
         const overlap = need - (b.x - a.x);
         if (overlap <= 0.01) return false;
         let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
@@ -586,6 +612,13 @@ export class Game {
       if (e.x < -400 || e.x > W + 400) e.life = 0;
     }
     this.ents = this.ents.filter((e) => e.t < e.life);
+  }
+
+  // A small pixel dust puff where a fighter lands: bigger and with a little shake for a knockdown or KO crash.
+  landPuff(f) {
+    const crash = f.ko || f.stun > 0, s = crash ? 1.25 : 0.8, w = bodyExtent(fightAtlas(f.char)).chest;
+    for (const side of [-1, 1]) this.parts.push({ type: "puff", x: f.x + side * w * 0.8, y: GROUND, vx: side * (crash ? 140 : 80), vy: -20, nograv: true, t: 0, life: crash ? 0.42 : 0.3, s });
+    if (crash) { this.parts.push({ type: "puff", x: f.x, y: GROUND, vx: 0, vy: -30, nograv: true, t: 0, life: 0.45, s: 1.5 }); this.shake = Math.max(this.shake, 6); }
   }
 
   dust(x, y, dir, n = 1, wall = false) {
@@ -665,7 +698,8 @@ export class Game {
     if (f.anim === "jump") frame = jumpCel(f);
     const w = CELL_W * SCALE, h = CELL_H * SCALE;
     // shadow
-    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, 70 * (1 - (GROUND - f.y) / 1200), 14, 0, 0, Math.PI * 2); c.fill();
+    const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * heightScale(fightAtlas(f.char))) : 70;
+    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, shadowW * (1 - (GROUND - f.y) / 1200), 14 * shadowW / 70, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
     const showingSpecial = f.cast || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
@@ -807,9 +841,9 @@ export class Game {
     const c = this.ctx;
     for (const p of this.parts) {
       const k = p.t / p.life;
-      if (p.type === "spark") fx.hitSpark(c, p.x, p.y, k, p.big, p.direction);
-      else if (p.type === "burst") this.drawBurst(p, k);
-      else if (p.type === "dust") { c.save(); c.globalAlpha = (1 - k) * 0.75; c.fillStyle = k < 0.3 ? "#ffffff" : "#d8e6ff"; const r = p.r * (0.6 + k); c.fillRect(Math.round(p.x - r / 2), Math.round(p.y - r / 2), Math.round(r), Math.round(r)); c.restore(); }
+      if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover);
+      else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s);
+      else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24);
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }
@@ -826,28 +860,6 @@ export class Game {
       c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.color || "#ffd23f"; c.fillText(p.text, 0, 0);
       c.restore();
     }
-  }
-
-  // Chunky impact star: white core, gold rim, speed lines along the hit direction.
-  drawBurst(p, k) {
-    const c = this.ctx, R = (p.big ? 150 : 92) * (k < 0.25 ? 0.5 + k * 2 : 1 - (k - 0.25) * 0.5), spikes = p.big ? 12 : 9;
-    c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
-    c.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
-    const star = (r1, r2, col) => {
-      c.beginPath();
-      for (let i = 0; i < spikes * 2; i++) { const a = (i / (spikes * 2)) * Math.PI * 2, r = i % 2 ? r2 : r1 * (0.85 + ((i * 7) % 5) * 0.06); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      c.closePath(); c.fillStyle = col; c.fill();
-    };
-    star(R, R * 0.42, p.big ? "#ff8a1f" : "#ffd23f");
-    star(R * 0.72, R * 0.3, "#ffe680");
-    star(R * 0.46, R * 0.2, "#ffffff");
-    c.rotate(-p.rot);
-    c.strokeStyle = "#fff"; c.lineWidth = p.big ? 7 : 5;
-    for (let i = 0; i < (p.big ? 7 : 4); i++) {
-      const a = (i - 3) * 0.32 + (p.dir < 0 ? Math.PI : 0), r0 = R * (0.8 + k), r1 = r0 + (p.big ? 90 : 50) * (1 - k);
-      c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); c.stroke();
-    }
-    c.restore();
   }
 
   drawHud() {

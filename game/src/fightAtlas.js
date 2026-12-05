@@ -42,7 +42,7 @@ export async function preloadFightAtlas(id) {
   }
   const atlas = await sheets.get(stem);
   const height = Number(index.heights?.scale?.[id]) || 1, reach = index.reach?.[id];
-  if (atlas) atlases.set(id, { ...atlas, height, reach, smooth: true });
+  if (atlas) atlases.set(id, { ...atlas, height, reach, body: index.body?.[id], smooth: true });
   return !!atlas;
 }
 
@@ -87,6 +87,21 @@ export function fighterScale(atlas) { return FIGHT_SCALE * heightScale(atlas); }
 export function tipOffset(atlas, face, move, tip) {
   const [px, py] = atlas.meta.pivot;
   return { x: (tip[0] - px) * FIGHT_SCALE * (atlas.reach?.[move] || 1), y: (tip[1] - py) * fighterScale(atlas) };
+}
+
+/** where a strike tip is DRAWN (stage offset from the feet pivot, height-scaled like the sprite). Gameplay keeps tipOffset;
+ *  this is only for placing the impact burst on the visible fist / foot. */
+export function drawnTipOffset(atlas, tip) {
+  const [px, py] = atlas.meta.pivot, s = fighterScale(atlas);
+  return { x: (tip[0] - px) * s, y: (tip[1] - py) * s };
+}
+
+/** visible body extents on stage (index.json body[id] x draw scale): guard = front of the guard fists, chest = front of the
+ *  body, h = standing height. Drawing / push contact only; hit detection never looks at it (the hurtbox is size-blind). */
+export const DEFAULT_BODY = { guard: 54, chest: 40, h: 230 };
+export function bodyExtent(atlas) {
+  const b = atlas?.body; if (!b) return DEFAULT_BODY;
+  const s = fighterScale(atlas); return { guard: b[0] * s, chest: b[1] * s, h: b[2] * s };
 }
 
 /** draw frame i of row `row` with feet pivot at the current origin; face = +1 / -1. */
