@@ -24,7 +24,14 @@ export const RUSHES = {
     burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"] },
   // Em (FGDF-26): a cute ballerina twirl, frying pan in one hand and rolling pin in the other; CLANG with flour and sparkles
   pan: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 460, stun: 0.6, hover: 18, spinFps: 13, bursts: 4, pushBack: 240, maxT: 6,
-    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "CLANG!", popColor: "#ff7ae0" },
+    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "CLANG!", popColor: "#ff7ae0", trail: "heart" },
+  // Esty (FGDF-27): a glam slide with an oversized cartoon syringe out in front; sparkle burst, then a one-knee landing and stand-up
+  // (sp row: 3-5 the slide loop, 6 the knee, 7 standing up)
+  syringe: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
+    burst: ["#ffffff", "#ff9ad5", "#ffd23f", "#c8f0ff"], pop: "SPARKLE!", popColor: "#ff7ae0", trail: "sparkle" },
+  // Mars (FGDF-28): grows a lightning-bolt tail and spins in an electric hurricane kick; lightning burst at the contact
+  thunder: { dmg: 16, startup: 0.5, recover: 0.45, kb: 760, up: 460, stun: 0.6, hover: 22, spinFps: 15, bursts: 4, pushBack: 250, maxT: 6,
+    burst: ["#fff7a0", "#ffd23f", "#ffffff", "#8fe3ff"], pop: "ZAP!", popColor: "#ffd23f", trail: "zap" },
 };
 
 export const PROJECTILES = {
@@ -69,7 +76,8 @@ export const CHARACTERS = {
   esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
   abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
   gracy: C("gracy", "Gracie", { title: "Giggle Gust", special: "Jingle Bell Giggle Gust", desc: "Laughs so hard a jingle-bell hurricane blasts everyone clear off their feet. Hee hee!", families: ["stasyuk"] }),
-  esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Tangled Tinsel Zap", desc: "A ball of tangled tinsel sparks up and chain-zaps up to three rivals in a row.", families: ["stasyuk"] }),
+  esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Booster Shot Slide", desc: "Pulls out a giant cartoon syringe and glam-slides across the yard, syringe first, then strikes a pose on one knee.", specialFx: "rush", families: ["stasyuk"],
+    rush: RUSHES.syringe }),
   roman: C("roman", "Roman", { title: "Coming Soon", special: "Laptop Hadouken", desc: "Pulls out a half-open laptop and hurls it across the yard like a fireball.", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.laptop }),
   slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hoodie Havoc", desc: "The hoodie strings whip around like a festive flail, then a gift box pops out of the pocket.", specialFx: "present", families: ["stasyuk"] }),

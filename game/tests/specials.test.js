@@ -101,7 +101,7 @@ test("rule: a rival already in the air as it passes is missed (no tracking upwar
 });
 
 test("rule: in a 2v2 it hits the first grounded rival in its path, once", () => {
-  for (const id of ["roman", "vasily", "em", "esther", "abby", "mars"]) {
+  for (const id of ["roman", "vasily", "em", "esty", "mars", "esther", "abby", "grandpa"]) {
     const g = new Game({ getContext: () => ({}) }, {});
     g.startRound([["a", "roman", 0], ["c", "slavic", 0], ["b", "remi", 1], ["d", "paul", 1]].map(([pid, char, team]) => ({ pid, name: pid, char: pid === "a" ? id : char, team })));
     g.phase = "fight";
@@ -189,3 +189,22 @@ test("Matt's Timber Tumble: the log rolls along the floor (never up), knocks a g
   assert.equal(hits, 1); assert.equal(b.hp, 100 - L.dmg);
   assert.ok(broke, "the log breaks away"); assert.ok(b.stun > 0 || b.y < GROUND - 1, "knocked down");
 });
+
+const Y = BY_ID.esty.rush;
+test("Esty's Booster Shot Slide: a low slide, syringe first, sparkle burst at the rival, then the one-knee landing and standing up", () => {
+  assert.equal(BY_ID.esty.specialFx, "rush"); assert.equal(Y.dmg, 16); assert.equal(Y.hover, 0, "on the floor");
+  const { g, a, b } = duel("esty", "remi", [400, 1500]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < 400 && b.hp === 100; i++) g.step(T);
+  assert.equal(b.hp, 100 - Y.dmg); assert.ok(g.pops.some((p) => p.text === "SPARKLE!"));
+  const sparks = g.parts.filter((q) => q.type === "crumb" && Y.burst.includes(q.c));
+  assert.ok(sparks.length >= 8 && sparks.every((q) => Math.abs(q.x - b.x) < 200), "sparkle burst at the rival");
+  // sp row: slide loop 3-5, then the knee (6) and standing up (7) across the recovery
+  const rows = { sp: { frames: Array(8).fill({}) } }, fakeAt = { meta: { strike: { sp: [3, 5] }, directions: { right: rows, left: rows } } };
+  const slide = { ...a, spPoseT: 0, spLand: false, mode: { type: "rush", t: 0, cfg: Y } };
+  const seen = new Set(); for (let t = 0; t < 1; t += 1 / 30) { slide.mode.t = t; seen.add(g.atlasPick(slide, fakeAt)[1]); }
+  assert.deepEqual([...seen].sort(), [3, 4, 5]);
+  const land = []; for (let i = 0; i < 60 && g.recovering(a); i++) { land.push(g.atlasPick(a, fakeAt)[1]); g.step(T); }
+  assert.ok(land.includes(6) && land.includes(7) && land.indexOf(6) < land.indexOf(7), `knee then stand (${[...new Set(land)]})`);
+});
+

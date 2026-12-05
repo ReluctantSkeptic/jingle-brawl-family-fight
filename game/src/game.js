@@ -21,7 +21,7 @@ const SPECIAL_RELEASE = 0.54;
 // stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
 export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5 };
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
-// dmg (laptop 16, log 16, venik 16, pan 16). Balance comes later (t139u).
+// dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
@@ -426,6 +426,12 @@ export class Game {
     const o = this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
+    if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
+      const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
+      if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
+      else if (p.trail === "zap") this.parts.push({ type: "bolt", x1: x, y1: y, x2: x - dir * rand(40, 110), y2: y + rand(-50, 50), t: 0, life: 0.12 });
+      else this.parts.push({ type: "flake", x, y, vx: -dir * rand(80, 220), vy: rand(-120, -20), t: 0, life: 0.5, r: rand(5, 9), rot: 0, gold: true });
+    }
     const end = () => {
       f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
       f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true;
@@ -792,7 +798,7 @@ export class Game {
     const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * rankScale(fightAtlas(f.char))) : 70;
     c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, shadowW * (1 - (GROUND - f.y) / 1200), 14 * shadowW / 70, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
-    const showingSpecial = f.cast || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
+    const showingSpecial = f.cast || f.spPoseT > 0 || !!f.mode?.rule || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
     const at = held ? held.atlas : f.char && fightAtlas(f.char);
     if (at) { this.drawFighterAtlas(f, at, held?.name); return; }
