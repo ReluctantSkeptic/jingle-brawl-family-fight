@@ -101,11 +101,10 @@ export function attackFrame(n, strike, m, t, ms) {
   return Math.min(n - 1, s1 + 1 + Math.floor(r * rem));
 }
 
-// Draw-time resampling. Height tiers draw kids below 1:1 (about 0.7-1.0 source px per stage px) and adults above it (1.2-1.4),
-// and nearest-neighbour upscaling by a non-integer factor doubles some source pixels and not others, which reads as coarse blocks.
-// So HD sheets drawn above 1:1 are resampled with high-quality smoothing; kids (downscale) keep the crisp nearest look they had.
-// Ares/Vasily are authored pixel art and the Pixel-mode copies are intentionally pixelated: both stay nearest-neighbour.
-const NATIVE_PIXEL_IDS = new Set(["ares", "vasily"]);
+// Draw-time resampling (Dec 4, Yuriy picked the soft look): every HD sheet is drawn with high-quality smoothing at any scale,
+// kids (below 1:1) and adults (above 1:1) alike, so the whole roster has the same soft finish. Ares (locked authored pixel
+// art) and the Pixel-mode copies (intentionally pixelated) stay nearest-neighbour.
+const NATIVE_PIXEL_IDS = new Set(["ares"]);
 
 /** the fighter's height-ranking scale (1 when the index has none) and its full stage draw scale */
 export function heightScale(atlas) { return atlas?.height || 1; }
@@ -124,7 +123,7 @@ export function drawFightFrame(c, atlas, row, i, face, scale = fighterScale(atla
   const fr = r.frames[Math.max(0, Math.min(r.frames.length - 1, i))];
   const [px, py] = atlas.meta.pivot;
   c.save();
-  c.imageSmoothingEnabled = !!atlas.smooth && scale > 1;
+  c.imageSmoothingEnabled = !!atlas.smooth;
   if (c.imageSmoothingEnabled) c.imageSmoothingQuality = "high";
   c.drawImage(atlas.img, fr.x, fr.y, fr.w, fr.h, Math.round((fr.ox - px) * scale), Math.round((fr.oy - py) * scale), Math.round(fr.w * scale), Math.round(fr.h * scale));
   c.restore();
