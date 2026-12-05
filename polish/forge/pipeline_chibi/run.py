@@ -114,6 +114,9 @@ def step_ih(i, root):
         if p.get("hair_ref"):
             shutil.copy(FORGE / p["hair_ref"].replace("polish/forge/", ""), d / "hair.png"); refs.append(d / "hair.png")
             rt += "\n- Reference 4 (hair.png) is a real photo crop of this person's hair, for the HAIRSTYLE ONLY (length, volume, hairline and shape of the cut). Use nothing else from the photo."
+        if p.get("style_ref"):   # (Dec 5, t150u) a sibling's approved chibi sheet as the STYLE target (face rendering, eyes, proportions, shading), never identity
+            shutil.copy(FORGE / p["style_ref"].replace("polish/forge/", ""), d / "style_ref.png"); refs.append(d / "style_ref.png")
+            rt += f"\n- Reference {len(refs)} (style_ref.png) " + p.get("style_ref_note", "is the approved chibi sprite of a related character: match its drawing style only (face rendering, eye size and shape, proportions, shading); do NOT copy its face, hair or clothes.")
         for f in ("sheet_raw.png",):
             if (d / f).exists(): (d / f).rename(d / f"sheet_raw_prev{int(time.time())}.png")
         (d / "prompt.txt").write_text(prompt(i, "ih", rt), encoding="utf-8"); res = luna(d, refs)
