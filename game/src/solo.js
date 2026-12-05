@@ -877,7 +877,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       if (cpu.atk || cpu.stun > 0 || cpu.mode || cpu.cast) { if (cpu.stun > 0) game.releaseInput(pid); return; }
       if (cpu.meter >= 100 && L.special && this.specialCheck <= 0) {
         this.specialCheck = 1;
-        if (Math.random() < L.special && dist < (BY_ID[cpu.char]?.projectile ? 1500 : 900)) { game.releaseInput(pid); game.aim(cpu, side); game.attack(pid, 'sp', side); return; }
+        if (Math.random() < L.special && dist < (BY_ID[cpu.char]?.projectile || BY_ID[cpu.char]?.rush ? 1500 : 900)) { game.releaseInput(pid); game.aim(cpu, side); game.attack(pid, 'sp', side); return; }
       }
       const go = dist > this.want;
       game.setInput(pid, { l: go && dx < 0, r: go && dx > 0 });

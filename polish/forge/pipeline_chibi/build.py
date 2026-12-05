@@ -41,14 +41,31 @@ src = src.replace('root = Path(f"rebuild/{a.id}")', 'root = Path(a.root) / a.id'
 src = src.replace("atlas, pl = pack(cells);", "cells = CHIBI(cells); atlas, pl = pack(cells);", 1)
 # dedicated special row (Dec 5, FGDF-22): if <root>/<id>/sp/sheet_raw.png exists (2x3 throw sheet), the sp row is those 6 frames
 # (scaled/aligned like every other row) instead of sp = hp 0,2,3,4,6,7, sp_repoint.py is skipped and strike.sp = SP_STRIKE (release..end)
-src = src.replace('"lk": (2, 4)}', '"lk": (2, 4), "sp": (2, 3)}', 1)
-src = src.replace('"run": ("run", range(8))}', '"run": ("run", range(8)), "sp": ("sp", range(6))}', 1)
+import json; _ID = sys.argv[1]; _RUSH = json.loads((P / "people.json").read_text(encoding="utf-8")).get(_ID, {}).get("sp_kind") == "rush"   # rush: 8-frame sp (2x4), strike = spin loop 3-6
+SP_GRID, SP_N, SP_STRK = ((2, 4), 8, [3, 6]) if _RUSH else ((2, 3), 6, [4, 5])
+def DESPECK(c, near=12):
+    """dedicated sp cells: drop stray bits cut in from a neighbouring generator cell (small pieces far from the figure);
+    small pieces next to it (a sparkle, a leaf) stay"""
+    import numpy as np; from scipy import ndimage as ndi; from PIL import Image
+    a = np.asarray(c).copy(); al = a[..., 3] > 0; lab, n = ndi.label(al, structure=np.ones((3, 3), bool))
+    if n <= 1: return c
+    sizes = ndi.sum(al, lab, range(1, n + 1)); main = 1 + int(np.argmax(sizes)); ys, xs = np.nonzero(lab == main)
+    x0, x1, y0, y1 = xs.min() - near, xs.max() + near, ys.min() - near, ys.max() + near
+    for k in range(1, n + 1):
+        if k == main or sizes[k - 1] >= 0.08 * sizes.max(): continue
+        ky, kx = np.nonzero(lab == k)
+        if kx.max() < x0 or kx.min() > x1 or ky.max() < y0 or ky.min() > y1: a[lab == k, 3] = 0
+    return Image.fromarray(a)
+src = src.replace("    cells = {}" + chr(10) + "    for row in ROWS:", "    if 'sp' in src: new['sp'] = [DESPECK(c) for c in new['sp']]" + chr(10) + "    cells = {}" + chr(10) + "    for row in ROWS:", 1)
+src = src.replace('assert len(new[row]) == len(m["directions"]["right"][row]["frames"]), (row, len(new[row]))', 'assert len(new[row]) == len(m["directions"]["right"][row]["frames"]) or row == "sp", (row, len(new[row]))', 1)   # rush sp row: 8 frames
+src = src.replace('"lk": (2, 4)}', '"lk": (2, 4), "sp": %r}' % (SP_GRID,), 1)
+src = src.replace('"run": ("run", range(8))}', '"run": ("run", range(8)), "sp": ("sp", range(%d))}' % SP_N, 1)
 src = src.replace('for row in ["hit", "jump", "wave", "fail", "lp", "hp", "lk", "hk", "run"]:', 'for row in ["hit", "jump", "wave", "fail", "lp", "hp", "lk", "hk", "run"] + (["sp"] if "sp" in src else []):', 1)
 src = src.replace('    new["sp"] = [new["hp"][j].copy() for j in (0, 2, 3, 4, 6, 7)]', '    if "sp" not in new: new["sp"] = [new["hp"][j].copy() for j in (0, 2, 3, 4, 6, 7)]', 1)
 src = src.replace('meta = {k: v for k, v in m.items() if k not in ("directions", "norm")};', 'meta = {k: v for k, v in m.items() if k not in ("directions", "norm")}; meta["strike"] = {**meta["strike"], "sp": SP_STRIKE} if "sp" in src else meta["strike"];', 1)
 src = src.replace('    subprocess.run([sys.executable, str(Path(__file__).with_name("sp_repoint.py")), str(out)], check=True, capture_output=True)',
                   '    if "sp" not in src: subprocess.run([sys.executable, str(Path(__file__).with_name("sp_repoint.py")), str(out)], check=True, capture_output=True)\n    else: SAVE_LOSSLESS(out)', 1)
-assert src.count('"sp": (2, 3)') == 1 and src.count('["sp"] if "sp" in src') == 1 and "SP_STRIKE" in src and "SAVE_LOSSLESS" in src
+assert src.count('"sp": %r' % (SP_GRID,)) == 1 and src.count('["sp"] if "sp" in src') == 1 and "SP_STRIKE" in src and "SAVE_LOSSLESS" in src
 src = src.replace('atlas.save(str(out) + ".webp", "WEBP", quality=90, method=6)', 'atlas.save(str(out) + ".webp", "WEBP", lossless=True, method=6)', 1)   # lossy WebP would break the 2x grid and palette
 src = src.replace("TARGET_H, RUN_K, IDLE_CX, FOOT = 170,", "TARGET_H, RUN_K, IDLE_CX, FOOT = BAKED_H,", 1)
 assert src.count("CHIBI(") == 1 and "= BAKED_H," in src and "a.root" in src and "lossless=True" in src
@@ -58,7 +75,7 @@ assert Path(sys.argv[sys.argv.index("--out") + 1]).parent.name == "pixel", "--ou
 import json, statistics
 code = compile(src, str(FORGE / "build_full.py"), "exec"); want = target_px(sys.argv[1]); ask = want; outp = Path(sys.argv[sys.argv.index("--out") + 1])
 for k in range(4):
-    exec(code, {"__name__": "__main__", "__file__": str(FORGE / "build_full.py"), "CHIBI": chibi, "BAKED_H": ask, "SP_STRIKE": [4, 5], "SAVE_LOSSLESS": lambda out: None})
+    exec(code, {"__name__": "__main__", "__file__": str(FORGE / "build_full.py"), "CHIBI": chibi, "BAKED_H": ask, "SP_STRIKE": SP_STRK, "DESPECK": DESPECK, "SAVE_LOSSLESS": lambda out: None})
     m = json.loads(Path(str(outp) + ".json").read_text(encoding="utf-8")); got = statistics.median(m["pivot"][1] + 1 - f["oy"] for f in m["directions"]["right"]["idle"]["frames"])
     print(json.dumps({"baked_target": round(want, 1), "asked": round(ask, 1), "built_median": got}))
     if abs(got - want) <= 1: break

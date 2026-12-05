@@ -71,3 +71,10 @@ These stay on the PC and are not committed:
   `build <dir> game/public/img/duel/fx/<name> --w 76` (2x grid + outline, right-facing strip); list it in index.json `fx[id]`.
 - Game config: roster.js PROJECTILES (speed, dmg, kb, up, stun, startup, recover, spawnX, y, r, fps) + `specialFx: "projectile"`.
 - In-game frames/GIF/MP4: `py pipeline_chibi/special_shots.py http://127.0.0.1:8799 <out> --id <id>` (wrangler dev on 8799).
+
+## Rush specials + guaranteed hits (Dec 5, FGDF-22/23)
+- people.json `"sp_kind": "rush"` + `sp_prop`: run.py draws an 8-frame sp row (0 guard, 1 prop appears, 2 wind-up, 3-6 spin loop, 7 landing);
+  build.py builds it 2x4 with strike.sp = [3, 6] and drops stray neighbour-cell bits (DESPECK). List the id in index.json `sp_rows`.
+- Game: roster.js RUSHES (dmg, speed, startup, recover, kb/up/stun, hover, spinFps, bursts, pushBack) + `specialFx: "rush"`.
+- Every special is a guaranteed hit (game.js SPECIAL_HIT / specialHit): target locked at the wind-up; a homing star tops up if the special's own effects miss.
+- special_shots.py: `--jump` (rival keeps jumping), `--n` frames; key stills 1_startup / 2_release / 3_mid / 4_hit.

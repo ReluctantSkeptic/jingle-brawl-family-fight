@@ -15,6 +15,13 @@ const PLACEHOLDER = "placeholder";
 // has a dedicated sp row in its duel sheet (index.json sp_rows) and a projectile strip (index.json fx, polish/forge/pipeline_chibi/projectile.py).
 // Timing: startup = the special wind-up (untouchable, rooted), released on the sp row's strike frame; recover = locked after the
 // release (punishable). One live projectile per fighter. Balance is matched to the other single-hit specials (Esther 18, Elizabeth 16, present 14).
+// Rush specials (Dec 5, FGDF-23): the fighter himself travels toward his target (tracking it, airborne too) in a spin loop until
+// he connects once (dmg), then a hit burst (visual multi-hit, one damage event), push-back and a locked recovery with the landing frame.
+// The sp row is 8 frames: 0-2 startup (the wind-up), strike.sp = the spin loop, then the landing frame(s).
+export const RUSHES = {
+  venik: { dmg: 17, speed: 820, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6 },
+};
+
 export const PROJECTILES = {
   laptop: { sheet: "fx/roman_laptop", speed: 900, dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 100, r: 48, fps: 12 },
 };
@@ -28,6 +35,7 @@ function C(id, name, opts) {
     desc: opts.desc,
     specialFx: opts.specialFx || id,
     projectile: opts.projectile || null,
+    rush: opts.rush || null,
     hobby: opts.hobby ?? null,
     families: opts.families,
     art: opts.art || FULL,
@@ -47,7 +55,8 @@ export const CHARACTERS = {
   // Stasyuk-only
   grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", families: ["stasyuk"] }),
   grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", families: ["stasyuk"] }),
-  vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Gingerbread Brigade", desc: "Sends a marching band of gingerbread soldiers that crumble into crunchy explosions.", families: ["stasyuk"] }),
+  vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls across the yard in a spinning kick, sauna venik first, until it lands.", specialFx: "rush", families: ["stasyuk"],
+    rush: RUSHES.venik }),
   ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
   esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
   abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),

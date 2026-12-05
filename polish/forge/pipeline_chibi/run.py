@@ -45,7 +45,20 @@ SP_THROW = [GUARD, "special: a PROP appears with a tiny sparkle, held open in fr
             "special: wind-up: the open PROP pulled back beside the rear hip with both hands (lid and keyboard deck both visible), torso twisted back, front foot planted",
             "special: release (hadouken push): both arms thrust straight forward to the right at chest height, palms open; the PROP has LEFT his hands, draw NO prop in this pose",
             "special: follow-through: arms still forward but relaxing, EMPTY hands (no prop), weight on the front leg"]
-SHEETS["sp"] = ("6", 2, 3, SP_THROW)   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
+SHEETS["sp"] = ("6", 2, 3, SP_THROW)
+# rush specials (Dec 5, FGDF-23: Vasily's venik hurricane kick): people.json "sp_kind": "rush" -> an 8-frame sp row
+# (0 guard, 1 prop appears, 2 wind-up | 3-6 spin loop | 7 landing); build.py: strike.sp = [3, 6] = the loop
+SPIN = ("special: HURRICANE SPIN KICK like Street Fighter's tatsumaki, his whole body OFF the ground (both feet clearly above the ground line), upright torso, "
+        "one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the PROP held out at arm's length in one hand; ")
+SP_RUSH = [GUARD, "special: a PROP appears with a tiny sparkle in his REAR hand, held up by its tied handle, the green leafy bundle clearly visible; still in fighting guard",
+           "special: wind-up: knees deeply bent in a crouch, torso twisted back, the PROP raised high behind him, about to leap into a spin",
+           SPIN + "spin phase 1 of 4: facing the viewer, the kicking leg straight out to the RIGHT, the PROP held out to the LEFT",
+           SPIN + "spin phase 2 of 4: turned a quarter, the kicking leg pointing toward the viewer (foreshortened), the PROP swinging out to the RIGHT behind him",
+           SPIN + "spin phase 3 of 4: seen from the back, the kicking leg straight out to the LEFT, the PROP held out to the RIGHT",
+           SPIN + "spin phase 4 of 4: turned a quarter more, the kicking leg pointing away from the viewer, the PROP swinging toward the viewer on the LEFT",
+           "special: landing: both feet back on the ground line, knees bent absorbing the landing, the PROP lowered in his rear hand at his side"]
+def spec(i, sh):
+    return ("8", 2, 4, SP_RUSH) if sh == "sp" and i and PEOPLE.get(i, {}).get("sp_kind") == "rush" else SHEETS[sh]   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
 KIT_IDS = json.loads((P / "kit/exemplars.json").read_text(encoding="utf-8")); KIT_IDS = KIT_IDS["kids"] + KIT_IDS["adults"]
 KIT_DESC = ("is the STYLE KIT: fourteen existing game characters (children, and on the right of the bottom row adults), used for STYLE only. "
             "Take ONLY their drawing style from them: the chibi proportions of the matching age, the pixel size and crisp pixel edges, the dark outline, the hard-edged pixel shading, the eye style, and the three-quarter fighting stance. "
@@ -57,7 +70,7 @@ def kit_desc(i):
     """the style kit never gives identity; a kit figure that IS this fighter (own Nov 30 sprite) is named so it is not read as a stranger"""
     return KIT_DESC + (" (One kit figure is this character's own older sprite; the identity still comes ONLY from the identity facts and portrait.)" if i in KIT_IDS else " NONE of them is this character.")
 def prompt(i, sheet, refs_text):
-    p = PEOPLE[i]; g = GROUPS[p["group"]]; guide, r, c, poses = SHEETS[sheet]
+    p = PEOPLE[i]; g = GROUPS[p["group"]]; guide, r, c, poses = spec(i, sheet)
     lay = (P / f"kit/layout{guide}.txt").read_text(encoding="utf-8")
     poses = [x.replace("KICKH", "chest" if p["group"] == "elder" else "head").replace("PROP", p.get("sp_prop", "PROP")) for x in poses]
     t = T if sheet != "run" else T.replace("cell 0 is the plain guard stance at full scale.", "every cell is a running pose at full scale (no guard cell).")
@@ -68,8 +81,8 @@ def luna(d, refs):
         (d / "prompt_retry.txt").write_text((d / "prompt.txt").read_text(encoding="utf-8").replace("Art direction for one game sprite sheet", "Please draw one game sprite sheet image, following this art direction for a sprite sheet", 1), encoding="utf-8")
         subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt_retry.txt"), *map(str, refs)], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=FORGE)
     return {"dir": str(d), "ok": (d / "sheet_raw.png").exists(), "sec": round(time.time() - t)}
-def proc(d, sheet):
-    _, r, c, _ = SHEETS[sheet]
+def proc(d, sheet, i=None):
+    _, r, c, _ = spec(i, sheet)
     if (d / "processed").exists(): shutil.rmtree(d / "processed")
     subprocess.run([sys.executable, GEN, "process", "--input", str(d / "sheet_raw.png"), "--target", "player", "--mode", "player_walk" if sheet == "run" else "player_actions", "--output-dir", str(d / "processed"), "--key", "magenta", "--key-quality", "soft",
                     "--rows", str(r), "--cols", str(c), "--cell-size", "384", "--fit-scale", "0.85", "--scale-strategy", "registered", "--grid-rounding", "nearest"], check=True, capture_output=True)
@@ -102,12 +115,12 @@ def step_row(i, root, sh):
     if not (root / "style_kit.png").exists(): shutil.copy(P / "kit/style_kit.png", root / "style_kit.png")   # reused ih (no step_ih in this run)
     if True:
         def one(sh):
-            d = root / sh; d.mkdir(exist_ok=True); shutil.copy(P / f"kit/guide{SHEETS[sh][0]}.png", d / "guide.png"); nearest_ref(g, d / "own_guard.png")
+            d = root / sh; d.mkdir(exist_ok=True); shutil.copy(P / f"kit/guide{spec(i, sh)[0]}.png", d / "guide.png"); nearest_ref(g, d / "own_guard.png")
             rt = ("- Reference 1 (own_guard.png) is THIS character's own guard stance, already in the final chibi pixel style: copy the identity, face, hair, head size, body proportions, pixel size, outline, shading and colours EXACTLY.\n"
                   "- Reference 2 (guide.png) is a layout guide only.\n- Reference 3 (style_kit.png) " + kit_desc(i))
             if (d / "sheet_raw.png").exists(): (d / "sheet_raw.png").rename(d / f"sheet_raw_prev{int(time.time())}.png")
             (d / "prompt.txt").write_text(prompt(i, sh, rt), encoding="utf-8"); res = luna(d, [d / "own_guard.png", d / "guide.png", root / "style_kit.png"])
-            if (d / "sheet_raw.png").exists(): proc(d, sh)
+            if (d / "sheet_raw.png").exists(): proc(d, sh, i)
             return res
         return one(sh)
 def main():

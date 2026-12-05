@@ -1,10 +1,10 @@
 // Projectile specials (Dec 5, FGDF-22): Roman's Laptop Hadouken runs on the generic, data-driven path
 // (roster.js PROJECTILES -> game.js spawnProjectile). It travels, hits once with a pixel burst at the contact and
-// disappears, or disappears past the arena edge; one live per fighter; balanced against the other single-hit specials.
+// disappears; since Dec 5 (t136u) it homes on its target and always hits; one live per fighter; balanced against the other specials.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile, stat } from "node:fs/promises";
-import { Game, GROUND, LEFT, RIGHT } from "../src/game.js";
+import { Game, GROUND, LEFT } from "../src/game.js";
 import { BY_ID, PROJECTILES } from "../src/roster.js";
 
 const step = (g, s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
@@ -64,12 +64,13 @@ test("no double hit: in a 2v2 only the first enemy in its path is struck", () =>
   assert.equal(b.hp, 100 - P.dmg); assert.equal(d.hp, 100, "the laptop stopped at the first rival");
 });
 
-test("whiff: it disappears past the arena edge", () => {
-  const { g, a } = duel(["roman", "remi"], [400, 1500]);
+test("thrown the wrong way it swings round and still hits once (it never leaves the arena)", () => {
+  const { g, a, b } = duel(["roman", "remi"], [400, 1500]);
   a.meter = 100; g.attack("p0", "sp", -1); g.aim(a, -1); a.face = -1;
   step(g, P.startup + 0.02);
   const [e] = projs(g); assert.ok(e && e.face === -1, "thrown toward the wall");
-  step(g, 1.0); assert.equal(projs(g).length, 0); assert.ok(e.x < LEFT);
+  let minX = e.x; for (let i = 0; i < 300 && b.hp === 100; i++) { g.step(1 / 60); minX = Math.min(minX, e.x); }
+  assert.equal(b.hp, 100 - P.dmg); assert.ok(minX > LEFT - 130, "stayed in the arena"); assert.equal(projs(g).length, 0);
 });
 
 test("one on screen per fighter: a second special is refused (meter kept) until the first is gone", () => {
@@ -82,7 +83,7 @@ test("one on screen per fighter: a second special is refused (meter kept) until 
   g.attack("p0", "sp", 1); assert.ok(a.cast, "allowed again once it is gone");
 });
 
-test("fair: committed recovery after the throw, no hit on an invulnerable rival, damage in the other specials' range", () => {
+test("fair: committed recovery after the throw, waits out invulnerability, damage in the other specials' range", () => {
   const { g, a, b } = duel(["roman", "remi"], [500, 1500]);
   a.meter = 100; g.attack("p0", "sp", 1); step(g, P.startup + 0.05);
   assert.ok(g.recovering(a)); g.attack("p0", "lp"); assert.equal(a.atk, null, "can't act during recovery");
@@ -90,7 +91,8 @@ test("fair: committed recovery after the throw, no hit on an invulnerable rival,
   step(g, P.recover); assert.ok(!g.recovering(a)); g.attack("p0", "lp"); assert.ok(a.atk, "free again after recovery");
   const { g: g2, a: r, b: t } = duel();
   r.meter = 100; g2.attack("p0", "sp", 1); step(g2, P.startup + 0.02);
-  t.inv = 5; step(g2, 1.5); assert.equal(t.hp, 100, "passes through an untouchable rival");
+  t.inv = 1.5; step(g2, 1.2); assert.equal(t.hp, 100, "no hit while untouchable...");
+  step(g2, 1.5); assert.equal(t.hp, 100 - P.dmg, "...it waits and connects once the rival can be hit");
   assert.ok(P.dmg >= 14 && P.dmg <= 18, "Esther 18 / Elizabeth 16 / present 14");
   assert.ok(P.speed >= 760 && P.speed <= 950, "between the snowman and the eggnog wave");
   assert.ok(P.startup >= 0.5 && P.recover >= 0.5);

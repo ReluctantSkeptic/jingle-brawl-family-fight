@@ -15,6 +15,11 @@ const ANIM = { idle: [0, 6, 6], runR: [1, 8, 12], runL: [1, 8, 12], wave: [2, 4,
 const ROUND_TIME = 99;
 const ROUND_INTRO = 2.2;
 const SPECIAL_RELEASE = 0.54;
+// Guaranteed special damage on the locked target (Dec 5, t136u): each special's designed single-target damage. Multi-piece
+// specials (chestnuts, snowballs, marshmallows) guarantee about two pieces' worth; more pieces landing still add.
+// Projectile and rush specials use their roster config dmg (laptop 16, venik 17).
+export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
+  mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);
 // The jump row is planted → lift → tuck → unfold → planted. The world
@@ -58,7 +63,7 @@ export class Game {
   constructor(canvas, images, hooks = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
     this.sfx = hooks.demo ? quietSfx : liveSfx;
-    this.fighters = []; this.ents = []; this.parts = []; this.pops = [];
+    this.fighters = []; this.ents = []; this.parts = []; this.pops = []; this.spRecs = []; this.spCtx = null;
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
     this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop();
     this.reduceStageMotion = () => false;
@@ -72,7 +77,7 @@ export class Game {
   // players: [{pid,name,char,team}]
   startRound(players) {
     this.round++;
-    this.pending = []; this.shake = 0; this.dark = 0;
+    this.pending = []; this.shake = 0; this.dark = 0; this.spRecs = []; this.spCtx = null;
     this.ents = []; this.parts = []; this.pops = []; this.casts = []; this.winner = null;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     this.slowmo = 0; this.impact = 0; this.koFocus = null; this.cam = { x: W / 2, z: 1 };
@@ -243,6 +248,7 @@ export class Game {
       this.shake = 20; this.whiteout = 0.22; this.sfx.ko();
       if (!this.reduceStageMotion()) { this.slowmo = 0.95; this.koFocus = { x: target.x, y: target.y - 120 }; }
     }
+    if (this.spCtx && target === this.spCtx.target) this.spCtx.dealt += dealt;
     return true;
   }
 
@@ -278,17 +284,17 @@ export class Game {
     return { x, y: clamp(fy, target.y - vis.h * 0.9, target.y - 12), cover: gap > 0 ? gap / 2 + 6 : 0 };
   }
 
-  spawn(e) { e.t = 0; e.hit = e.hit || new Set(); this.ents.push(e); return e; }
+  spawn(e) { e.t = 0; e.hit = e.hit || new Set(); if (e.sp === undefined && this.spCtx) e.sp = this.spCtx; this.ents.push(e); return e; }
 
   // --- Specials -----------------------------------------------------------
   special(f) {
     f.meter = 0;
     f.specialArt = this.captureArt(f);
-    const proj = this.projectileOf(f.char);
+    const proj = this.projectileOf(f.char) || this.rushOf(f.char);
     // The caster winds up for SPECIAL_CAST seconds, untouchable and rooted, while everyone else
     // keeps moving, fighting and running the clock. The special fires when the wind-up ends.
     const dur = proj?.startup ?? SPECIAL_CAST;
-    f.cast = { f, char: f.char, name: f.name, t: 0, dur };
+    f.cast = { f, char: f.char, name: f.name, t: 0, dur, target: this.nearestEnemy(f) };
     this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, dur + 0.05); f.vx = 0;
     this.sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
@@ -301,24 +307,84 @@ export class Game {
   // Released on the sp row's strike frame (atlasPick): travels straight at y above the floor, hits the first enemy whose
   // size-blind hurtbox (230 tall, same for everyone) it touches, once, with a pixel burst at the contact, then disappears;
   // also disappears past the arena edge. Not blockable (the game has no block); one live per fighter (attack() refuses sp).
-  spawnProjectile(f, p) {
+  // Dec 5 (t136u, every special hits): it homes on the target chosen at the wind-up (airborne too, steering with a short turn so a
+  // throw away from the target swings round), hits only that target, waits out its invulnerability, and never leaves the arena.
+  spawnProjectile(f, p, target = this.nearestEnemy(f)) {
     const face = f.face, x0 = clamp(f.x + face * p.spawnX, LEFT - 40, RIGHT + 40);
-    return this.spawn({ kind: "projectile", team: f.team, owner: f, proj: p, sheet: p.sheet, x: x0, y: f.y - p.y, face, vx: face * p.speed, r: p.r,
-      life: 4, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, single: true,
-      hits: (e, o) => o.inv <= 0 && (o.x - e.x) * e.face < e.r + 40 && (o.x - e.x) * e.face > -(e.r + 40) && e.y <= o.y + 8 && e.y >= o.y - 230 - 8,
-      hitAt: (e, o) => ({ x: e.x + e.face * e.r * 0.6, y: e.y }),
+    return this.spawn({ kind: "projectile", team: f.team, owner: f, proj: p, sheet: p.sheet, x: x0, y: f.y - p.y, face, vx: face * p.speed, vy: 0, r: p.r,
+      life: 12, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, single: true, target,
+      hits: (e, o) => o === e.target && o.inv <= 0 && Math.abs(o.x - e.x) < e.r + 40 && Math.abs(o.y - p.y - e.y) < 110,
+      hitAt: (e, o) => ({ x: e.x + Math.sign(o.x - e.x || e.face) * e.r * 0.6, y: e.y }),
       onHitSelf: (e) => { e.life = 0; },
-      update: (e) => { if (e.x < LEFT - 160 || e.x > RIGHT + 160) e.life = 0; } });
+      update: (e, dt) => {
+        if (!e.target || e.target.ko) e.target = this.nearestEnemy(f);
+        if (!e.target) { e.life = 0; return; }
+        // steer: turn the heading toward the target at up to 9 rad/s (a U-turn loops up and over, about 100 px wide)
+        const dx = e.target.x - e.x, dy = e.target.y - p.y - e.y, cur = Math.atan2(e.vy, e.vx);
+        let da = Math.atan2(dy, dx) - cur; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 2.9) da = -Math.abs(da);
+        const ang = cur + clamp(da, -9 * dt, 9 * dt); e.vx = p.speed * Math.cos(ang); e.vy = p.speed * Math.sin(ang);
+        e.y = Math.min(e.y, GROUND - 30);
+        if (Math.abs(e.vx) > 60) e.face = Math.sign(e.vx);
+        e.x = clamp(e.x, LEFT - 120, RIGHT + 120);
+      } });
+  }
+  rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
+  specialHit(char) {   // the damage a special is guaranteed to deal to its target (at least)
+    const p = BY_ID[char], id = p?.specialFx || char;
+    return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
+  }
+  // Guaranteed hits (Dec 5, Yuriy t136u "all the specials have to hit"): every special locks a target when its wind-up starts
+  // (the nearest enemy), and once released it must deal that target at least specialHit(char). The special's own effects run as
+  // designed (their ents, delayed hits and modes are tagged with the record); if they are all spent and the target was not hit
+  // enough (jumped, outran, out of reach, invulnerable, ...), a homing star from the caster delivers the rest. The star waits out
+  // invulnerability and cannot be outrun (1500 px/s). Cost (full meter) and damage stay the balance levers.
+  updateSpecials(dt) {
+    for (const r of this.spRecs) {
+      r.t += dt;
+      if (r.dealt >= r.need || r.target.ko || this.phase !== "fight") { r.done = true; continue; }
+      if (r.seeker) continue;
+      const live = this.ents.some((e) => e.sp === r && e.t < e.life) || this.pending.some((p) => p.sp === r) || this.fighters.some((o) => o.mode?.sp === r);
+      if (!live) r.seeker = this.spawnSeeker(r);
+    }
+    this.spRecs = this.spRecs.filter((r) => !r.done);
+  }
+  spawnSeeker(r) {
+    const f = r.f, SPEED = 1500;
+    return this.spawn({ kind: "seeker", sp: null, team: f.team, owner: f, x: f.x + f.face * 60, y: f.y - 150, vx: f.face * 500, vy: -400, life: 30, dmg: 0,
+      update: (e, dt) => {
+        const t = r.target;
+        if (r.done || t.ko || this.phase !== "fight") { e.life = 0; return; }
+        const dx = t.x - e.x, dy = t.y - 110 - e.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 10);
+        e.vx += (SPEED * dx / d - e.vx) * k; e.vy += (SPEED * dy / d - e.vy) * k;
+        if (d < 70 && t.inv > 0) { e.vx *= 0.3; e.vy *= 0.3; return; }   // hovers until the target can be hit
+        if (d < 70) {
+          this.withSp(r, () => this.hurt(t, Math.max(1, r.need - r.dealt), Math.sign(dx || f.face) * 520, 420, 0.5, f, true, { x: e.x, y: e.y }));
+          this.boom(e.x, e.y, ["#fff6c0", "#ffd23f", "#ffffff"]); e.life = 0;
+        }
+      } });
   }
 
-  after(seconds, run) { this.pending.push({ remaining: seconds, run }); }
+  after(seconds, run) {
+    const sp = this.spCtx;   // a delayed hit scheduled by a special still counts toward that special's guaranteed hit
+    this.pending.push({ remaining: seconds, sp, run: sp ? () => this.withSp(sp, run) : run });
+  }
+  withSp(sp, run) { const prev = this.spCtx; this.spCtx = sp; try { run(); } finally { this.spCtx = prev; } }
 
-  doSpecial(f, char = f.char) {
+  doSpecial(f, char = f.char, target = null) {
+    if (!target || target.ko) target = this.nearestEnemy(f);
+    const rec = target ? { f, target, need: this.specialHit(char), dealt: 0, t: 0, seeker: null, done: false } : null;
+    if (rec) this.spRecs.push(rec);
+    this.withSp(rec, () => this.runSpecial(f, char, target));
+    if (rec) for (const o of this.fighters) if (o.mode && !o.mode.sp && (o === f || o.mode.by === f)) o.mode.sp = rec;
+    return rec;
+  }
+
+  runSpecial(f, char, target) {
     const id = BY_ID[char]?.specialFx || char; const face = f.face; const team = f.team;
-    const target = this.nearestEnemy(f);
     const S = (o) => this.spawn(Object.assign({ team, owner: f }, o));
     switch (id) {
-      case "projectile": { const p = this.projectileOf(char); if (p) { this.spawnProjectile(f, p); f.spLock = true; } break; }
+      case "projectile": { const p = this.projectileOf(char); if (p) { this.spawnProjectile(f, p, target); f.spLock = true; } break; }
+      case "rush": { const p = this.rushOf(char); if (p && target) { f.mode = { type: "rush", t: 0, cfg: p, target, sp: this.spCtx }; f.vy = 0; f.inv = Math.max(f.inv, 0.2); } break; }
       case "abby": S({ kind: "lights", x: f.x + face * 40, y: f.y - 120, face, life: 1.0, len: 0, dmg: 16, kb: 300, up: 200, stun: 0.9, update: (e, dt) => { e.len = Math.min(1100, e.len + 3200 * dt); e.x = f.x + face * 40; e.y = f.y - 120; }, hits: (e, o) => { const dx = (o.x - e.x) * e.face; return dx > -20 && dx < e.len && Math.abs(o.y - 100 - e.y) < 130; } }); break;
       case "ares": {
         const tx = target ? target.x : f.x + face * 500;
@@ -376,6 +442,28 @@ export class Game {
     }
   }
 
+  // Rush special step (FGDF-23): spin toward the target (tracking it in the air too) until in contact and hittable, then one
+  // damage event with a short run of bursts, push-back and the landing pose with a locked, punishable recovery.
+  rushStep(f, m, dt) {
+    const p = m.cfg;
+    if (!m.target || m.target.ko) m.target = this.nearestEnemy(f);
+    const tg = m.target;
+    if (!tg || m.t > p.maxT) { f.mode = null; f.vx = 0; return; }
+    f.inv = Math.max(f.inv, 0.1);
+    const dx = tg.x - f.x, dir = Math.sign(dx) || f.face, reach = pairGap(f, tg) + 24;
+    f.face = dir; f.aimSide = 0;
+    const want = Math.min(GROUND, tg.y) - p.hover;
+    f.vy = 0; f.y += clamp(want - f.y, -p.speed * dt, p.speed * dt);
+    f.vx = Math.abs(dx) > reach ? dir * p.speed : 0;
+    if (Math.abs(dx) <= reach + p.speed * dt && Math.abs(tg.y - p.hover - f.y) < 140 && tg.inv <= 0) {
+      const at = { x: f.x + dir * reach * 0.6, y: f.y - 110 };
+      this.hurt(tg, p.dmg, dir * p.kb, p.up, p.stun, f, true, at);
+      for (let k = 1; k < p.bursts; k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
+      f.mode = null; f.vx = -dir * p.pushBack; f.vy = -260;
+      f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true;
+    }
+  }
+
   areaHit(e, x, radius, dmg, up, stun) {
     for (const o of this.fighters) if (o.team !== e.team && !o.ko && Math.abs(o.x - x) < radius) this.hurt(o, dmg, Math.sign(o.x - x || 1) * 500, up, stun, e.owner, true, { x: o.x, y: o.y - 100 });
   }
@@ -412,7 +500,7 @@ export class Game {
       for (const c of this.casts.slice()) {
         if (this.phase !== "fight") { c.f.cast = null; this.casts.splice(this.casts.indexOf(c), 1); continue; }
         c.t += dt;
-        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseDur = this.projectileOf(c.char)?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; this.doSpecial(c.f, c.char); } }
+        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseDur = this.projectileOf(c.char)?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; this.doSpecial(c.f, c.char, c.target); } }
       }
     }
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
@@ -429,6 +517,7 @@ export class Game {
     });
     this.physics(dt, false);
     this.updateEnts(dt);
+    this.updateSpecials(dt);
 
     // round end?
     const alive = [0, 1].map((t) => this.fighters.filter((f) => f.team === t && !f.ko).length);
@@ -464,13 +553,15 @@ export class Game {
       if (f.ko) { f.koT += dt; }
       // special modes
       if (f.mode) {
-        const m = f.mode; m.t += dt;
+        const m = f.mode; m.t += dt; this.spCtx = m.sp || null;
+        if (m.type === "rush") this.rushStep(f, m, dt);
         if (m.type === "rodeo") { f.vx = f.face * 1500; f.vy = 0; if (m.t > m.dur || f.x <= LEFT || f.x >= RIGHT) { f.mode = null; f.vx = 0; } }
         else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); this.sfx.hit(true); } }
         else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
+        this.spCtx = null;
       }
       // movement
-      if (f.spLock && f.spPoseT <= 0) f.spLock = false;
+      if (f.spLock && f.spPoseT <= 0) f.spLock = f.spLand = false;
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
       if (!busy && !f.dummy) {
@@ -494,7 +585,7 @@ export class Game {
       }
       if (f.stun > 0) f.stun -= dt;
       if (f.combo && f.stun <= 0 && f.y >= GROUND - 1) f.combo = null;
-      if (!(f.mode && f.mode.type === "rodeo")) f.vy += 3200 * dt;
+      if (!(f.mode && (f.mode.type === "rodeo" || f.mode.type === "rush"))) f.vy += 3200 * dt;
       const airborne = f.y < GROUND - 1;
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) {
@@ -613,13 +704,14 @@ export class Game {
 
   updateEnts(dt) {
     for (const e of this.ents) {
+      this.spCtx = e.sp || null;
       e.t += dt;
       if (e.delay && e.t < e.delay && e.kind === "ginger") continue;
       if (e.update) e.update(e, dt);
       if (e.vx) e.x += e.vx * dt; if (e.vy) e.y += e.vy * dt; if (e.grav) e.vy += e.grav * dt;
       if (e.dmg > 0) {
         for (const o of this.fighters) {
-          if (o.team === e.team || o.ko || e.hit.has(o.pid)) continue;
+          if (o.team === e.team || o.ko || e.hit.has(o.pid) || (e.sp && o.inv > 0)) continue;
           const hitting = e.hits ? e.hits(e, o) : this.bodyHit(o, e.x, e.y, e.r || 60);
           if (hitting) {
             e.hit.add(o.pid);
@@ -632,6 +724,7 @@ export class Game {
       }
       if (e.x < -400 || e.x > W + 400) e.life = 0;
     }
+    this.spCtx = null;
     this.ents = this.ents.filter((e) => e.t < e.life);
   }
 
@@ -777,8 +870,10 @@ export class Game {
     const [spStart, spEnd] = at.meta.strike.sp;
     if (f.cast) return ["sp", Math.min(spStart - 1, Math.floor(f.cast.t / f.cast.dur * spStart))];
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
+    if (f.mode?.type === "rush") return ["sp", spStart + Math.floor(f.mode.t * f.mode.cfg.spinFps) % (spEnd - spStart + 1)];   // the spin loop
     if (f.spPoseT > 0 && !f.atk) {
       const n = rows.sp.frames.length, elapsed = 1 - f.spPoseT / (f.spPoseDur || SPECIAL_RELEASE);
+      if (f.spLand && spEnd < n - 1) return ["sp", Math.min(n - 1, spEnd + 1 + Math.floor(elapsed * (n - 1 - spEnd)))];   // rush landing
       return ["sp", Math.min(n - 1, spStart + Math.floor(elapsed * (n - spStart)))];
     }
     if (f.atk) {
@@ -861,6 +956,13 @@ export class Game {
       case "ginger": fx.gingerbread(c, e.x, e.y, 1.1, this.time); break;
       case "scroll": fx.scroll(c, e.x, e.y, Math.max(80, e.w), this.time); break;
       case "present": fx.present(c, e.x, e.y, e.r, e.rot || 0); break;
+      case "seeker": {   // guaranteed-hit star: chunky pixel comet (6 px cells, the 2x grid look)
+        const s = 6, sx = (v) => Math.round(v / s) * s;
+        for (let k = 4; k >= 1; k--) { c.globalAlpha = 0.5 - k * 0.1; c.fillStyle = "#cfe8ff"; c.fillRect(sx(e.x - e.vx * 0.014 * k) - s, sx(e.y - e.vy * 0.014 * k) - s, s * 2, s * 2); }
+        c.globalAlpha = 1; c.fillStyle = "#ffd23f"; c.fillRect(sx(e.x) - s * 2, sx(e.y) - s, s * 4, s * 2); c.fillRect(sx(e.x) - s, sx(e.y) - s * 2, s * 2, s * 4);
+        c.fillStyle = "#ffffff"; c.fillRect(sx(e.x) - s, sx(e.y) - s, s * 2, s * 2);
+        break;
+      }
     }
   }
 

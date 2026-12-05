@@ -41,7 +41,9 @@
   "group": "adult",
   "who": "the man Vasily (about 40)",
   "facts": "short dark-brown hair, a full trimmed dark-brown beard with a moustache, warm brown eyes, tanned skin, a WHITE short-sleeved polo shirt with a small blue-and-yellow Ukrainian flag patch on the chest, dark charcoal trousers, dark brown shoes; a solid, fully ADULT man's build",
-  "portrait": "polish/forge/vasily_v1/refs/portrait.png"
+  "portrait": "polish/forge/vasily_v1/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_prop": "Russian sauna VENIK (a bath broom: a thick bundle of leafy BIRCH twigs covered in bright GREEN leaves, the thin twig ends tied together with brown twine into a short handle; about as long as his forearm)"
  },
  "em": {
   "group": "kid",
