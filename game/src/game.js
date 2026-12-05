@@ -4,7 +4,7 @@ import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
 const quietSfx = new Proxy({}, { get: () => () => {} });
-import { fightAtlas, facingRows, attackFrame, drawFightFrame, heightScale, tipOffset, drawnTipOffset, bodyExtent, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import { fightAtlas, facingRows, attackFrame, drawFightFrame, rankScale, tipOffset, drawnTipOffset, bodyExtent, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
 import * as pfx from "./pixelFx.js";
 
 import { HouseBackdrop } from "./stages.js";
@@ -698,7 +698,7 @@ export class Game {
     if (f.anim === "jump") frame = jumpCel(f);
     const w = CELL_W * SCALE, h = CELL_H * SCALE;
     // shadow
-    const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * heightScale(fightAtlas(f.char))) : 70;
+    const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * rankScale(fightAtlas(f.char))) : 70;
     c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, shadowW * (1 - (GROUND - f.y) / 1200), 14 * shadowW / 70, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
     const showingSpecial = f.cast || f.spPoseT > 0 || f.mode?.type === "rodeo" || f.mode?.type === "flop";
@@ -777,10 +777,10 @@ export class Game {
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     drawFightFrame(c, at, row, idx, f.face);
-    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * heightScale(at), 0.9 * heightScale(at), f.face);
+    if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
-    this.drawTag(f, f.y + FIGHT_TAG_Y * heightScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
+    this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
   drawSnowmanDummy(c, f) {

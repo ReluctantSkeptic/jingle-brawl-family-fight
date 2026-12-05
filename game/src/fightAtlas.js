@@ -3,8 +3,12 @@
 
 export const FIGHT_SCALE = 1.25;           // 198 px tall figure -> ~247 px on the 1920x1080 stage (same as the legacy art)
 export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
-// Height ranking (index.json heights, from polish/forge/height_scales.py + tiers.json, Roman = 100): each fighter's
-// standing height is a DRAW scale on top of FIGHT_SCALE, so no sheet is re-rasterized (Ares/Vasily keep their old pixel art for now). Strike tips follow the drawn height (y) but keep their authored forward reach (x), so
+// Height ranking (index.json heights, from polish/forge/height_scales.py + tiers.json, Roman = 100): heights.scale is each
+// fighter's DRAW scale on top of FIGHT_SCALE. Chibi sheets (Dec 4 redo, listed in heights.baked) carry their standing height in
+// the sheet itself (Roman 170 px .. Remi/Shiloh 85 px in the same 256x208 cell) and all share ONE draw scale (heights.draw), so
+// every baked fighter's 2x2 pixel blocks land the same size on stage (kids stay chunky). heights.rank keeps the per-fighter
+// relative height (shadow width, name tag, hat) exactly as before the bake.
+// Strike tips follow the drawn sprite (y) but keep their tuned forward reach (x), so
 // a shorter fighter's normals and chains connect exactly as before (no reach nerf for the kids). Sheets rebuilt with the
 // Luna stills pipeline draw shorter limbs, so index.json reach scales their tips' x back to the reach the game was tuned with.
 
@@ -12,8 +16,8 @@ const atlases = new Map();                 // Only decoded images are available 
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
 let indexPromise = null;
 
-// Pixel mode retired (Dec 4): there is one HD sheet per fighter (img/duel/<id>) and every fighter is drawn from it with the same
-// smoothing. A saved ?art=pixel / jb_art=pixel preference from the old Realistic/Pixel toggle is ignored and cleared.
+// Pixel mode retired (Dec 4): there is one sheet per fighter (img/duel/<id>) and every fighter is drawn from it the same way
+// (baked chibi 2x-grid sheets nearest-neighbour, HD sheets smoothed). A saved ?art=pixel / jb_art=pixel preference from the old Realistic/Pixel toggle is ignored and cleared.
 try { globalThis.localStorage?.removeItem("jb_art"); } catch { /* storage blocked */ }
 
 export function fightIndex() {
@@ -41,8 +45,9 @@ export async function preloadFightAtlas(id) {
     })().catch(() => { sheets.delete(stem); return null; }));
   }
   const atlas = await sheets.get(stem);
-  const height = Number(index.heights?.scale?.[id]) || 1, reach = index.reach?.[id];
-  if (atlas) atlases.set(id, { ...atlas, height, reach, body: index.body?.[id], smooth: true });
+  const height = Number(index.heights?.scale?.[id]) || 1, rank = Number(index.heights?.rank?.[id]) || height, reach = index.reach?.[id];
+  const baked = !!index.heights?.baked?.includes?.(id);
+  if (atlas) atlases.set(id, { ...atlas, height, rank, reach, body: index.body?.[id], baked, smooth: !baked });
   return !!atlas;
 }
 
@@ -69,11 +74,11 @@ export function attackFrame(n, strike, m, t, ms) {
   return Math.min(n - 1, s1 + 1 + Math.floor(r * rem));
 }
 
-// Draw-time resampling (Dec 4, Yuriy picked the soft look): every sheet is drawn with high-quality smoothing at any scale,
-// kids (below 1:1) and adults (above 1:1) alike, so the whole roster has the same soft finish.
+// Draw-time resampling: HD sheets are smoothed (high quality) at any scale; baked chibi 2x-grid sheets (heights.baked, Dec 4 redo,
+// Yuriy: keep the Nov 30 chunky pixels) are drawn nearest-neighbour at their one uniform scale, so the blocks stay crisp.
 
-// Menu fighters keep the in-game height ranking (index.json heights.scale, the same factor the fight stage uses), so kids stand
-// shorter than adults with feet on one baseline. The tallest authored stage height (~1.11) fills the slot exactly as the old
+// Menu fighters keep the in-game height ranking (the sheets' baked heights x heights.scale, the same as the fight stage), so kids
+// stand shorter than adults with feet on one baseline. The tallest authored stage height (~1.11) fills the slot exactly as the old
 // uniform draw did; everyone else is proportionally smaller.
 export const PREVIEW_TALLEST_SCALE = 1.11;
 export function previewHeightFactor(atlas) { return Math.min(1, heightScale(atlas) / PREVIEW_TALLEST_SCALE); }
@@ -81,6 +86,9 @@ export function previewHeightFactor(atlas) { return Math.min(1, heightScale(atla
 /** the fighter's height-ranking scale (1 when the index has none) and its full stage draw scale */
 export function heightScale(atlas) { return atlas?.height || 1; }
 export function fighterScale(atlas) { return FIGHT_SCALE * heightScale(atlas); }
+/** the fighter's relative standing height (index.json heights.rank; = heightScale for sheets that are not height-baked):
+ *  sizes what follows the figure but is not the sprite itself (floor shadow, name tag, flop hat) */
+export function rankScale(atlas) { return atlas?.rank || heightScale(atlas); }
 
 /** stage offset of a strike tip from the feet pivot: height-scaled y; forward reach x = authored, times the fighter's
  *  index.json reach factor for a rebuilt sheet (polish/forge/reach_keep.py keeps the reach the old art was tuned with) */

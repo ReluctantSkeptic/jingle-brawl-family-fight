@@ -13,3 +13,9 @@ test("pixel-art sheets (Ares, Pixel-mode copies) stay nearest-neighbour even whe
   assert.equal(draw({ smooth: false }, 1.4).smooth, false);
   assert.equal(draw({}, 1.4).smooth, false);
 });
+
+test("baked chibi sheets (index.json heights.baked) load nearest-neighbour; every other sheet stays smoothed", async () => {
+  const { loadAll } = await import("./_atlasNode.js"); const { index, fa } = await loadAll();
+  for (const id of index.chars) assert.equal(fa.fightAtlas(id).smooth, !index.heights.baked.includes(id), id);
+  for (const id of index.heights.baked) assert.equal(draw({ smooth: fa.fightAtlas(id).smooth }, 1.39).smooth, false, id);
+});

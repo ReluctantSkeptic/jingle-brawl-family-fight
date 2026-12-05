@@ -1,6 +1,178 @@
-{"_doc": "Identity slots only. portrait = the person's own approved portrait (identity only). hair_ref = optional real-photo crop, hairstyle only. No style words here.",
- "nora":   {"group": "toddler", "who": "the little girl Nora (about 4)", "facts": "a little girl about 4; light-brown hair in two high pigtails with a few loose strands; light skin; a cream short-sleeve top with ruffled sleeves and a small floral print; olive-green shorts with a drawstring; brown sandals.", "portrait": "polish/forge/pipeline_chibi/kit/portraits/nora.png"},
- "phoebe": {"group": "kid", "who": "the girl Phoebe (about 9)", "facts": "a 9-year-old girl; long wavy auburn-brown hair worn down past the shoulders; a red hoodie; blue jeans; red-and-white sneakers.", "portrait": "polish/forge/phoebe_v1/refs/portrait.png"},
- "ares":   {"group": "kid", "who": "the boy Ares (about 7)", "facts": "a 7-year-old boy; spiky messy chestnut-brown hair; warm brown eyes; a light-grey short-sleeve t-shirt; charcoal-grey pants; dark shoes.", "portrait": "polish/forge/ares_v1/refs/portrait.png"},
- "alla_s": {"group": "adult", "who": "the young woman Ally S", "facts": "a young woman; long wavy blonde balayage hair (darker roots, light blonde lengths); a bright smile; a CREAM knee-length dress with short sleeves, a MAROON waistband and maroon trim at the collar, sleeves and hem (NOT the maroon top of the portrait); white sneakers.", "portrait": "polish/forge/alla_s/refs/portrait.png"},
- "paul":   {"group": "adult", "who": "the man Paul (about 35)", "facts": "an adult man about 35; SHORT ginger-brown hair: closely buzzed faded sides and back, a SHORT textured slightly spiky top brushed up only a little, a slightly high forehead (thinner and shorter than the portrait shows); a short trimmed ginger beard; a red-and-black plaid flannel shirt worn open over a dark t-shirt; a brown backpack with tan straps; blue jeans; brown boots.", "portrait": "polish/forge/paul/refs/portrait.png", "hair_ref": "polish/forge/pipeline_v1/kit/paul_hair_ref.png"}}
+{
+ "_doc": "Identity slots only. portrait = the person's own approved portrait (identity only). hair_ref = optional real-photo crop, hairstyle only. No style words here.",
+ "nora": {
+  "group": "toddler",
+  "who": "the little girl Nora (about 4)",
+  "facts": "a little girl about 4; light-brown hair in two high pigtails with a few loose strands; light skin; a cream short-sleeve top with ruffled sleeves and a small floral print; olive-green shorts with a drawstring; brown sandals.",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/nora.png"
+ },
+ "phoebe": {
+  "group": "kid",
+  "who": "the girl Phoebe (about 9)",
+  "facts": "a 9-year-old girl; long wavy auburn-brown hair worn down past the shoulders; a red hoodie; blue jeans; red-and-white sneakers.",
+  "portrait": "polish/forge/phoebe_v1/refs/portrait.png"
+ },
+ "ares": {
+  "group": "kid",
+  "who": "the boy Ares (about 7)",
+  "facts": "a 7-year-old boy; spiky messy chestnut-brown hair; warm brown eyes; a light-grey short-sleeve t-shirt; charcoal-grey pants; dark shoes.",
+  "portrait": "polish/forge/ares_v1/refs/portrait.png"
+ },
+ "alla_s": {
+  "group": "adult",
+  "who": "the young woman Ally S",
+  "facts": "a young woman; long wavy blonde balayage hair (darker roots, light blonde lengths); a bright smile; a CREAM knee-length dress with short sleeves, a MAROON waistband and maroon trim at the collar, sleeves and hem (NOT the maroon top of the portrait); white sneakers.",
+  "portrait": "polish/forge/alla_s/refs/portrait.png"
+ },
+ "paul": {
+  "group": "adult",
+  "who": "the man Paul (about 35)",
+  "facts": "an adult man about 35; SHORT ginger-brown hair: closely buzzed faded sides and back, a SHORT textured slightly spiky top brushed up only a little, a slightly high forehead (thinner and shorter than the portrait shows); a short trimmed ginger beard; a red-and-black plaid flannel shirt worn open over a dark t-shirt; a brown backpack with tan straps; blue jeans; brown boots.",
+  "portrait": "polish/forge/paul/refs/portrait.png",
+  "hair_ref": "polish/forge/pipeline_v1/kit/paul_hair_ref.png"
+ },
+ "liliya": {
+  "group": "adult",
+  "who": "the young woman Liliya (about 28)",
+  "facts": "long wavy caramel-brown hair with golden highlights worn down, warm brown eyes, a fitted long-sleeve burgundy-maroon top, blue jeans, white sneakers",
+  "portrait": "polish/forge/liliya/refs/portrait.png"
+ },
+ "vasily": {
+  "group": "adult",
+  "who": "the man Vasily (about 40)",
+  "facts": "short dark-brown hair, a full trimmed dark-brown beard with a moustache, warm brown eyes, tanned skin, a WHITE short-sleeved polo shirt with a small blue-and-yellow Ukrainian flag patch on the chest, dark charcoal trousers, dark brown shoes; a solid, fully ADULT man's build",
+  "portrait": "polish/forge/vasily_v1/refs/portrait.png"
+ },
+ "em": {
+  "group": "kid",
+  "who": "the girl Em (about 11)",
+  "facts": "long wavy brown hair, light-blue long-sleeve sweatshirt, blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/em.png"
+ },
+ "esther": {
+  "group": "adult",
+  "who": "the young woman Esther",
+  "facts": "long wavy auburn hair with a small dark hair clip, small gold hoop earrings, a denim jacket over a black top, blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esther.png"
+ },
+ "esty": {
+  "group": "kid",
+  "who": "the girl Esty (about 11)",
+  "facts": "long brown hair in two braids, a beige belted trench coat, brown boots",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esty.png"
+ },
+ "elizabeth": {
+  "group": "kid",
+  "who": "the girl Elizabeth (about 8)",
+  "facts": "light-brown hair in two low pigtails with side-swept bangs, a white blouse with small black print, a black skirt, black shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/elizabeth.png"
+ },
+ "harper": {
+  "group": "kid",
+  "who": "the little girl Harper (about 7)",
+  "facts": "long wavy golden-blonde hair with a cream bow, a cream floral dress, tan shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/harper.png"
+ },
+ "mars": {
+  "group": "kid",
+  "who": "the boy Mars (about 8)",
+  "facts": "spiky auburn-brown hair, teal eyes, black t-shirt, dark-blue jeans, black sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/mars.png"
+ },
+ "remi": {
+  "group": "toddler",
+  "who": "the toddler girl Remi (about 3)",
+  "facts": "big curly dark-brown hair gathered in a high puff, a cream ruffled blouse, beige pants, tan shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/remi.png"
+ },
+ "grandpa": {
+  "group": "elder",
+  "who": "the elderly grandfather Grandpa (about 70)",
+  "facts": "bald on top with short grey hair at the sides, a grey mustache, navy-blue tank top, blue jeans, brown shoes; he moves like a spry grandfather",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/grandpa.png"
+ },
+ "yuriy": {
+  "group": "adult",
+  "who": "the man Yuriy",
+  "facts": "short spiky brown hair, full trimmed brown beard, black crew-neck t-shirt, black trousers, black-and-white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/yuriy.png"
+ },
+ "faya": {
+  "group": "adult",
+  "who": "the woman Faya",
+  "facts": "long wavy brown hair, black t-shirt, olive-green scarf, blue jeans, brown boots",
+  "portrait": "polish/forge/faya/refs/portrait.png"
+ },
+ "matt": {
+  "group": "adult",
+  "who": "the man Matt, a lumberjack",
+  "facts": "short brown hair, full brown beard, red-and-black plaid flannel shirt worn open over a grey t-shirt, blue jeans, brown work boots",
+  "portrait": "polish/forge/matt/refs/portrait.png"
+ },
+ "abby": {
+  "group": "kid",
+  "who": "the girl Abby (about 13)",
+  "facts": "long straight brown hair, white t-shirt, light-blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/abby.png"
+ },
+ "slavic": {
+  "group": "adult",
+  "who": "the man Slavic",
+  "facts": "navy-blue baseball cap, wavy brown hair to the neck, short beard, grey hoodie, black trousers, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/slavic.png"
+ },
+ "bella": {
+  "group": "kid",
+  "who": "the girl Bella (about 10)",
+  "facts": "long brown hair with straight bangs, pink t-shirt, rolled-cuff blue jeans, pink sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/bella.png"
+ },
+ "gracy": {
+  "group": "kid",
+  "who": "the girl Gracy (about 11)",
+  "facts": "long strawberry-blonde hair, green eyes, white long-sleeve top with a red X print, rolled-cuff blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/gracy.png"
+ },
+ "inna": {
+  "group": "adult",
+  "who": "the woman Inna",
+  "facts": "dark olive knit beanie, long wavy auburn hair, black crop top, black leggings, black-and-white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/inna.png"
+ },
+ "shiloh": {
+  "group": "toddler",
+  "who": "the toddler girl Shiloh (about 2)",
+  "facts": "big curly golden-blonde hair, a cream puff-sleeve dress, small brown shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/shiloh.png"
+ },
+ "ally_b": {
+  "group": "adult",
+  "who": "the young woman Ally B",
+  "facts": "long wavy honey-blonde hair, blue eyes, a cream cable-knit turtleneck sweater, light-blue jeans, beige boots",
+  "portrait": "polish/forge/ally_b/refs/portrait.png"
+ },
+ "grandma_kb": {
+  "group": "elder",
+  "who": "the grandmother Grandma KB (about 60)",
+  "facts": "long straight brown hair past the shoulders, an older woman's face with smile lines and crow's feet, a soft warm smile, a mustard-yellow cable-knit turtleneck sweater, brown trousers, brown boots; a mature fully ADULT woman's figure, clearly a grandmother in her sixties, never a girl or teenager",
+  "portrait": "polish/forge/grandma_kb_v3/refs/portrait.png"
+ },
+ "grandma_st": {
+  "group": "elder",
+  "who": "the grandmother Grandma St (about 65)",
+  "facts": "chin-length wavy dark-brown bob with soft grey strands at the temples, an older grandmother's face with visible smile lines and crow's feet, soft fuller cheeks, a warm smile, a dusty-mauve knit cardigan, grey trousers, brown low shoes; a soft, slightly fuller, fully ADULT woman's figure, clearly a grandmother, never a girl or teenager",
+  "portrait": "polish/forge/grandma_st_v3/refs/portrait.png"
+ },
+ "grandpa_st": {
+  "group": "elder",
+  "who": "the grandfather Grandpa St (about 65)",
+  "facts": "short grey-brown hair neatly side-parted, a friendly older face with smile lines, clean-shaven, a black suit jacket, white shirt, black tie, black trousers, black dress shoes",
+  "portrait": "polish/forge/grandpa_st_v2/refs/portrait.png"
+ },
+ "roman": {
+  "group": "adult",
+  "who": "the tall man Roman",
+  "facts": "a tall adult man; thick curly dark-brown hair, a short dark beard, a warm smile, a plain black t-shirt, grey-blue jeans, black sneakers with white soles",
+  "portrait": "polish/forge/roman/refs/portrait.png"
+ }
+}

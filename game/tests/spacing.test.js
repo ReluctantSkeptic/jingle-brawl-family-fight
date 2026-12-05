@@ -109,7 +109,8 @@ test("height ranking: every fighter has a draw scale, heights follow the tier la
     const med = (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2;
     assert.ok(h.scale[id] > 0.4 && h.scale[id] < 1.2, `${id} scale ${h.scale[id]}`);
     stand[id] = med * h.scale[id];
-    assert.ok(Math.abs(stand[id] - h.ladder_pct[id] / 100 * h.reference_px) <= 1, `${id} stands ${stand[id].toFixed(1)} px, ladder ${h.ladder_pct[id]}%`);
+    // baked chibi sheets stand on a 2x pixel grid (heights quantized to 2 cell px x the uniform draw scale), so they get 2.5 px
+    assert.ok(Math.abs(stand[id] - h.ladder_pct[id] / 100 * h.reference_px) <= (h.baked ? 2.5 : 1), `${id} stands ${stand[id].toFixed(1)} px, ladder ${h.ladder_pct[id]}%`);
   }
   const ids = index.chars.slice().sort((a, b) => h.pct[a] - h.pct[b]);
   for (let i = 1; i < ids.length; i++) if (h.pct[ids[i]] > h.pct[ids[i - 1]]) assert.ok(stand[ids[i]] > stand[ids[i - 1]], `${ids[i]} taller than ${ids[i - 1]}`);
@@ -145,4 +146,12 @@ test("rebuilt (Luna stills) sheets reuse hp for sp: every sp frame points at an 
       [0, 2, 3, 4, 6, 7].forEach((j, k) => assert.deepEqual(sp[k], hp[j], `${id} ${side} sp ${k} = hp ${j}`));
     }
   }
+});
+
+test("baked heights: baked sheets share one draw scale (their height lives in the sheet), rank keeps every relative height", async () => {
+  const index = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url)));
+  const h = index.heights; assert.ok(Array.isArray(h.baked) && h.rank && h.draw, "heights.baked / rank / draw");
+  for (const id of h.baked) assert.equal(h.scale[id], h.draw, `${id} baked -> the uniform draw scale`);
+  for (const id of index.chars) assert.ok(h.rank[id] > 0.4 && h.rank[id] < 1.2, `${id} rank ${h.rank[id]}`);
+  // rank = the frozen pre-bake draw scales: shadow / tag / hat sizes stay exactly as they were (not re-sorted, Roman included)
 });

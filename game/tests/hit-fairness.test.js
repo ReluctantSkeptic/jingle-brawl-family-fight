@@ -10,7 +10,7 @@ const { MOVES } = await import("../src/roster.js");
 const pfx = await import("../src/pixelFx.js");
 
 const g = new Game({ getContext: () => ({}) }, {});
-const ids = index.chars, H = index.heights.scale;
+const ids = index.chars, H = index.heights.rank || index.heights.scale;   // relative height (baked sheets: frozen rank)
 const byHeight = ids.slice().sort((a, b) => H[a] - H[b]);
 const SMALL = byHeight.slice(0, 2), LARGE = byHeight.slice(-3);   // remi, shiloh / grandpa, slavic, vasily|paul|yuriy
 const EXTREMES = [...SMALL, ...LARGE, "roman"];
