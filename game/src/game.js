@@ -19,7 +19,11 @@ const SPECIAL_RELEASE = 0.54;
 // speed and can be dodged by jumping and ONLY by jumping. See runSpecial(). speed: px/s for every special (thrown, rolled, slid,
 // ridden or spun); clear: a rival whose feet are this high above the floor or more is missed (a normal jump peaks at ~244 and
 // stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
-export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5 };
+export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, pulseShare: 0.15, pulseCap: 0.6 };
+// Carry (t147u, applies to every special): a special that connects does NOT stop: it keeps travelling its full distance, pushing the
+// rival in front of it (held, can't act) with small hit pulses every `pulse` s (each pulseShare of the damage, pulses together at
+// most pulseCap of it), and the last hit, when the rival is pinned at the wall, deals the rest with the knockdown. Total = the
+// special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, dumpling 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
@@ -359,16 +363,37 @@ export class Game {
     for (const o of this.fighters) if (o.mode?.rule && o.team !== f.team && (f.x - o.x) * o.mode.dir > -40) best = Math.min(best, Math.abs(f.x - o.x));
     return best;
   }
+  // the carry: the rival is held `gap` in front of the special at x; pulses, then the last hit at the wall. true when finished.
+  ruleCarry(c, x, dir, gap, dt, hit) {
+    const o = c.o, S = SPECIAL_RULE;
+    if (o.ko) return true;
+    const wall = dir > 0 ? RIGHT : LEFT;
+    o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
+    const at = { x: o.x - dir * 36, y: hit.y };
+    if ((x + dir * gap - wall) * dir >= 0) {   // pinned at the wall: the last hit, with the knockdown
+      this.hurt(o, Math.max(1, hit.dmg - c.dealt), dir * hit.kb, hit.up, hit.stun, hit.f, true, at); hit.final?.(at); return true;
+    }
+    if ((c.pulseT -= dt) <= 0) {
+      c.pulseT = S.pulse;
+      const d = Math.min(Math.max(1, Math.round(hit.dmg * S.pulseShare)), Math.floor(hit.dmg * S.pulseCap) - c.dealt);
+      if (d > 0 && this.hurt(o, d, 0, 0, 0.45, hit.f, false, at)) { c.dealt += d; hit.pulse?.(at); }
+    }
+    return false;
+  }
   // a low traveller ent: look = { kind, y (absolute), r, half, hitDmg, kb, up, stun, tick, onHit, onEnd, ...draw fields }
   spawnRuleEnt(f, look, dir, x0) {
     const S = SPECIAL_RULE, half = look.half ?? (look.r || 50) * 0.7 + 48;
     return this.spawn(Object.assign({ team: f.team, owner: f, x: x0, face: dir, vx: dir * S.speed, vy: 0, life: 12, rot: 0, hold: 0 }, look, { rule: true, dmg: 0,
       update: (e, dt) => {
         look.tick?.(e, dt);
+        e.vx = dir * S.speed;
+        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: e.y,
+          pulse: (at) => this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }),
+          final: () => look.onHit?.(e, e.carry.o) };
+        if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, half, dt, hit)) e.life = 0; return; }   // pushing the rival along
         const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, half, dir);
         if (o && o.inv > 0 && e.hold < S.holdMax) { e.vx = 0; e.hold += dt; return; }   // waits on an invulnerable rival
-        e.vx = dir * S.speed;
-        if (o && this.hurt(o, look.hitDmg, dir * look.kb, look.up, look.stun, f, true, { x: o.x - dir * 36, y: e.y })) { e.life = 0; look.onHit?.(e, o); return; }
+        if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) e.life = 0; return; }
         if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
       } }));
   }
@@ -421,7 +446,7 @@ export class Game {
     const p = m.cfg, S = SPECIAL_RULE, dir = m.dir, reach = p.reach ?? 2 * BODY_HALF + 24;
     f.inv = Math.max(f.inv, 0.1); f.face = dir; f.aimSide = 0;
     f.vy = 0; f.y = GROUND - (p.hover || 0);
-    const o = this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
+    const o = m.carry ? null : this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
     if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
@@ -434,16 +459,17 @@ export class Game {
       f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
       f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true;
     };
-    if (o) {
-      const at = { x: o.x - dir * 30, y: f.y - (p.hitY ?? 118) };
-      if (this.hurt(o, p.dmg, dir * p.kb, p.up, p.stun, f, true, at)) {
-        const cols = p.burst || ["#fff", "#ffd23f"];
-        for (let i = 0; i < 16; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] });
+    const cols = p.burst || ["#fff", "#ffd23f"];
+    const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
+    const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118),
+      pulse: (at) => { crumbs(at, 5); this.parts.push({ type: "pburst", x: at.x + rand(-20, 20), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
+      final: (at) => {
+        crumbs(at, 16);
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
         if (p.pop) this.pops.push({ text: p.pop, x: at.x, y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
-        end(); return;
-      }
-    }
+      } };
+    if (m.carry) { if (this.ruleCarry(m.carry, f.x + f.vx * dt, dir, reach, dt, hit)) end(); return; }   // carrying the rival to the wall
+    if (o) { m.carry = { o, dealt: 0, pulseT: 0 }; if (this.ruleCarry(m.carry, f.x, dir, reach, 0, hit)) end(); return; }
     if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) end();
   }
 

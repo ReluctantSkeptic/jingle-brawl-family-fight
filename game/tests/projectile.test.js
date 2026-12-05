@@ -49,9 +49,9 @@ test("hit: lands once for its damage with a pixel burst at the contact, then dis
   let burst = null, e = null;
   for (let i = 0; i < 120 && b.hp === 100; i++) { e = projs(g)[0] || e; g.step(1 / 60); }
   burst = g.parts.find((p) => p.type === "pburst");
-  step(g, 1.5);
-  assert.equal(b.hp, 100 - P.dmg, "exactly one hit");
-  assert.equal(projs(g).length, 0, "gone after the hit"); assert.ok(e && e.t >= e.life, "the laptop itself was removed on contact");
+  step(g, 3);
+  assert.equal(b.hp, 100 - P.dmg, "total damage = its damage (pulses + the last hit)");
+  assert.equal(projs(g).length, 0, "gone after the last hit"); assert.ok(e && e.t >= e.life, "the laptop itself was removed on contact");
   assert.ok(burst && Math.abs(burst.y - (GROUND - P.y)) < 2 && burst.x < b.x, "burst at the laptop's contact point");
   assert.ok(b.stun > 0 || b.hp === 100 - P.dmg);
   assert.ok(a.meter > 0 && b.meter > 0, "meter gain on hit follows the existing rule");
@@ -60,8 +60,8 @@ test("hit: lands once for its damage with a pixel burst at the contact, then dis
 test("no double hit: in a 2v2 only the first enemy in its path is struck", () => {
   const { g } = duel(["roman", "remi", "yuriy", "paul"], [400, 900, 300, 1300]);
   const a = g.get("p0"), b = g.get("p1"), d = g.get("p3");
-  a.meter = 100; g.attack("p0", "sp", 1); step(g, 2.5);
-  assert.equal(b.hp, 100 - P.dmg); assert.equal(d.hp, 100, "the laptop stopped at the first rival");
+  a.meter = 100; g.attack("p0", "sp", 1); step(g, 5);
+  assert.equal(b.hp, 100 - P.dmg); assert.equal(d.hp, 100, "only the first rival is struck (and carried)");
 });
 
 test("thrown the wrong way it still goes the rival's way and hits once (never leaves the arena)", () => {
@@ -69,7 +69,7 @@ test("thrown the wrong way it still goes the rival's way and hits once (never le
   a.meter = 100; g.attack("p0", "sp", -1); g.aim(a, -1); a.face = -1;
   step(g, P.startup + 0.02);
   const [e] = projs(g); assert.ok(e && e.face === 1, "sent toward the rival's side");
-  for (let i = 0; i < 300 && b.hp === 100; i++) g.step(1 / 60);
+  for (let i = 0; i < 300 && projs(g).length; i++) g.step(1 / 60);
   assert.equal(b.hp, 100 - P.dmg); assert.equal(projs(g).length, 0);
 });
 

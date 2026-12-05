@@ -122,36 +122,61 @@ test("the CPU uses its special from range and sometimes jumps incoming ones", as
   assert.equal(g.incomingSpecial(a), Infinity, "your own special isn't incoming");
 });
 
-const V = BY_ID.vasily.rush;
-test("Vasily's Venik Hurricane: spins across low, one damage event with a leaf burst at the rival, push-back, landing and locked recovery", () => {
-  const { g, a, b } = duel("vasily", "remi", [400, 1500]);
-  assert.equal(BY_ID.vasily.specialFx, "rush"); assert.equal(V.dmg, 16);
+// run a special against a grounded rival to its end: hit events (pulses + the last hit), total damage, the rival's final x
+function toEnd(id, xs = [400, 1300], rival = "remi") {
+  const { g, a, b } = duel(id, rival, xs);
   a.meter = 100; g.attack("a", "sp", 1);
-  for (let i = 0; i < Math.round(V.startup * 60) + 2; i++) g.step(T);
-  assert.equal(a.mode?.type, "rush", "spinning after the wind-up"); const x0 = a.x;
-  assert.ok(GROUND - a.y < S.clear, "low enough to jump over");
-  for (let i = 0; i < 20; i++) g.step(T); assert.ok(a.x > x0 + S.speed * 0.3, "travels toward the rival");
-  let hits = 0, hp = b.hp;
-  for (let i = 0; i < 400 && a.mode; i++) { g.step(T); if (b.hp < hp) { hits++; hp = b.hp; } }
-  assert.equal(a.mode, null); assert.equal(hits, 1); assert.equal(b.hp, 100 - V.dmg, "one damage event");
+  let hits = 0, hp = b.hp, seen = false, first = null, carried = 0;
+  for (let i = 0; i < 600; i++) {
+    const m = mover(g, a); if (m) seen = true; else if (seen) break;
+    g.step(T); if (b.hp < hp) { hits++; hp = b.hp; first ??= b.x; }
+    if (first !== null && m) carried = Math.max(carried, Math.abs(b.x - first));
+  }
+  return { g, a, b, hits, total: 100 - b.hp, carried };
+}
+
+test("carry: a special that connects keeps going and pushes the rival to the wall, with hit pulses, total = its damage (every fighter)", () => {
+  for (const id of IDS) {
+    const { g, b, hits, total, carried } = toEnd(id);
+    const need = g.specialHit(id);
+    assert.equal(total, need, `${id}: total damage capped at ${need} (got ${total})`);
+    assert.ok(hits >= 3, `${id}: pulses through the whole run (${hits} hits)`);
+    assert.ok(carried > 300, `${id}: the rival is carried along (${carried | 0} px)`);
+    assert.ok(RIGHT - b.x < 260, `${id}: all the way to the wall (${b.x | 0})`);
+  }
+});
+
+test("carry: the pulses are small, the last hit at the wall is the big one (knockdown)", () => {
+  const { g, a, b } = duel("vasily", "remi", [400, 1100]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  const drops = []; let hp = 100;
+  for (let i = 0; i < 600 && (a.mode?.rule || a.cast || drops.length === 0); i++) { g.step(T); if (b.hp < hp) { drops.push(hp - b.hp); hp = b.hp; } }
+  const last = drops[drops.length - 1];
+  assert.ok(drops.slice(0, -1).every((d) => d <= 3), `small pulses ${drops}`); assert.ok(last >= 6, `big last hit ${last}`);
+  assert.ok(b.vy < 0 || b.y < GROUND - 1 || b.stun > 0.3, "knocked down");
+});
+
+const V = BY_ID.vasily.rush;
+test("Vasily's Venik Hurricane: spins across low, carries the rival with leaf-burst pulses, push-back, landing and locked recovery", () => {
+  assert.equal(BY_ID.vasily.specialFx, "rush"); assert.equal(V.dmg, 16);
+  const { g, a, b, total } = toEnd("vasily", [400, 1500]);
+  assert.equal(total, V.dmg); assert.equal(a.mode, null);
   const leaves = g.parts.filter((q) => q.type === "crumb" && /^#(2f7d2a|5cae38|9bd155)/.test(q.c));
-  assert.ok(leaves.length >= 8, "leaf burst where the veniks connect"); assert.ok(leaves.every((q) => Math.abs(q.x - b.x) < 200), "at the rival");
-  for (let i = 0; i < 20; i++) { g.step(T); assert.equal(b.hp, 100 - V.dmg, "no extra damage from the burst run"); }
+  assert.ok(leaves.length >= 8, "leaf bursts where the veniks connect");
+  for (let i = 0; i < 20; i++) { g.step(T); assert.equal(b.hp, 100 - V.dmg, "no extra damage after the run"); }
   assert.ok(b.x > a.x + 60, "the rival is pushed away");
 });
 
 test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars, Phoebe)", () => {
   for (const id of ["vasily", "em", "mars", "phoebe"]) {
     const R = BY_ID[id].rush;
-    const { g, a, b } = duel(id, "remi", [800, 1000]);
-    a.meter = 100; g.attack("a", "sp", 1);
-    for (let i = 0; i < 200 && b.hp === 100; i++) g.step(T);
+    const { g, a, b } = toEnd(id, [800, 1000]);
     assert.equal(b.hp, 100 - R.dmg); assert.ok(g.recovering(a));
     g.attack("a", "lp"); assert.equal(a.atk, null, "locked during recovery");
     const rows = { sp: { frames: Array(8).fill({}) } }, at = { meta: { strike: { sp: [3, 6] } } };
     const fakeAt = { ...at, meta: { ...at.meta, directions: { right: rows, left: rows } } };
     const pick = (f) => g.atlasPick(f, fakeAt);
-    assert.equal(pick(a)[1], 7, "landing frame");
+    assert.ok(pick(a)[1] === 7, `${id} landing frame`);
     const spin = { ...a, spPoseT: 0, spLand: false, mode: { type: "rush", t: 0, cfg: R } };
     const seen = new Set(); for (let t = 0; t < 1; t += 1 / 30) { spin.mode.t = t; seen.add(pick(spin)[1]); }
     assert.deepEqual([...seen].sort(), [3, 4, 5, 6], "spin loop frames");
@@ -160,46 +185,19 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
   }
 });
 
-const E = BY_ID.em.rush;
-test("Em's Rolling Pin Pirouette: a low twirl across the yard, CLANG with flour and sparkles at the rival, 16 damage", () => {
-  assert.equal(BY_ID.em.specialFx, "rush"); assert.equal(BY_ID.em.special, "Rolling Pin Pirouette"); assert.equal(E.dmg, 16);
-  const { g, a, b } = duel("em", "remi", [400, 1500]);
-  a.meter = 100; g.attack("a", "sp", 1);
-  for (let i = 0; i < Math.round(E.startup * 60) + 2; i++) g.step(T);
-  assert.equal(a.mode?.type, "rush"); assert.ok(GROUND - a.y < S.clear);
-  for (let i = 0; i < 400 && a.mode; i++) g.step(T);
-  assert.equal(b.hp, 100 - E.dmg);
-  const flour = g.parts.filter((q) => q.type === "crumb" && E.burst.includes(q.c));
-  assert.ok(flour.length >= 8 && flour.every((q) => Math.abs(q.x - b.x) < 200), "flour/sparkle burst at the rival");
-  assert.ok(g.pops.some((p) => p.text === "CLANG!"));
-});
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"]]) {
+  test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
+    const R = BY_ID[id].rush;
+    assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
+    const { g, total } = toEnd(id, [400, 1300]);
+    assert.equal(total, 16); assert.ok(g.pops.some((p) => p.text === pop));
+    assert.ok(g.parts.filter((q) => q.type === "crumb" && R.burst.includes(q.c)).length >= 8, "bursts of its colours");
+  });
+}
 
-const L = BY_ID.matt.projectile;
-test("Matt's Timber Tumble: the log rolls along the floor (never up), knocks a grounded rival down once and breaks away", () => {
-  assert.equal(BY_ID.matt.specialFx, "projectile"); assert.equal(L.dmg, 16);
-  const { g, a, b } = duel("matt", "remi", [400, 1500]);
-  a.meter = 100; g.attack("a", "sp", 1);
-  for (let i = 0; i < Math.round(L.startup * 60) + 3; i++) g.step(T);
-  const e = g.ents.find((x) => x.kind === "projectile"); assert.ok(e, "rolling");
-  let hp = b.hp, hits = 0, broke = false;
-  for (let i = 0; i < 400 && e.t < e.life; i++) {
-    g.step(T); assert.ok(Math.abs(e.y - (GROUND - L.y)) < 1, "on the floor");
-    if (b.hp < hp) { hits++; hp = b.hp; broke = g.ents.some((x) => x.kind === "fxbounce"); }
-  }
-  assert.equal(hits, 1); assert.equal(b.hp, 100 - L.dmg);
-  assert.ok(broke, "the log breaks away"); assert.ok(b.stun > 0 || b.y < GROUND - 1, "knocked down");
-});
-
-const Y = BY_ID.esty.rush;
-test("Esty's Booster Shot Slide: a low slide, syringe first, sparkle burst at the rival, then the one-knee landing and standing up", () => {
-  assert.equal(BY_ID.esty.specialFx, "rush"); assert.equal(Y.dmg, 16); assert.equal(Y.hover, 0, "on the floor");
-  const { g, a, b } = duel("esty", "remi", [400, 1500]);
-  a.meter = 100; g.attack("a", "sp", 1);
-  for (let i = 0; i < 400 && b.hp === 100; i++) g.step(T);
-  assert.equal(b.hp, 100 - Y.dmg); assert.ok(g.pops.some((p) => p.text === "SPARKLE!"));
-  const sparks = g.parts.filter((q) => q.type === "crumb" && Y.burst.includes(q.c));
-  assert.ok(sparks.length >= 8 && sparks.every((q) => Math.abs(q.x - b.x) < 200), "sparkle burst at the rival");
-  // sp row: slide loop 3-5, then the knee (6) and standing up (7) across the recovery
+test("Esty's slide: loop 3-5, then the one-knee landing (6) and standing up (7) across the recovery", () => {
+  const Y = BY_ID.esty.rush; assert.equal(Y.hover, 0, "on the floor");
+  const { g, a } = toEnd("esty", [800, 1000]);
   const rows = { sp: { frames: Array(8).fill({}) } }, fakeAt = { meta: { strike: { sp: [3, 5] }, directions: { right: rows, left: rows } } };
   const slide = { ...a, spPoseT: 0, spLand: false, mode: { type: "rush", t: 0, cfg: Y } };
   const seen = new Set(); for (let t = 0; t < 1; t += 1 / 30) { slide.mode.t = t; seen.add(g.atlasPick(slide, fakeAt)[1]); }
@@ -208,23 +206,22 @@ test("Esty's Booster Shot Slide: a low slide, syringe first, sparkle burst at th
   assert.ok(land.includes(6) && land.includes(7) && land.indexOf(6) < land.indexOf(7), `knee then stand (${[...new Set(land)]})`);
 });
 
-const M = BY_ID.mars.rush;
-test("Mars's Thunder Tail Tornado: an electric spin kick across low, lightning burst and ZAP at the rival, arcs on the way", () => {
-  assert.equal(BY_ID.mars.specialFx, "rush"); assert.equal(M.dmg, 16);
-  const { g, a, b } = duel("mars", "remi", [400, 1500]);
+test("Mars's spin crackles with electric arcs on the way and stays low", () => {
+  const { g, a } = duel("mars", "remi", [400, 1500]);
   a.meter = 100; g.attack("a", "sp", 1);
   let arcs = 0;
-  for (let i = 0; i < 400 && b.hp === 100; i++) { g.step(T); if (a.mode?.rule && g.parts.some((q) => q.type === "bolt")) arcs++; assert.ok(!a.mode?.rule || GROUND - a.y < S.clear, "low enough to jump over"); }
-  assert.equal(b.hp, 100 - M.dmg); assert.ok(arcs > 5, "electric arcs while spinning"); assert.ok(g.pops.some((p) => p.text === "ZAP!"));
+  for (let i = 0; i < 400; i++) { g.step(T); if (a.mode?.rule && g.parts.some((q) => q.type === "bolt")) arcs++; assert.ok(!a.mode?.rule || GROUND - a.y < S.clear); }
+  assert.ok(arcs > 5);
 });
 
-const D = BY_ID.phoebe.rush;
-test("Phoebe's Squishy Dumpling Cartwheel: a cartwheel across on the floor, SQUISH with a pink puff at the rival, 16 damage", () => {
-  assert.equal(BY_ID.phoebe.specialFx, "rush"); assert.equal(D.dmg, 16); assert.equal(D.hover, 0);
-  const { g, a, b } = duel("phoebe", "remi", [400, 1500]);
+const L = BY_ID.matt.projectile;
+test("Matt's Timber Tumble: the log rolls along the floor (never up), pushes the rival to the wall and breaks away on the last hit", () => {
+  assert.equal(BY_ID.matt.specialFx, "projectile"); assert.equal(L.dmg, 16);
+  const { g, a, b } = duel("matt", "remi", [400, 1500]);
   a.meter = 100; g.attack("a", "sp", 1);
-  for (let i = 0; i < 400 && b.hp === 100; i++) g.step(T);
-  assert.equal(b.hp, 100 - D.dmg); assert.ok(g.pops.some((p) => p.text === "SQUISH!"));
-  const puff = g.parts.filter((q) => q.type === "crumb" && D.burst.includes(q.c));
-  assert.ok(puff.length >= 8 && puff.every((q) => Math.abs(q.x - b.x) < 200), "pink puff at the rival");
+  for (let i = 0; i < Math.round(L.startup * 60) + 3; i++) g.step(T);
+  const e = g.ents.find((x) => x.kind === "projectile"); assert.ok(e, "rolling");
+  let broke = false;
+  for (let i = 0; i < 400 && e.t < e.life; i++) { g.step(T); if (e.t < e.life) assert.ok(Math.abs(e.y - (GROUND - L.y)) < 1, "on the floor"); broke ||= g.ents.some((x) => x.kind === "fxbounce"); }
+  assert.equal(b.hp, 100 - L.dmg); assert.ok(broke, "the log breaks away"); assert.ok(RIGHT - b.x < 260, "pushed to the wall");
 });
