@@ -1,0 +1,16 @@
+Art direction for one game sprite sheet of ONE character: {who}.
+IDENTITY FACTS (these come from the person, never from the style kit): {facts}
+
+REFERENCES
+{refs}
+
+STYLE (one fixed style for every fighter in this game; it is exactly the drawing style of the STYLE KIT): a chunky HD pixel-art fighting-game sprite: a THICK, continuous, near-black outline (about 3 px at this size) around the whole figure and around every shape (hair, face, hands, clothes, shoes); FLAT colour fills with ONE hard shadow tone and at most a few small highlights; slightly blocky, crisp pixel edges. NO soft painted shading, NO 3D render look, NO gradients, NO airbrush, NO blur, NO thin or missing outlines.
+FACE (style kit rule, overrides the portrait): strict side profile, ONE small simple eye: a small dark oval about one tenth of the head width with at most one tiny white highlight; NO large iris, NO big white of the eye, NO eyelashes beyond one small stroke, NO anime eyes. A small nose bump, a small simple mouth. The eye in the sprite is much SMALLER than the eye in the portrait.
+EXPRESSION: friendly and confident (children look cute and cheerful with a small smile); never angry or scowling in the guard poses.
+COLOURS: keep every colour exactly as the identity facts say; NO pink, purple or magenta tint anywhere on the character (the magenta is background only).
+PROPORTIONS ({group}): {prop} Every cell has the SAME head size and body scale; cell 0 is the plain guard stance at full scale.
+Strict side profile facing RIGHT in every cell: nose, chest and toes point right, only the near eye is visible; the head and torso NEVER turn toward the viewer and never face front or three-quarter.
+
+{layout}
+Poses, one per cell, left to right, top row first:
+{poses}
