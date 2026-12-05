@@ -35,6 +35,10 @@ export const RUSHES = {
   // Mars (FGDF-28): grows a lightning-bolt tail and spins in an electric hurricane kick; lightning burst at the contact
   thunder: { dmg: 16, startup: 0.5, recover: 0.45, kb: 760, up: 460, stun: 0.6, hover: 22, spinFps: 15, bursts: 4, pushBack: 250, maxT: 6,
     burst: ["#fff7a0", "#ffd23f", "#ffffff", "#8fe3ff"], pop: "ZAP!", popColor: "#ffd23f", trail: "zap" },
+  // Esther (FGDF-30): a track-star speed-run tackle. A ~1 s cartoon feet-spin wind-up in one spot (sp 1-2 = the leg-blur wheel, with
+  // dust and smoke puffs), then a sprint across with huge exaggerated strides (sp 3-6) and speed lines, tackling the rival along; 7 = skid stop
+  sprint: { dmg: 16, startup: 1.0, recover: 0.5, kb: 820, up: 520, stun: 0.7, hover: 0, spinFps: 12, bursts: 4, pushBack: 150, maxT: 6, hitY: 110,
+    wind: [1, 2], windFps: 16, windDust: true, burst: ["#ffffff", "#d9d2c5", "#ff5a4e", "#b9ff3a"], pop: "TACKLE!", popColor: "#ff5a4e", trail: "speed" },
 };
 
 export const PROJECTILES = {
@@ -77,7 +81,8 @@ export const CHARACTERS = {
   vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls a leafy sauna venik in each hand like helicopter blades and whips rivals off their feet.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.venik }),
   ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
-  esther: C("esther", "Esther", { title: "Frosty Finisher", special: "Snowman Steamroller", desc: "Rolls a grinning snowman across the arena like a frosty bowling ball. Strike!", families: ["stasyuk"] }),
+  esther: C("esther", "Esther", { title: "Track Star", special: "Turbo Track Tackle", desc: "Spins her feet in one spot like a cartoon until the smoke pours out, then sprints across the yard with giant strides and tackles rivals all the way to the wall.", specialFx: "rush", families: ["stasyuk"],
+    rush: RUSHES.sprint }),
   abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
   gracy: C("gracy", "Gracie", { title: "Giggle Gust", special: "Jingle Bell Giggle Gust", desc: "Laughs so hard a jingle-bell hurricane blasts everyone clear off their feet. Hee hee!", families: ["stasyuk"] }),
   esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Booster Shot Slide", desc: "Pulls out a giant cartoon syringe and glam-slides across the yard, syringe first, then strikes a pose on one knee.", specialFx: "rush", families: ["stasyuk"],

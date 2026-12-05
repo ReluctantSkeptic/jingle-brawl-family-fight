@@ -168,7 +168,7 @@ test("Vasily's Venik Hurricane: spins across low, carries the rival with leaf-bu
 });
 
 test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars, Phoebe)", () => {
-  for (const id of ["vasily", "em", "mars", "phoebe"]) {
+  for (const id of ["vasily", "em", "mars", "phoebe", "esther"]) {
     const R = BY_ID[id].rush;
     const { g, a, b } = toEnd(id, [800, 1000]);
     assert.equal(b.hp, 100 - R.dmg); assert.ok(g.recovering(a));
@@ -185,7 +185,7 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
   }
 });
 
-for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"]]) {
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "TACKLE!"]]) {
   test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
     const R = BY_ID[id].rush;
     assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
@@ -224,4 +224,26 @@ test("Matt's Timber Tumble: the log rolls along the floor (never up), pushes the
   let broke = false;
   for (let i = 0; i < 400 && e.t < e.life; i++) { g.step(T); if (e.t < e.life) assert.ok(Math.abs(e.y - (GROUND - L.y)) < 1, "on the floor"); broke ||= g.ents.some((x) => x.kind === "fxbounce"); }
   assert.equal(b.hp, 100 - L.dmg); assert.ok(broke, "the log breaks away"); assert.ok(RIGHT - b.x < 260, "pushed to the wall");
+});
+
+test("Esther's Turbo Track Tackle: a ~1 s feet-spin wind-up in one spot (wheel frames 1-2, dust and smoke), then a low sprint with speed lines", () => {
+  const R = BY_ID.esther.rush; assert.equal(BY_ID.esther.specialFx, "rush"); assert.equal(R.dmg, 16); assert.equal(R.hover, 0);
+  assert.ok(R.startup >= 0.9 && R.startup <= 1.1, "about a second of wind-up");
+  const { g, a } = duel("esther", "remi", [400, 1500]);
+  const rows = { sp: { frames: Array(8).fill({}) } }, fakeAt = { meta: { strike: { sp: [3, 6] }, directions: { right: rows, left: rows } } };
+  a.meter = 100; g.attack("a", "sp", 1); const x0 = a.x, wheel = new Set(); let smoke = 0, dust = 0;
+  for (let i = 0; i < 58; i++) { g.step(T); if (a.cast && a.cast.t > 0.15) wheel.add(g.atlasPick(a, fakeAt)[1]);
+    smoke = Math.max(smoke, g.parts.filter((q) => q.type === "puff").length); dust = Math.max(dust, g.parts.filter((q) => q.type === "dust").length); }
+  assert.deepEqual([...wheel].sort(), [1, 2], "the leg-blur wheel loops"); assert.ok(Math.abs(a.x - x0) < 2, "spins in one spot");
+  assert.ok(smoke > 0 && dust > 4, `dust ${dust} and smoke ${smoke}`);
+  let streaks = 0;
+  for (let i = 0; i < 60; i++) { g.step(T); if (a.mode?.rule) { streaks += g.parts.filter((q) => q.type === "streak").length; assert.ok(GROUND - a.y < S.clear); } }
+  assert.ok(streaks > 0, "speed lines"); assert.ok(a.x > x0 + 300, "sprinting across");
+});
+
+test("Esther's tackle is jump-only: a rival who jumps it in time is cleared", () => {
+  const { g, a, b } = duel("esther", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+  for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(b.hp, 100);
 });

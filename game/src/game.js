@@ -452,6 +452,8 @@ export class Game {
     if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
       const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
       if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
+      else if (p.trail === "speed") { this.parts.push({ type: "streak", x: f.x - dir * rand(40, 90), y: f.y - rand(20, 200), dir, len: rand(90, 200), t: 0, life: 0.22 });
+        if (Math.random() < 0.5) this.dust(f.x - dir * 30, GROUND - 6, -dir, 1); }
       else if (p.trail === "zap") this.parts.push({ type: "bolt", x1: x, y1: y, x2: x - dir * rand(40, 110), y2: y + rand(-50, 50), t: 0, life: 0.12 });
       else this.parts.push({ type: "flake", x, y, vx: -dir * rand(80, 220), vy: rand(-120, -20), t: 0, life: 0.5, r: rand(5, 9), rot: 0, gold: true });
     }
@@ -509,6 +511,12 @@ export class Game {
       for (const c of this.casts.slice()) {
         if (this.phase !== "fight") { c.f.cast = null; this.casts.splice(this.casts.indexOf(c), 1); continue; }
         c.t += dt;
+        const rw = this.rushOf(c.char);
+        if (rw?.windDust && c.t > 0.12 && !c.f.ko) {   // feet spinning in one spot: dust kicked back and puffs of smoke billowing behind the shoes (never over the leg wheel)
+          c.dustT = (c.dustT || 0) + dt;
+          if (c.dustT > 0.05) { c.dustT = 0; const side = -c.f.face || -1; this.dust(c.f.x + side * 24, GROUND - 8, side, 2);
+            if (Math.random() < 0.5) this.parts.push({ type: "puff", x: c.f.x + side * rand(50, 90), y: GROUND - rand(0, 16), vx: side * rand(60, 160), vy: rand(-90, -30), nograv: true, t: 0, life: rand(0.35, 0.55), s: rand(0.6, 1.0) }); }
+        }
         if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseDur = this.projectileOf(c.char)?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; this.doSpecial(c.f, c.char, c.target); } }
       }
     }
@@ -875,6 +883,8 @@ export class Game {
     if (this.phase === "over") return this.winner === f.team ? ["wave", Math.floor(f.animT * 8) % rows.wave.frames.length] : ["fail", Math.min(rows.fail.frames.length - 1, 3 + Math.floor(f.animT * 3))];
     if (f.stun > 0) return ["hit", f.hitT < 0.09 ? 0 : f.hitT < 0.24 ? 1 : f.stun < 0.1 ? 3 : 2];
     const [spStart, spEnd] = at.meta.strike.sp;
+    const wind = f.cast && this.rushOf(f.cast.char)?.wind;   // Esther: the feet-spin wheel frames loop through the wind-up
+    if (wind && f.cast.t > 0.12) return ["sp", wind[Math.floor(f.cast.t * this.rushOf(f.cast.char).windFps) % wind.length]];
     if (f.cast) return ["sp", Math.min(spStart - 1, Math.floor(f.cast.t / f.cast.dur * spStart))];
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
     if (f.mode?.type === "rush") return ["sp", spStart + Math.floor(f.mode.t * f.mode.cfg.spinFps) % (spEnd - spStart + 1)];   // the spin loop
@@ -979,6 +989,7 @@ export class Game {
       else if (p.type === "heart") { c.save(); c.globalAlpha = 1 - k; fx.heart(c, p.x, p.y, 2); c.restore(); }
       else if (p.type === "smoke") fx.smokePuff(c, p.x, p.y, 60 + k * 60, 1 - k);
       else if (p.type === "stamp") fx.stamp(c, p.x, p.y, 1.4 - Math.min(0.4, p.t * 3), Math.min(1, (1 - k) * 3));
+      else if (p.type === "streak") { c.save(); c.globalAlpha = (1 - k) * 0.85; c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.dir * p.len * (1 - k * 0.5), p.y); c.stroke(); c.restore(); }
       else if (p.type === "bolt") fx.bolt(c, p.x1, p.y1, p.x2, p.y2, this.time, "#ffd84d");
     }
     for (const p of this.pops) {

@@ -78,8 +78,20 @@
  "esther": {
   "group": "adult",
   "who": "the young woman Esther",
-  "facts": "long wavy auburn hair with a small dark hair clip, small gold hoop earrings, a denim jacket over a black top, blue jeans, white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esther.png"
+  "facts": "long wavy auburn hair pulled back into a high ponytail, a bright red sweat HEADBAND across her forehead, small gold hoop earrings; dressed as a TRACK ATHLETE (no jacket, no jeans): a fitted coral-red short-sleeve running t-shirt with a small white square race bib pinned on the front showing a big black number 7, black running shorts (mid-thigh), white ankle socks and bright neon-green running shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esther.png",
+  "sp_kind": "rush",
+  "sp_prop": "her own running legs (no prop: draw NO object in her hands)",
+  "sp_poses": [
+   "GUARD",
+   "special: CARTOON FEET-SPIN WIND-UP (running in place before a sprint): upper body leaning forward in a sprinter's lean, fists pumping, a fierce determined grin; her legs spin in place so fast they are drawn as ONE blurred circular WHEEL of legs and neon-green shoes under her hips (a classic cartoon leg-wheel of motion arcs), the wheel touching the ground line, small grey-white dust and smoke puffs kicked up at the wheel; wheel phase 1",
+   "special: CARTOON FEET-SPIN WIND-UP, same pose as the previous cell: leaning forward, fists pumping the other way, the legs a blurred spinning WHEEL of motion arcs and shoes under her hips (the arcs and shoes rotated to new positions), bigger dust and smoke puffs billowing from the wheel at the ground line; wheel phase 2",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 1 of 4: a HUGE exaggerated stride, the front leg reaching far forward with the heel striking the ground line, the rear leg stretched far back, legs almost in a split",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 2 of 4: airborne bound, both feet off the ground, the rear knee driving forward high, the other leg trailing straight behind",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 3 of 4: a HUGE exaggerated stride with the OTHER leg in front reaching far forward, heel striking the ground line, the first leg stretched far back",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 4 of 4: airborne bound, both feet off the ground, the other knee driving forward high, the first leg trailing straight behind",
+   "special: skidding stop after the tackle: both feet planted on the ground line in a wide stance, leaning back a little, one fist pumped up in victory, a small dust cloud at her shoes"
+  ]
  },
  "esty": {
   "group": "kid",
