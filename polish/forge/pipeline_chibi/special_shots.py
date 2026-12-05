@@ -33,7 +33,7 @@ first_proj = next(i for i, s in enumerate(shots) if i > 0 and not s["cast"] and 
 keys = {"1_startup": max(0, first_proj - 3), "2_release": first_proj, "3_mid": (first_proj + hit) // 2, "4_hit": min(len(shots) - 1, hit + 2)}   # +2: past the one-frame impact flash, burst and knockback visible
 box = (200, int(H * 0.45), 1720, int(H * 0.98)) if W == 1920 else (0, 0, W, H)
 for name, i in keys.items(): Image.open(OUT / "frames" / shots[i]["f"]).crop(box).save(OUT / f"{ID}_special_{name}.png")
-end = min(len(shots), hit + 14)
+last = max((i for i in range(1, len(shots)) if shots[i]["hp"] < shots[i - 1]["hp"]), default=hit); end = min(len(shots), max(hit, last) + 14)   # the carry: through the last hit at the wall
 gif = [Image.open(OUT / "frames" / s["f"]).crop(box).convert("RGB") for s in shots[:end]]
 gif = [g.resize((g.width // 2, g.height // 2), Image.NEAREST).quantize(colors=128, method=Image.Quantize.MEDIANCUT) for g in gif]
 gif[0].save(OUT / f"{ID}_special.gif", save_all=True, append_images=gif[1:], duration=33, loop=0, optimize=True)
