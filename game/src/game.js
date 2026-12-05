@@ -4,7 +4,7 @@ import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
 const quietSfx = new Proxy({}, { get: () => () => {} });
-import { fightAtlas, facingRows, attackFrame, drawFightFrame, rankScale, tipOffset, drawnTipOffset, bodyExtent, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
+import { fightAtlas, facingRows, attackFrame, drawFightFrame, rankScale, tipOffset, drawnTipOffset, bodyExtent, fighterScale, fxSheet, drawFxFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
 import * as pfx from "./pixelFx.js";
 
 import { HouseBackdrop } from "./stages.js";
@@ -109,7 +109,7 @@ export class Game {
     // The phone can deliver turn and attack between two host simulation ticks.
     // Record the requested facing immediately, but never turn an ongoing action.
     const dir = k.aim === -1 || k.aim === 1 ? k.aim : axis(f.input);
-    if (dir && this.phase === "fight" && !f.cast && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
+    if (dir && this.phase === "fight" && !f.cast && !this.recovering(f) && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
       this.aim(f, dir);
       f.spPoseT = 0;
     }
@@ -133,7 +133,7 @@ export class Game {
 
   jump(pid) {
     const f = this.get(pid);
-    if (!f || f.ko || f.cast || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.acted(f); this.sfx.jump(); }
   }
 
@@ -147,7 +147,7 @@ export class Game {
 
   attack(pid, move, queuedFace = 0, chained = false) {
     const f = this.get(pid);
-    if (!f || f.ko || f.cast || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     if (f.atk) {
       const { m, t } = f.atk;
       if (!Object.hasOwn(MOVES, move)) return;
@@ -164,7 +164,7 @@ export class Game {
       }
       return;
     }
-    if (move === "sp" ? f.meter < 100 : !Object.hasOwn(MOVES, move)) return;
+    if (move === "sp" ? f.meter < 100 || this.projectileLive(f) : !Object.hasOwn(MOVES, move)) return;
     const dir = queuedFace || axis(f.input);
     if (dir) this.aim(f, dir);
     this.acted(f);
@@ -284,12 +284,31 @@ export class Game {
   special(f) {
     f.meter = 0;
     f.specialArt = this.captureArt(f);
+    const proj = this.projectileOf(f.char);
     // The caster winds up for SPECIAL_CAST seconds, untouchable and rooted, while everyone else
     // keeps moving, fighting and running the clock. The special fires when the wind-up ends.
-    f.cast = { f, char: f.char, name: f.name, t: 0, dur: SPECIAL_CAST };
-    this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, SPECIAL_CAST + 0.05); f.vx = 0;
+    const dur = proj?.startup ?? SPECIAL_CAST;
+    f.cast = { f, char: f.char, name: f.name, t: 0, dur };
+    this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, dur + 0.05); f.vx = 0;
     this.sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
+  }
+
+  // --- Projectile specials (data: roster.js PROJECTILES) -------------------
+  projectileOf(char) { const p = BY_ID[char]; return p?.specialFx === "projectile" ? p.projectile : null; }
+  projectileLive(f) { return this.ents.some((e) => e.kind === "projectile" && e.owner === f && e.t < e.life); }
+  recovering(f) { return !!f.spLock && f.spPoseT > 0; }
+  // Released on the sp row's strike frame (atlasPick): travels straight at y above the floor, hits the first enemy whose
+  // size-blind hurtbox (230 tall, same for everyone) it touches, once, with a pixel burst at the contact, then disappears;
+  // also disappears past the arena edge. Not blockable (the game has no block); one live per fighter (attack() refuses sp).
+  spawnProjectile(f, p) {
+    const face = f.face, x0 = clamp(f.x + face * p.spawnX, LEFT - 40, RIGHT + 40);
+    return this.spawn({ kind: "projectile", team: f.team, owner: f, proj: p, sheet: p.sheet, x: x0, y: f.y - p.y, face, vx: face * p.speed, r: p.r,
+      life: 4, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, single: true,
+      hits: (e, o) => o.inv <= 0 && (o.x - e.x) * e.face < e.r + 40 && (o.x - e.x) * e.face > -(e.r + 40) && e.y <= o.y + 8 && e.y >= o.y - 230 - 8,
+      hitAt: (e, o) => ({ x: e.x + e.face * e.r * 0.6, y: e.y }),
+      onHitSelf: (e) => { e.life = 0; },
+      update: (e) => { if (e.x < LEFT - 160 || e.x > RIGHT + 160) e.life = 0; } });
   }
 
   after(seconds, run) { this.pending.push({ remaining: seconds, run }); }
@@ -299,6 +318,7 @@ export class Game {
     const target = this.nearestEnemy(f);
     const S = (o) => this.spawn(Object.assign({ team, owner: f }, o));
     switch (id) {
+      case "projectile": { const p = this.projectileOf(char); if (p) { this.spawnProjectile(f, p); f.spLock = true; } break; }
       case "abby": S({ kind: "lights", x: f.x + face * 40, y: f.y - 120, face, life: 1.0, len: 0, dmg: 16, kb: 300, up: 200, stun: 0.9, update: (e, dt) => { e.len = Math.min(1100, e.len + 3200 * dt); e.x = f.x + face * 40; e.y = f.y - 120; }, hits: (e, o) => { const dx = (o.x - e.x) * e.face; return dx > -20 && dx < e.len && Math.abs(o.y - 100 - e.y) < 130; } }); break;
       case "ares": {
         const tx = target ? target.x : f.x + face * 500;
@@ -392,7 +412,7 @@ export class Game {
       for (const c of this.casts.slice()) {
         if (this.phase !== "fight") { c.f.cast = null; this.casts.splice(this.casts.indexOf(c), 1); continue; }
         c.t += dt;
-        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseT = SPECIAL_RELEASE; this.doSpecial(c.f, c.char); } }
+        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseDur = this.projectileOf(c.char)?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; this.doSpecial(c.f, c.char); } }
       }
     }
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
@@ -450,7 +470,8 @@ export class Game {
         else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
       }
       // movement
-      const busy = f.ko || f.stun > 0 || f.mode || f.cast || frozenInputs;
+      if (f.spLock && f.spPoseT <= 0) f.spLock = false;
+      const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
       if (!busy && !f.dummy) {
         let dir = axis(f.input);
@@ -603,7 +624,7 @@ export class Game {
           if (hitting) {
             e.hit.add(o.pid);
             const dir = e.face || Math.sign(e.vx || o.x - e.x) || 1;
-            this.hurt(o, e.dmg, dir * (e.kb || 300), e.up || 200, e.stun || 0.3, e.owner, e.dmg >= 9, { x: o.x, y: o.y - 110 });
+            this.hurt(o, e.dmg, dir * (e.kb || 300), e.up || 200, e.stun || 0.3, e.owner, e.dmg >= 9, e.hitAt ? e.hitAt(e, o) : { x: o.x, y: o.y - 110 });
             if (e.single) { e.onHitSelf && e.onHitSelf(e); break; }
             if (e.kind === "chestnut" || e.kind === "snowball" || e.kind === "marsh") { e.life = 0; break; }
           }
@@ -757,7 +778,7 @@ export class Game {
     if (f.cast) return ["sp", Math.min(spStart - 1, Math.floor(f.cast.t / f.cast.dur * spStart))];
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
     if (f.spPoseT > 0 && !f.atk) {
-      const n = rows.sp.frames.length, elapsed = 1 - f.spPoseT / SPECIAL_RELEASE;
+      const n = rows.sp.frames.length, elapsed = 1 - f.spPoseT / (f.spPoseDur || SPECIAL_RELEASE);
       return ["sp", Math.min(n - 1, spStart + Math.floor(elapsed * (n - spStart)))];
     }
     if (f.atk) {
@@ -817,6 +838,12 @@ export class Game {
       case "mistletoe": fx.mistletoe(c, e.x, e.y, 1.3, this.time); break;
       case "eggnog": fx.eggnogWave(c, e.x, e.y, e.face, e.h, this.time); break;
       case "snowman": fx.snowmanBall(c, e.x, e.y, e.r, e.rot); break;
+      case "projectile": {
+        const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
+        if (sh) { c.save(); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
+        else fx.present(c, e.x, e.y, e.r, e.t * 8);
+        break;
+      }
       case "tinsel": for (let i = 0; i < e.pts.length - 1; i++) fx.bolt(c, e.pts[i].x, e.pts[i].y, e.pts[i + 1].x, e.pts[i + 1].y, this.time, i % 2 ? "#e0e6f0" : "#ffd84d"); break;
       case "gust": {
         c.save(); c.globalAlpha = 1 - k * 0.6; c.strokeStyle = "rgba(220,240,255,.9)"; c.lineWidth = 8;

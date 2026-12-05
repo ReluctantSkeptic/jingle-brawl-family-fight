@@ -63,3 +63,11 @@ These stay on the PC and are not committed:
 - `body_extents.py` and the reach re-derivation ran on both runs.
 - `hit-fairness.test.js` + `round.test.js`: 20/20 pass on both runs.
 - The three-quarter stance and the bigger heads push the guard fists and chest forward. Body extents grow by up to +14 px guard and +13 px chest (Ally S 31/23 → 44/36). Resting distance (`pairGap`, clamped 60–108) grows a little to match. Gameplay reach does not change, because `reach[id]` is re-derived to keep the tuned `_old` values.
+
+## Projectile specials (Dec 5, FGDF-20/22: Roman's Laptop Hadouken)
+- Dedicated sp row: people.json `sp_prop` + run.py SHEETS["sp"] (SP_THROW poses: guard, prop appears, hold, wind-up, release with empty hands, follow-through).
+  build.py uses <run>/<id>/sp/sheet_raw.png when present (strike.sp = [4, 5]) instead of repointing sp at hp; list the id in index.json `sp_rows`.
+- Projectile strip: `py pipeline_chibi/projectile.py gen <id> <dir> @<desc.txt>` (Luna 2x2 flight frames), then
+  `build <dir> game/public/img/duel/fx/<name> --w 76` (2x grid + outline, right-facing strip); list it in index.json `fx[id]`.
+- Game config: roster.js PROJECTILES (speed, dmg, kb, up, stun, startup, recover, spawnX, y, r, fps) + `specialFx: "projectile"`.
+- In-game frames/GIF/MP4: `py pipeline_chibi/special_shots.py http://127.0.0.1:8799 <out> --id <id>` (wrangler dev on 8799).

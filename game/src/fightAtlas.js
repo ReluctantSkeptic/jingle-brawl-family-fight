@@ -15,6 +15,7 @@ export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
 const atlases = new Map();                 // Only decoded images are available to the renderer.
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
 let indexPromise = null;
+const fxSheets = new Map();                // projectile strips (index.json fx[id]): stem -> { img, meta } once decoded
 
 // Pixel mode retired (Dec 4): there is one sheet per fighter (img/duel/<id>) and every fighter is drawn from it the same way
 // (baked chibi 2x-grid sheets nearest-neighbour, HD sheets smoothed). A saved ?art=pixel / jb_art=pixel preference from the old Realistic/Pixel toggle is ignored and cleared.
@@ -48,7 +49,28 @@ export async function preloadFightAtlas(id) {
   const height = Number(index.heights?.scale?.[id]) || 1, rank = Number(index.heights?.rank?.[id]) || height, reach = index.reach?.[id];
   const baked = !!index.heights?.baked?.includes?.(id);
   if (atlas) atlases.set(id, { ...atlas, height, rank, reach, body: index.body?.[id], baked, smooth: !baked });
+  await Promise.all((index.fx?.[id] || []).map(preloadFxSheet));
   return !!atlas;
+}
+
+export async function preloadFxSheet(stem) {
+  if (fxSheets.has(stem)) return fxSheets.get(stem);
+  try {
+    const img = new Image(); img.src = `/img/duel/${stem}.webp`;
+    const [res] = await Promise.all([fetch(`/img/duel/${stem}.json`), img.decode()]);
+    if (!res.ok) return null;
+    const meta = await res.json(); if (meta.version !== 1 || !meta.frames?.length) return null;
+    fxSheets.set(stem, { img, meta }); return fxSheets.get(stem);
+  } catch { return null; }
+}
+export function fxSheet(stem) { return fxSheets.get(stem) || null; }
+/** draw frame i of a projectile strip centred on its pivot at the current origin, nearest-neighbour (2x pixel grid), mirrored for face -1 */
+export function drawFxFrame(c, sheet, i, face, scale) {
+  const m = sheet.meta, fr = m.frames[((i % m.frames.length) + m.frames.length) % m.frames.length], [px, py] = m.pivot;
+  c.save(); c.imageSmoothingEnabled = false;
+  if (face < 0) c.scale(-1, 1);
+  c.drawImage(sheet.img, fr.x, fr.y, fr.w, fr.h, Math.round(-px * scale), Math.round(-py * scale), Math.round(fr.w * scale), Math.round(fr.h * scale));
+  c.restore(); return fr;
 }
 
 export function fightAtlas(id) {

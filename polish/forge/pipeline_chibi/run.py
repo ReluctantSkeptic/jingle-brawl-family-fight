@@ -40,6 +40,12 @@ SHEETS = {  # name: (guide, rows, cols, poses) -- same cells/order as full_prep.
         RUN + " passing: FAR leg pushes off behind; NEAR knee swings forward past it.", RUN + " flight: both feet off the ground; NEAR leg reaches forward for the next contact, FAR leg trails.\n"
         "Frames 4-7 must not repeat frames 0-3: the leg drawn in front swaps between NEAR and FAR. This is a REAL running cycle: the legs pass each other, the knees bend, the legs are NOT frozen open in a split."]),
 }
+SP_THROW = [GUARD, "special: the near hand reaches down to the side and a small PROP appears in that hand with a tiny sparkle",
+            "special: holding the PROP with BOTH hands in front of the chest, knees bent, gathering power",
+            "special: wind-up: the PROP pulled back beside the rear hip with both hands, torso twisted back, front foot planted",
+            "special: release (hadouken push): both arms thrust straight forward to the right at chest height, palms open; the PROP has LEFT his hands, draw NO prop in this pose",
+            "special: follow-through: arms still forward but relaxing, EMPTY hands (no prop), weight on the front leg"]
+SHEETS["sp"] = ("6", 2, 3, SP_THROW)   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
 KIT_IDS = json.loads((P / "kit/exemplars.json").read_text(encoding="utf-8")); KIT_IDS = KIT_IDS["kids"] + KIT_IDS["adults"]
 KIT_DESC = ("is the STYLE KIT: fourteen existing game characters (children, and on the right of the bottom row adults), used for STYLE only. "
             "Take ONLY their drawing style from them: the chibi proportions of the matching age, the pixel size and crisp pixel edges, the dark outline, the hard-edged pixel shading, the eye style, and the three-quarter fighting stance. "
@@ -53,7 +59,7 @@ def kit_desc(i):
 def prompt(i, sheet, refs_text):
     p = PEOPLE[i]; g = GROUPS[p["group"]]; guide, r, c, poses = SHEETS[sheet]
     lay = (P / f"kit/layout{guide}.txt").read_text(encoding="utf-8")
-    poses = [x.replace("KICKH", "chest" if p["group"] == "elder" else "head") for x in poses]
+    poses = [x.replace("KICKH", "chest" if p["group"] == "elder" else "head").replace("PROP", p.get("sp_prop", "PROP")) for x in poses]
     t = T if sheet != "run" else T.replace("cell 0 is the plain guard stance at full scale.", "every cell is a running pose at full scale (no guard cell).")
     return t.format(who=p["who"], facts=p["facts"], refs=refs_text, group=p["group"], prop=g["prop"], layout=lay, poses="\n".join(f"{k}. {x}" for k, x in enumerate(poses)))
 def luna(d, refs):

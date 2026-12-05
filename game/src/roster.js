@@ -11,6 +11,14 @@ const FULL = "full";
 const PORTRAIT = "portrait";
 const PLACEHOLDER = "placeholder";
 
+// Projectile specials (Dec 5, FGDF-22): data only; game.js spawnProjectile() runs any of them. A fighter that uses one
+// has a dedicated sp row in its duel sheet (index.json sp_rows) and a projectile strip (index.json fx, polish/forge/pipeline_chibi/projectile.py).
+// Timing: startup = the special wind-up (untouchable, rooted), released on the sp row's strike frame; recover = locked after the
+// release (punishable). One live projectile per fighter. Balance is matched to the other single-hit specials (Esther 18, Elizabeth 16, present 14).
+export const PROJECTILES = {
+  laptop: { sheet: "fx/roman_laptop", speed: 900, dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 100, r: 48, fps: 12 },
+};
+
 function C(id, name, opts) {
   return {
     id,
@@ -19,6 +27,7 @@ function C(id, name, opts) {
     special: opts.special,
     desc: opts.desc,
     specialFx: opts.specialFx || id,
+    projectile: opts.projectile || null,
     hobby: opts.hobby ?? null,
     families: opts.families,
     art: opts.art || FULL,
@@ -44,7 +53,8 @@ export const CHARACTERS = {
   abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
   gracy: C("gracy", "Gracie", { title: "Giggle Gust", special: "Jingle Bell Giggle Gust", desc: "Laughs so hard a jingle-bell hurricane blasts everyone clear off their feet. Hee hee!", families: ["stasyuk"] }),
   esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Tangled Tinsel Zap", desc: "A ball of tangled tinsel sparks up and chain-zaps up to three rivals in a row.", families: ["stasyuk"] }),
-  roman: C("roman", "Roman", { title: "Coming Soon", special: "Ribbon Rodeo", desc: "Lasso made of curling ribbon yanks rivals into a bow.", specialFx: "present", families: ["stasyuk"] }),
+  roman: C("roman", "Roman", { title: "Coming Soon", special: "Laptop Hadouken", desc: "Pulls out a half-open laptop and hurls it across the yard like a fireball.", specialFx: "projectile", families: ["stasyuk"],
+    projectile: PROJECTILES.laptop }),
   slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hoodie Havoc", desc: "The hoodie strings whip around like a festive flail, then a gift box pops out of the pocket.", specialFx: "present", families: ["stasyuk"] }),
   alla_s: C("alla_s", "Ally S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach.", specialFx: "present", families: ["stasyuk"] }),
   harper: C("harper", "Harper", { title: "Firecracker Captain", special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", families: ["stasyuk"] }),

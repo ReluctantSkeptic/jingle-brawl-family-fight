@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Projectile sprite for a projectile special (Dec 5, FGDF-22; first user: Roman's laptop), in the chibi 2x-grid style.
+gen:   one gpt-6-luna sheet (2x2 flight frames on magenta; refs: the chibi style kit + the fighter's own chibi guard for scale/palette)
+build: key magenta -> split the 2x2 grid -> crop -> scale every frame by ONE factor so the median frame width is --w cell px
+       -> SpriteGrid (same 2x grid as the fighter sheets) + dark outline -> strip <out>.webp (lossless) + <out>.json
+       {version, cell [w,h], pivot [cx,cy], frames [{x,y,w,h}], fps}; drawn right-facing, mirrored for face -1, at the fighter draw scale.
+usage (from polish/forge): py pipeline_chibi/projectile.py gen <id> <dir> "<object description>" | @<file with the description>
+                           py pipeline_chibi/projectile.py build <dir> <out_prefix> [--w 52]"""
+import json, shutil, subprocess, sys
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+P = Path(__file__).resolve().parent; FORGE = P.parent
+sys.path.insert(0, str(P)); from sprite_grid import SpriteGrid
+PROMPT = """Art direction for one game sprite sheet image: a projectile for a 2D pixel-art fighting game.
+Request aspect 1:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who throws it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+It is flying through the air toward the RIGHT (thrown like a fireball / hadouken), seen from the side.
+Frame 0: lid open about halfway. Frame 1: lid a little more closed. Frame 2: lid open about halfway again. Frame 3: lid opened a little wider (the lid flaps like a mouth as it flies).
+In every frame add a SHORT pale-blue pixel energy streak trailing to the LEFT behind it (3-4 short horizontal streaks), touching the object.
+The same object, same size and same position in every cell; it fills about 60% of each cell's width, centred, with empty space around it.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, shadows or checkerboard."""
+def gen(i, d, obj):
+    d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
+    g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
+    bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
+    (d / "prompt.txt").write_text(PROMPT.format(obj=obj), encoding="utf-8")
+    subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
+    print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
+def key(im):
+    a = np.asarray(im.convert("RGB")).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mag = (r > 150) & (b > 150) & (g < 120) & (np.abs(r - b) < 90)
+    al = ~ndi.binary_opening(mag, iterations=1) & ~mag; out = np.dstack([a.astype(np.uint8), (al * 255).astype(np.uint8)]); return Image.fromarray(out, "RGBA")
+def outline(n, dark):
+    al = n[..., 3] > 0; edge = al & ~ndi.binary_erosion(al, structure=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool), border_value=0)
+    L = 0.299 * n[..., 0] + 0.587 * n[..., 1] + 0.114 * n[..., 2]; n = n.copy(); n[edge & (L > 95), :3] = dark; return n
+def build(d, out, W=52):
+    im = key(Image.open(Path(d) / "sheet_raw.png")); w, h = im.size; fr = []
+    for r in range(2):
+        for c in range(2):
+            cell = im.crop((c * w // 2, r * h // 2, (c + 1) * w // 2, (r + 1) * h // 2)); a = np.asarray(cell)[..., 3] > 0
+            lab, n = ndi.label(a); sizes = ndi.sum(a, lab, range(1, n + 1)); keep = np.isin(lab, [k + 1 for k, s in enumerate(sizes) if s > 0.02 * sizes.max()])
+            t = np.asarray(cell).copy(); t[~keep, 3] = 0; cell = Image.fromarray(t); fr.append(cell.crop(cell.getbbox()))
+    s = W / float(np.median([f.width for f in fr])); fr = [f.resize((max(2, round(f.width * s)), max(2, round(f.height * s))), Image.LANCZOS) for f in fr]
+    cw = (max(f.width for f in fr) + 7) // 4 * 4; ch = (max(f.height for f in fr) + 7) // 4 * 4
+    cells = []
+    for f in fr:
+        t = np.asarray(f).copy(); t[..., 3] = np.where(t[..., 3] >= 128, 255, 0); f = Image.fromarray(t)
+        c = Image.new("RGBA", (cw, ch)); c.paste(f, ((cw - f.width) // 2 // 2 * 2, (ch - f.height) // 2 // 2 * 2), f); cells.append(c)
+    mont = Image.new("RGBA", (cw * len(cells), ch))
+    for k, c in enumerate(cells): mont.paste(c, (cw * k, 0))
+    grid = SpriteGrid(mont); g = np.array(grid.apply(mont)); op = g[..., 3] > 0; px = g[op][:, :3].astype(int)
+    dark = tuple(px[np.argmin(0.299 * px[:, 0] + 0.587 * px[:, 1] + 0.114 * px[:, 2])])
+    n = g[0::2, 0::2]; n = outline(n, dark); g = n.repeat(2, 0).repeat(2, 1)
+    Image.fromarray(g).save(str(out) + ".webp", "WEBP", lossless=True, method=6)
+    meta = {"version": 1, "cell": [cw, ch], "pivot": [cw // 2, ch // 2], "frames": [{"x": cw * k, "y": 0, "w": cw, "h": ch} for k in range(len(cells))], "fps": 12,
+            "_doc": "projectile strip (pipeline_chibi/projectile.py): right-facing; drawn at the thrower's fighter draw scale, mirrored for face -1"}
+    Path(str(out) + ".json").write_text(json.dumps(meta), encoding="utf-8"); print(json.dumps({"cell": [cw, ch], "scale": round(s, 4), "frames": len(cells)}))
+if __name__ == "__main__":
+    a = sys.argv
+    if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
+        obj = " ".join(a[4:]); obj = Path(obj[1:]).read_text(encoding="utf-8").strip() if obj.startswith("@") else obj
+        gen(a[2], a[3], obj)
+    else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52)
