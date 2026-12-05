@@ -18,8 +18,8 @@ const NORMALS = ["lp", "hp", "lk", "hk"];
 const ticks = (m) => { const out = []; for (let t = m.startup; t < m.startup + m.active; t += 1 / 60) out.push(t); return out; };
 const fighter = (char, x, face) => ({ char, x, y: GROUND, face });
 
-test("extremes are what we think: two smallest kids about half the largest adults", () => {
-  assert.ok(H[SMALL[0]] < 0.6 && H[LARGE[2]] > 1.08, `${SMALL} ${LARGE}`);
+test("extremes are what we think: two smallest kids about 60% of the largest adults (Dec 5: kids ~20% taller)", () => {
+  assert.ok(H[SMALL[0]] < 0.72 && H[LARGE[2]] > 1.08, `${SMALL} ${LARGE}`);
   for (const id of ids) assert.ok(Array.isArray(index.body?.[id]) && index.body[id].length === 3, `body extents for ${id}`);
 });
 

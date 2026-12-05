@@ -95,7 +95,8 @@
   "group": "adult",
   "who": "the man Yuriy",
   "facts": "short spiky brown hair, full trimmed brown beard, black crew-neck t-shirt, black trousers, black-and-white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/yuriy.png"
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/yuriy.png",
+  "_sheet_source": "Dec 5 (Yuriy t131u): Yuriy's game sheet is the Dec 5 chibi ROMAN sheet set (it looked like Yuriy), re-rendered at Yuriy's height (rebuild.py from _pipeline_chibi_runs/redo/yuriy = copy of the old roman raws). Do not regenerate Yuriy from these facts unless asked."
  },
  "faya": {
   "group": "adult",
@@ -171,8 +172,10 @@
  },
  "roman": {
   "group": "adult",
-  "who": "the tall man Roman",
-  "facts": "a tall adult man; thick curly dark-brown hair, a short dark beard, a warm smile, a plain black t-shirt, grey-blue jeans, black sneakers with white soles",
-  "portrait": "polish/forge/roman/refs/portrait.png"
+  "who": "the tall man Roman (about 30)",
+  "facts": "SHORT, SMALL, neat dark-brown hair: cropped close on the sides and back, only a little longer textured top with a slightly messy short fringe (NOT big, NOT bushy, NOT curly, NOT spiky, no volume on top); light dark stubble only (no full beard, no moustache); a lean face with an angular jaw and defined cheekbones, dark brown eyes, straight dark eyebrows, a small wry closed-mouth smile; a plain black crew-neck t-shirt, grey-blue jeans, black sneakers with white soles. His face is his own: he must NOT look like the style-kit man with spiky hair and a full beard.",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/roman.png",
+  "hair_ref": "polish/forge/pipeline_chibi/kit/portraits/roman_hair.png",
+  "_refs": "Roman's own photo only (OneDrive/Desktop/portraits/Roman.png = ImageGen handoff '06 Roman/01 identity-reference.jpg' = Full-Compressed 'Roman/01 - Reference photos/Roman.jpg', a 4-panel photo). Not the old Roman/Yuriy sprite."
  }
 }

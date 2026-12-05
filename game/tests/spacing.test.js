@@ -98,7 +98,7 @@ test("every authored normal still reaches a rival standing at the spacing distan
   }
 });
 
-test("height ranking: every fighter has a draw scale, heights follow the tier ladder, Roman tallest, smallest kid about half", async () => {
+test("height ranking: every fighter has a draw scale, heights follow the tier ladder, Roman tallest, smallest kid about 60% (Dec 5: kids ~20% taller)", async () => {
   const dir = new URL("../public/img/duel/", import.meta.url);
   const index = JSON.parse(await readFile(new URL("index.json", dir)));
   const h = index.heights; assert.ok(h && h.scale, "index.json heights");
@@ -116,7 +116,7 @@ test("height ranking: every fighter has a draw scale, heights follow the tier la
   for (let i = 1; i < ids.length; i++) if (h.pct[ids[i]] > h.pct[ids[i - 1]]) assert.ok(stand[ids[i]] > stand[ids[i - 1]], `${ids[i]} taller than ${ids[i - 1]}`);
   assert.equal(Math.max(...Object.values(stand)), stand.roman);
   const shortest = Math.min(...Object.values(stand)) / stand.roman;
-  assert.ok(shortest > 0.47 && shortest < 0.53, `shortest kid is ${(shortest * 100).toFixed(1)}% of Roman (about half)`);
+  assert.ok(shortest > 0.57 && shortest < 0.63, `shortest kid is ${(shortest * 100).toFixed(1)}% of Roman (about 60%)`);
 });
 
 test("the fighter who acted last draws on top; untouched fighters keep roster order; KOs lie underneath", () => {
