@@ -224,7 +224,7 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
       f.vx = -face * 200; assert.equal(g.atlasPick(f, atlas)[0], "run"); f.vx = 0;
       g.special(f);
       assert.deepEqual(g.atlasPick(f, atlas), ["sp", 0]);
-      f.cast.t = f.cast.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0] - 1);
+      f.cast.t = f.cast.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], (BY_ID[id].vine?.castFrames ?? meta.strike.sp[0]) - 1);   // Faya's vine casts on 0-2
       f.cast = null; g.casts.length = 0; f.spPoseT = 0.54; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
       f.spPoseT = 0.001; assert.equal(g.atlasPick(f, atlas)[1], rows.sp.frames.length - 1);
       f.spPoseT = 0;

@@ -17,13 +17,14 @@ function duel(caster, rival = "remi", xs = [600, 1300]) {
   return { g, a, b };
 }
 // the special in motion: its rule ent, or the caster mid-rush
-const mover = (g, a) => g.ents.find((e) => e.rule && e.owner === a) || (a.mode?.rule ? a : null);
+// (Faya's vine stays the mover while it reels, boinks and flings: only its outward run is a path)
+const mover = (g, a) => g.ents.find((e) => (e.rule || e.kind === "vine") && e.owner === a && e.t < e.life) || (a.mode?.rule ? a : null);
 // cast and run until the special is spent (or `s` seconds); `each(i, m)` acts for the rival every tick
 function cast(g, a, b, { side = Math.sign(b.x - a.x) || 1, each = () => {}, s = 8 } = {}) {
   a.meter = 100; g.attack("a", "sp", side); assert.ok(a.cast, `${a.char} special starts`);
   let seen = false, path = [];
   for (let i = 0; i < s * 60; i++) {
-    const m = mover(g, a); if (m) { seen = true; path.push(m.x); } else if (seen) break;
+    const m = mover(g, a); if (m) { seen = true; if (!m.phase || m.phase === "out") path.push(m.x); } else if (seen) break;
     each(i, m); g.step(T); if (g.phase !== "fight") break;
   }
   return { need: g.specialHit(a.char), got: 100 - b.hp, path };
@@ -135,8 +136,8 @@ function toEnd(id, xs = [400, 1300], rival = "remi") {
   return { g, a, b, hits, total: 100 - b.hp, carried };
 }
 
-test("carry: a special that connects keeps going and pushes the rival to the wall, with hit pulses, total = its damage (every fighter)", () => {
-  for (const id of IDS) {
+test("carry: a special that connects keeps going and pushes the rival to the wall, with hit pulses, total = its damage (every fighter but Faya's pull)", () => {
+  for (const id of IDS.filter((x) => x !== "faya")) {
     const { g, b, hits, total, carried } = toEnd(id);
     const need = g.specialHit(id);
     assert.equal(total, need, `${id}: total damage capped at ${need} (got ${total})`);
@@ -246,4 +247,45 @@ test("Esther's tackle is jump-only: a rival who jumps it in time is cleared", ()
   a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
   for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(b.hp, 100);
+});
+
+// Faya (FGDF-31, t149u): the vine pulls instead of carrying through
+const VN = BY_ID.faya.vine;
+function vineRun(xs, rival = "remi", each = () => {}) {
+  const { g, a, b } = duel("faya", rival, xs);
+  a.meter = 100; g.attack("a", "sp", Math.sign(b.x - a.x)); const log = { minGap: Infinity, bonkX: null, hits: [] }; let hp = 100, seen = false;
+  for (let i = 0; i < 900; i++) {
+    each(g, a, b); g.step(T);
+    const e = g.ents.find((x) => x.kind === "vine" && x.t < x.life); if (e) seen = true; else if (seen) break;
+    if (b.hp < hp) { log.hits.push([hp - b.hp, Math.round(b.x)]); hp = b.hp; }
+    if (e?.phase === "bonk") log.minGap = Math.min(log.minGap, Math.abs(b.x - a.x));
+    if (e?.phase === "fling" && log.bonkX === null) log.bonkX = e.x0;
+  }
+  return { g, a, b, ...log };
+}
+test("Faya's Vine Yank Boink: wraps the grounded rival, reels them in, boinks the head, they skid back ~4 fighter widths; 16 total", () => {
+  assert.equal(BY_ID.faya.specialFx, "vine"); assert.equal(VN.dmg, 16);
+  const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300]);
+  assert.equal(100 - b.hp, 16, "wrap tick + boink = 16");
+  assert.deepEqual(hits.map((h) => h[0]), [VN.tick, VN.dmg - VN.tick], "a small tick, then the boink");
+  assert.ok(minGap < 2 * 54 + 40, `reeled in to her (${minGap})`);
+  assert.ok(Math.abs(b.x - bonkX - 4 * 108) < 20, `skids back ~4 fighter widths (${Math.round(b.x - bonkX)} px)`);
+  assert.ok(g.pops.some((p) => p.text === "BOINK!")); assert.ok(b.squashT > 0 || b.stun > 0);
+  assert.equal(a.vineE, null); assert.ok(g.recovering(a), "locked recovery after");
+});
+test("Faya's vine: the skid back is clamped at the wall", () => {
+  const { b } = vineRun([1300, 1700]);
+  assert.equal(100 - b.hp, 16); assert.ok(b.x <= RIGHT && b.x >= RIGHT - 1, `pinned at the wall (${b.x})`);
+});
+test("Faya's vine is jump-only: a jumper is missed and the vine comes back empty", () => {
+  let jumped = false;
+  const { a, b } = vineRun([400, 1300], "remi", (g, a, b) => { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } });
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(a.vineE, null);
+});
+test("Faya's vine lets go when Faya is hit", () => {
+  const { g, a, b } = duel("faya", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < 200; i++) { g.step(T); const e = g.ents.find((x) => x.kind === "vine" && x.t < x.life); if (e?.phase === "reel") { g.hurt(a, 5, 0, 0, 0.4, null, false); break; } }
+  for (let i = 0; i < 5; i++) g.step(T);
+  assert.equal(a.vineE, null); assert.equal(g.ents.filter((x) => x.kind === "vine" && x.t < x.life).length, 0);
 });

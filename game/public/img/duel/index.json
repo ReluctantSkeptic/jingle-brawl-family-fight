@@ -401,7 +401,7 @@
       "hp": 1.737,
       "lk": 0.836,
       "hk": 0.82,
-      "sp": 1.737,
+      "sp": 1.021,
       "_old": {
         "lp": 80,
         "hp": 99,
@@ -814,6 +814,7 @@
     "em",
     "esther",
     "esty",
+    "faya",
     "mars",
     "matt",
     "phoebe",
@@ -826,6 +827,9 @@
     ],
     "matt": [
       "fx/matt_log"
+    ],
+    "faya": [
+      "fx/faya_vine"
     ]
   }
 }

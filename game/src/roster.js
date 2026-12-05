@@ -41,6 +41,13 @@ export const RUSHES = {
     wind: [1, 2], windFps: 16, windDust: true, burst: ["#ffffff", "#d9d2c5", "#ff5a4e", "#b9ff3a"], pop: "TACKLE!", popColor: "#ff5a4e", trail: "speed" },
 };
 
+// Faya (FGDF-31): a leafy vine shoots out low (the jump rule: a jumper is missed), wraps the first grounded rival, reels them back to
+// her, she boinks them on the top of the head (slapstick, squash + stars) and they skid back ~4 fighter widths. The one special that
+// PULLS instead of carrying through (t149u). dmg = total (the wrap tick + the boink).
+export const VINES = {
+  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3 },
+};
+
 export const PROJECTILES = {
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true },
@@ -58,6 +65,7 @@ function C(id, name, opts) {
     specialFx: opts.specialFx || id,
     projectile: opts.projectile || null,
     rush: opts.rush || null,
+    vine: opts.vine || null,
     hobby: opts.hobby ?? null,
     families: opts.families,
     art: opts.art || FULL,
@@ -96,7 +104,8 @@ export const CHARACTERS = {
   shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", special: "Naughty Coal Eclipse", desc: "The sky goes dark and a moon-sized lump of coal drops on the naughtiest rival.", families: ["stasyuk"] }),
 
   // Kibitskiy-only (existing Grandpa art lives here)
-  faya: C("faya", "Faya", { title: "Coming Soon", special: "Gift Wrap Whirl", desc: "Spins into a tornado of wrapping paper and tape.", specialFx: "present", families: ["kibitskiy"] }),
+  faya: C("faya", "Faya", { title: "Coming Soon", special: "Vine Yank Boink", desc: "A leafy vine shoots across the yard, wraps a rival, reels them in for a silly BOINK on the head and sends them skidding back.", specialFx: "vine", families: ["kibitskiy"],
+    vine: VINES.grab }),
   matt: C("matt", "Matt", { title: "Coming Soon", special: "Timber Tumble", desc: "Shoves a big rolling log across the yard that bowls rivals right off their feet.", specialFx: "projectile", families: ["kibitskiy"],
     projectile: PROJECTILES.log }),
   em: C("em", "Em", { title: "Silent Sidekick", special: "Rolling Pin Pirouette", desc: "Twirls across the yard like a ballerina, frying pan in one hand and rolling pin in the other. CLANG!", specialFx: "rush", families: ["kibitskiy"],

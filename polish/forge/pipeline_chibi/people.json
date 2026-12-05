@@ -168,7 +168,23 @@
   "group": "adult",
   "who": "the woman Faya",
   "facts": "long wavy brown hair, black t-shirt, olive-green scarf, blue jeans, brown boots",
-  "portrait": "polish/forge/faya/refs/portrait.png"
+  "portrait": "polish/forge/faya/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a leafy green VINE (a thick bright-green stem with heart-shaped leaves and curly tendrils)",
+  "sp_poses": [
+   "GUARD",
+   "special: a short leafy green VINE sprouts and coils around her front forearm with a tiny green sparkle, leaves unfurling; still in fighting guard, a mischievous smile",
+   "special: wind-up: the front arm with the coiled VINE pulled back beside her hip, torso twisted back, knees bent low, eyes on the target, about to lash",
+   "special: lash: the front arm thrust forward LOW to the RIGHT at knee height, palm open; a short stub of the leafy VINE leaves her palm and exits toward the right edge of the cell (only the first part of the vine, its end cut off at the cell edge)",
+   "special: reeling in: leaning back hard like a tug-of-war, both hands gripping a taut leafy VINE that runs from her hands straight out to the RIGHT edge of the cell at waist height, heels dug in, a determined grin",
+   "special: cartoon BONK wind-up: standing upright, one arm raised high straight above her head with a closed fist, the other hand on her hip, a cheeky slapstick grin, eyes half closed",
+   "special: cartoon BONK: the raised fist swung down in front of her to the RIGHT at the height of the TOP of a person's head standing right in front of her (a silly knuckle bonk, not a punch), a small white impact star at the fist, eyes closed with a cheeky grin",
+   "special: cheeky finish: standing upright, one hand on her hip, the other hand dusting off her knuckles, a satisfied smile, a couple of tiny leaves floating down"
+  ]
  },
  "matt": {
   "group": "adult",

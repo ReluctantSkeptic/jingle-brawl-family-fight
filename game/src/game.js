@@ -318,7 +318,7 @@ export class Game {
   special(f) {
     f.meter = 0;
     f.specialArt = this.captureArt(f);
-    const proj = this.projectileOf(f.char) || this.rushOf(f.char);
+    const proj = this.projectileOf(f.char) || this.rushOf(f.char) || this.vineOf(f.char);
     // The caster winds up for SPECIAL_CAST seconds, untouchable and rooted, while everyone else
     // keeps moving, fighting and running the clock. The special fires when the wind-up ends.
     const dur = proj?.startup ?? SPECIAL_CAST;
@@ -338,10 +338,11 @@ export class Game {
   projectileOf(char) { const p = BY_ID[char]; return p?.specialFx === "projectile" ? p.projectile : null; }
   projectileLive(f) { return this.ents.some((e) => e.kind === "projectile" && e.owner === f && e.t < e.life); }
   recovering(f) { return !!f.spLock && f.spPoseT > 0; }
+  vineOf(char) { const p = BY_ID[char]; return p?.specialFx === "vine" ? p.vine : null; }
   rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
   specialHit(char) {   // the damage a special deals when it connects
     const p = BY_ID[char], id = p?.specialFx || char;
-    return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : RIDERS[id]?.dmg ?? SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
+    return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : id === "vine" ? p.vine.dmg : RIDERS[id]?.dmg ?? SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
   }
   sideOf(f, target) { return target ? Math.sign(target.x - f.x) || f.face : f.face; }
   ruleEnd(dir) { return dir > 0 ? RIGHT + 30 : LEFT - 30; }
@@ -409,6 +410,71 @@ export class Game {
       onEnd: (e) => this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }) }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
   }
 
+  // Faya's vine (FGDF-31): out low at the shared speed (jump-only: ruleVictim skips a rival in the air) to the arena edge; on a grounded
+  // rival: the wrap tick, reel them in to just in front of her, the BOINK on the top of the head (squash, stars), then a skid back
+  // v.fling px (~4 fighter widths), clamped at the wall. Faya is rooted and locked while it is out; hit or KO'd, it lets go.
+  spawnVine(f, v, target = this.nearestEnemy(f)) {
+    const S = SPECIAL_RULE, dir = this.sideOf(f, target), hand = () => f.x + dir * 70;
+    f.face = dir;
+    const done = (e) => {
+      e.life = 0; e.rule = false; if (f.vineE === e) f.vineE = null;
+      f.vx = 0; f.spPoseDur = v.recover; f.spPoseT = v.recover; f.spLock = true; f.spLand = true;
+    };
+    const leaves = (x, y, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x, y, vx: rand(-420, 420), vy: rand(-620, -120), t: 0, life: rand(0.5, 0.9), r: rand(6, 10), c: ["#4f9a2a", "#7ccf3f", "#b8ea6a", "#ff9ac8"][i % 4] }); };
+    const e = this.spawn({ kind: "vine", team: f.team, owner: f, proj: v, sheet: v.sheet, x: hand(), y: GROUND - v.y, face: dir, vx: 0, vy: 0, life: 12, rot: 0,
+      rule: true, dmg: 0, phase: "out", pt: 0, hold: 0,
+      update: (e, dt) => {
+        e.pt += dt; e.vx = 0; e.vy = 0;
+        f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
+        const o = e.o;
+        if (f.ko || f.stun > 0) { if (o) o.stun = Math.min(o.stun, 0.2); done(e); return; }   // Faya interrupted: the vine lets go
+        if (e.phase === "out") {
+          const nx = e.x + dir * S.speed * dt, hit = this.ruleVictim(f, e.x, nx, v.half, dir);
+          if (hit && hit.inv > 0 && e.hold < S.holdMax) { e.hold += dt; return; }   // waits on an invulnerable rival
+          if (hit) {   // wrapped: the small vine tick, then reel in
+            e.o = hit; e.phase = "reel"; e.pt = 0; e.rule = false;
+            this.hurt(hit, v.tick, 0, 0, 0.6, f, false, { x: hit.x - dir * 30, y: e.y });
+            leaves(hit.x, e.y - 30, 10); this.pops.push({ text: "GOTCHA!", x: hit.x, y: hit.y - 260, t: 0, color: "#4f9a2a", small: true });
+            return;
+          }
+          e.x = nx;
+          if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.phase = "back"; e.pt = 0; e.rule = false; }
+          return;
+        }
+        if (e.phase === "back") { e.x -= dir * S.speed * 2 * dt; if ((e.x - hand()) * dir <= 0) done(e); return; }
+        if (o.ko) { done(e); return; }
+        o.vx = 0; o.vy = 0; o.atk = null; o.nextAttack = null; o.stun = Math.max(o.stun, 0.35);
+        if (e.phase === "reel") {   // reeled in along the floor
+          const stop = f.x + dir * (2 * BODY_HALF + 20);
+          o.y = GROUND; e.x -= dir * v.reelSpeed * dt; o.x = e.x + dir * 20;
+          if ((o.x - stop) * dir <= 0) { o.x = stop; e.x = o.x - dir * 20; e.phase = "bonk"; e.pt = 0; }
+          return;
+        }
+        if (e.phase === "bonk") {   // the BOINK on the top of the head
+          o.y = GROUND;
+          if (e.pt >= v.bonkAt) {
+            const top = { x: o.x, y: o.y - bodyExtent(fightAtlas(o.char)).h * 0.95 };
+            this.hurt(o, v.dmg - v.tick, 0, 0, v.stun, f, true, top);
+            o.vx = 0; o.vy = 0; o.squashT = 0.4; this.shake = Math.max(this.shake, 8);
+            this.pops.push({ text: "BOINK!", x: top.x, y: top.y - 70, t: 0, color: "#7ccf3f", big: true });
+            for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.parts.push({ type: "flake", x: top.x, y: top.y - 10, vx: Math.cos(a) * 220, vy: Math.sin(a) * 120 - 60, nograv: true, t: 0, life: 0.9, r: rand(7, 10), rot: a, gold: true }); }
+            leaves(top.x, top.y, 6);
+            e.to = clamp(o.x + dir * v.fling, LEFT, RIGHT); e.x0 = o.x; e.phase = "fling"; e.pt = 0;
+          }
+          return;
+        }
+        // fling: skids back ~4 fighter widths (a small hop at the start), clamped at the wall
+        const step = v.flingSpeed * dt, left = (e.to - o.x) * dir;
+        o.x = left <= step ? e.to : o.x + dir * step;
+        const k = Math.min(1, Math.abs(o.x - e.x0) / Math.max(1, Math.abs(e.to - e.x0)));
+        o.y = GROUND - Math.sin(Math.min(1, k * 2) * Math.PI) * 40; o.stun = Math.max(o.stun, 0.5);
+        if (Math.random() < 0.6) this.dust(o.x - dir * 30, GROUND - 6, -dir, 1);
+        e.x -= dir * S.speed * 2 * dt; if ((e.x - hand()) * dir < 0) e.x = hand();
+        if (o.x === e.to) { o.y = GROUND; done(e); }
+      } });
+    f.vineE = e; return e;
+  }
+
   after(seconds, run) {
     const sp = this.spCtx;
     this.pending.push({ remaining: seconds, sp, run: sp ? () => this.withSp(sp, run) : run });
@@ -424,6 +490,8 @@ export class Game {
     const id = BY_ID[char]?.specialFx || char, dir = this.sideOf(f, target);
     const proj = this.projectileOf(char);
     if (proj) { this.spawnProjectile(f, proj, target); f.spLock = true; return; }
+    const vine = this.vineOf(char);
+    if (vine) { this.spawnVine(f, vine, target); return; }
     const rider = this.rushOf(char) || RIDERS[id];
     if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.inv = Math.max(f.inv, 0.2); return; }
     const l = LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
@@ -562,7 +630,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.meter < 100) f.spCue = false;
       else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
@@ -885,7 +953,8 @@ export class Game {
     const [spStart, spEnd] = at.meta.strike.sp;
     const wind = f.cast && this.rushOf(f.cast.char)?.wind;   // Esther: the feet-spin wheel frames loop through the wind-up
     if (wind && f.cast.t > 0.12) return ["sp", wind[Math.floor(f.cast.t * this.rushOf(f.cast.char).windFps) % wind.length]];
-    if (f.cast) return ["sp", Math.min(spStart - 1, Math.floor(f.cast.t / f.cast.dur * spStart))];
+    if (f.cast) { const n = this.vineOf(f.cast.char)?.castFrames || spStart; return ["sp", Math.min(n - 1, Math.floor(f.cast.t / f.cast.dur * n))]; }
+    if (f.vineE) { const e = f.vineE; return ["sp", e.phase === "reel" ? 4 : e.phase === "bonk" ? (e.pt < e.proj.bonkAt * 0.6 ? 5 : 6) : e.phase === "fling" ? 6 : 3]; }   // Faya: lash 3, reel 4, bonk 5-6
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
     if (f.mode?.type === "rush") return ["sp", spStart + Math.floor(f.mode.t * f.mode.cfg.spinFps) % (spEnd - spStart + 1)];   // the spin loop
     if (f.spPoseT > 0 && !f.atk) {
@@ -909,6 +978,7 @@ export class Game {
     c.translate(Math.round(f.x), Math.round(f.y));
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
+    if (f.squashT > 0) { const s = f.squashT / 0.4; c.scale(1 + 0.3 * s, 1 - 0.32 * s); }   // BOINK squash
     drawFightFrame(c, at, row, idx, f.face);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
@@ -950,6 +1020,22 @@ export class Game {
       case "mistletoe": fx.mistletoe(c, e.x, e.y, 1.3, this.time); break;
       case "eggnog": fx.eggnogWave(c, e.x, e.y, e.face, e.h, this.time); break;
       case "snowman": fx.snowmanBall(c, e.x, e.y, e.r, e.rot); break;
+      case "vine": {   // the stem from Faya's hand to the leafy head (chunky pixel rope with leaves), then the head strip
+        const o = e.owner, d = e.face, hx = o.x + d * 70, hy = GROUND - 92, tx = e.x - d * 34, ty = e.y, len = Math.abs(tx - hx);
+        if (len > 4 && (tx - hx) * d > 0) {
+          const n = Math.max(2, Math.round(len / 14)), pts = [];
+          for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI)) / 2) * 2]); }
+          c.save(); c.lineCap = "square"; c.lineJoin = "miter";
+          for (const [w, col] of [[14, "#1d3b10"], [8, "#5fae2e"], [3, "#9ee05a"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+          for (let i = 2; i < pts.length - 1; i += 4) { const [x, y] = pts[i], s = i % 8 === 2 ? -1 : 1;
+            c.fillStyle = "#1d3b10"; c.fillRect(x - 8, y + s * 6 - (s < 0 ? 12 : 0), 16, 12); c.fillStyle = "#7ccf3f"; c.fillRect(x - 6, y + s * 6 - (s < 0 ? 10 : -2), 12, 8); }
+          c.restore();
+        }
+        const sh = fxSheet(e.sheet), at = fightAtlas(o.char);
+        if (sh) { c.save(); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 10)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
+        else { c.fillStyle = "#5fae2e"; c.beginPath(); c.arc(e.x, e.y, 22, 0, 7); c.fill(); }
+        break;
+      }
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y)); drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }

@@ -33,11 +33,19 @@ It rolls: from frame to frame the log turns a further 45 degrees about its long 
 Frames 1 and 5: the log is a little higher (a small bounce). Frames 2, 3, 6, 7: two or three small wood chips and white snow puffs kicked up behind it at the bottom left.
 The same log, same size and same position in every cell; it fills about 65% of each cell's width, centred low in the cell, with empty space around it.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+VINE = """Art direction for one game sprite sheet image: the reaching tip of a magic vine for a 2D pixel-art fighting game.
+Request aspect 1:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who casts it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+It shoots LOW along the ground toward the RIGHT, seen from the side. The tendrils wiggle from frame to frame (frames 0-3 loop): frame 0 tendrils spread open, frame 1 curling in a little, frame 2 open again tilted slightly up, frame 3 curling the other way; the leaves flutter.
+The same object, same size and same position in every cell; it fills about 60% of each cell's width, the stem entering from the LEFT edge at mid-height, with empty space above and below.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
 def gen(i, d, obj, kind="fly"):
     d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
     g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
     bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
-    (d / "prompt.txt").write_text((ROLL if kind == "roll" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
+    (d / "prompt.txt").write_text((ROLL if kind == "roll" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
     subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
     print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
 def key(im):
@@ -83,7 +91,7 @@ def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mi
 if __name__ == "__main__":
     a = sys.argv
     if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
-        kind = "roll" if "--roll" in a else "fly"; rest = [x for x in a[4:] if x != "--roll"]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
+        kind = "roll" if "--roll" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
         obj = " ".join(rest); obj = Path(obj[1:]).read_text(encoding="utf-8-sig").strip() if obj.startswith("@") else obj
         gen(a[2], a[3], obj, kind)
     else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52, tuple(map(int, a[a.index("--grid") + 1].split("x"))) if "--grid" in a else (2, 2),
