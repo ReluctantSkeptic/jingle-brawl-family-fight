@@ -19,7 +19,7 @@ with sync_playwright() as p:
     rival = pg.evaluate("""(()=>{const g=__solo.game; const S=g.step.bind(g), A=g.attack.bind(g), I=g.setInput.bind(g), J=g.jump.bind(g);
       window.__S=S; g.step=()=>{}; g.attack=(pid,...r)=>pid==='cpu'?undefined:A(pid,...r); g.setInput=(pid,...r)=>pid==='cpu'?undefined:I(pid,...r); g.jump=(pid)=>pid==='cpu'?undefined:J(pid);
       const a=g.get('human'), c=g.get('cpu'); a.x=520; c.x=1380; a.face=1; c.face=-1; a.vx=c.vx=0; a.inv=c.inv=0; c.input={}; a.input={};
-      for (let i=0;i<20;i++) S(1/60); a.meter=100; c.hp=100; A('human','sp',1); return c.char;})()""")
+      for (let i=0;i<600 && g.phase!=='fight';i++) S(1/60); for (let i=0;i<20;i++) S(1/60); a.x=520; c.x=1380; a.face=1; a.atk=null; a.stun=0; a.meter=100; c.hp=100; A('human','sp',1); if(!a.cast) throw new Error('special did not start: phase '+g.phase); return c.char;})()""")
     shots = []
     for k in range(60):
         st = pg.evaluate("""(()=>{const g=__solo.game,a=g.get('human'),c=g.get('cpu'); __S(1/60); __S(1/60); g.render();

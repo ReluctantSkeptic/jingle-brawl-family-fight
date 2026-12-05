@@ -40,9 +40,9 @@ SHEETS = {  # name: (guide, rows, cols, poses) -- same cells/order as full_prep.
         RUN + " passing: FAR leg pushes off behind; NEAR knee swings forward past it.", RUN + " flight: both feet off the ground; NEAR leg reaches forward for the next contact, FAR leg trails.\n"
         "Frames 4-7 must not repeat frames 0-3: the leg drawn in front swaps between NEAR and FAR. This is a REAL running cycle: the legs pass each other, the knees bend, the legs are NOT frozen open in a split."]),
 }
-SP_THROW = [GUARD, "special: the near hand reaches down to the side and a small PROP appears in that hand with a tiny sparkle",
-            "special: holding the PROP with BOTH hands in front of the chest, knees bent, gathering power",
-            "special: wind-up: the PROP pulled back beside the rear hip with both hands, torso twisted back, front foot planted",
+SP_THROW = [GUARD, "special: a PROP appears with a tiny sparkle, held open in front of him by its keyboard deck with both hands",
+            "special: holding the PROP open with BOTH hands under its keyboard deck in front of the chest, lid up, knees bent, gathering power",
+            "special: wind-up: the open PROP pulled back beside the rear hip with both hands (lid and keyboard deck both visible), torso twisted back, front foot planted",
             "special: release (hadouken push): both arms thrust straight forward to the right at chest height, palms open; the PROP has LEFT his hands, draw NO prop in this pose",
             "special: follow-through: arms still forward but relaxing, EMPTY hands (no prop), weight on the front leg"]
 SHEETS["sp"] = ("6", 2, 3, SP_THROW)   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp

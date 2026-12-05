@@ -18,9 +18,9 @@ Request aspect 1:1. Do not state pixel sizes.
 - Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
 - Reference 2 (own_guard.png) is the fighter who throws it, in the final style: match its pixel size and outline weight exactly.
 Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
-It is flying through the air toward the RIGHT (thrown like a fireball / hadouken), seen from the side.
-Frame 0: lid open about halfway. Frame 1: lid a little more closed. Frame 2: lid open about halfway again. Frame 3: lid opened a little wider (the lid flaps like a mouth as it flies).
-In every frame add a SHORT pale-blue pixel energy streak trailing to the LEFT behind it (3-4 short horizontal streaks), touching the object.
+It is flying through the air toward the RIGHT (thrown like a fireball / hadouken), seen in three-quarter side view so both halves read.
+Frame 0: lid open about 110 degrees. Frame 1: lid flapped a little more closed (about 70 degrees). Frame 2: lid open about 110 degrees again, tilted slightly as it spins. Frame 3: lid opened wider (about 140 degrees). The flat keyboard deck with its key rows stays visible in EVERY frame; it is always clearly a laptop, never a phone, tablet or book.
+In every frame add SHORT very pale blue / white pixel energy streaks trailing to the LEFT behind it (3-4 short horizontal streaks, light coloured, no dark outline on them), touching the object.
 The same object, same size and same position in every cell; it fills about 60% of each cell's width, centred, with empty space around it.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, shadows or checkerboard."""
 def gen(i, d, obj):
@@ -34,9 +34,19 @@ def key(im):
     a = np.asarray(im.convert("RGB")).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
     mag = (r > 150) & (b > 150) & (g < 120) & (np.abs(r - b) < 90)
     al = ~ndi.binary_opening(mag, iterations=1) & ~mag; out = np.dstack([a.astype(np.uint8), (al * 255).astype(np.uint8)]); return Image.fromarray(out, "RGBA")
-def outline(n, dark):
+def outline(n, dark, cells=0):
     al = n[..., 3] > 0; edge = al & ~ndi.binary_erosion(al, structure=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool), border_value=0)
-    L = 0.299 * n[..., 0] + 0.587 * n[..., 1] + 0.114 * n[..., 2]; n = n.copy(); n[edge & (L > 95), :3] = dark; return n
+    L = 0.299 * n[..., 0] + 0.587 * n[..., 1] + 0.114 * n[..., 2]; r, b = n[..., 0].astype(int), n[..., 2].astype(int)
+    glow = (L > 170) & (b >= r + 12)   # pale-blue energy streaks stay light (no dark outline)
+    if cells:   # ...and any light pixel trailing behind (left of) the object body in its cell
+        cw = n.shape[1] // cells; cols = np.arange(n.shape[1])[None, :].repeat(n.shape[0], 0)
+        for k in range(cells):
+            sl = (slice(None), slice(k * cw, (k + 1) * cw)); body = (n[sl][..., 3] > 0) & (L[sl] <= 150)
+            lab, m = ndi.label(ndi.binary_dilation(body, iterations=1))
+            if not m: continue
+            big = 1 + int(np.argmax(ndi.sum(body, lab, range(1, m + 1)))); x0 = np.nonzero((lab == big).any(0))[0].min()
+            glow[sl] |= (L[sl] > 150) & (cols[sl] - k * cw < x0 + 1)
+    n = n.copy(); n[edge & (L > 95) & ~glow, :3] = dark; return n
 def build(d, out, W=52):
     im = key(Image.open(Path(d) / "sheet_raw.png")); w, h = im.size; fr = []
     for r in range(2):
@@ -54,7 +64,7 @@ def build(d, out, W=52):
     for k, c in enumerate(cells): mont.paste(c, (cw * k, 0))
     grid = SpriteGrid(mont); g = np.array(grid.apply(mont)); op = g[..., 3] > 0; px = g[op][:, :3].astype(int)
     dark = tuple(px[np.argmin(0.299 * px[:, 0] + 0.587 * px[:, 1] + 0.114 * px[:, 2])])
-    n = g[0::2, 0::2]; n = outline(n, dark); g = n.repeat(2, 0).repeat(2, 1)
+    n = g[0::2, 0::2]; n = outline(n, dark, len(cells)); g = n.repeat(2, 0).repeat(2, 1)
     Image.fromarray(g).save(str(out) + ".webp", "WEBP", lossless=True, method=6)
     meta = {"version": 1, "cell": [cw, ch], "pivot": [cw // 2, ch // 2], "frames": [{"x": cw * k, "y": 0, "w": cw, "h": ch} for k in range(len(cells))], "fps": 12,
             "_doc": "projectile strip (pipeline_chibi/projectile.py): right-facing; drawn at the thrower's fighter draw scale, mirrored for face -1"}
