@@ -1,0 +1,15 @@
+Art direction for one game sprite sheet of ONE character: {who}.
+IDENTITY FACTS (these come from this person only, never from the style kit): {facts}
+
+REFERENCES
+{refs}
+
+STYLE (the one house style of this game, exactly the drawing style of the STYLE KIT figures): a cute CHIBI pixel-art fighting-game sprite, like a classic 16-bit arcade fighter drawn chibi. A BIG head on a small sturdy body; big readable eyes with white sclera, a dark iris and one small highlight; a small simple nose and mouth. A dark 1-2 pixel outline that follows the silhouette. Rich but limited pixel shading: two or three hard-edged tones per material (base, shadow, small highlight) placed as clean pixel clusters, like the style kit. Crisp stepped pixel edges at a LOW native resolution: the whole figure is only about 100 pixels tall on its own pixel grid and every pixel is clearly visible. NO anti-aliasing, NO blur, NO soft airbrush, NO gradients, NO 3D render look, NO painterly illustration, NO smooth vector look.
+STANCE (same as the style kit): a Street Fighter style fighting stance with the body turned THREE-QUARTERS toward the right: we see the chest and the face at a three-quarter angle, both eyes visible, the face and fists pointing right; knees bent, feet apart, fists raised near the chin. Never straight to the camera, never a flat side profile. Every action keeps this three-quarter fighter angle and faces right.
+PROPORTIONS ({group}): {prop} Every cell has the SAME head size and body scale; cell 0 is the plain guard stance at full scale.
+EXPRESSION: friendly, confident and determined; children look cute.
+COLOURS: keep every colour exactly as the identity facts say; NO pink, purple or magenta tint anywhere on the character (the magenta is background only).
+
+{layout}
+Poses, one per cell, left to right, top row first:
+{poses}

@@ -1,0 +1,4 @@
+{"_doc": "pipeline_chibi gates on the built sheet's right-facing idle frame 0 (qa_metrics.measure). Derived from the 16 good Nov 30 originals (bella mars remi shiloh harper gracy em esty elizabeth abby grandpa inna slavic vasily yuriy esther, git 9299d54): grid2 1.0 for all (exact 2x2 blocks), semi_alpha 0; colors 38-58 (median 48); ring (dark share of the native silhouette edge) 0.743-0.994, p10 0.838, median 0.94; top_mass (opaque share of the top half) 0.49-0.629, median 0.564; w_h 0.50-0.663, median 0.579. The Dec 1 LANCZOS sheets fail grid2 (0.02-0.11) and colors (5,000-9,000). Facing (three-quarter vs front) and likeness are checked by eye on the comparison sheet.",
+ "grid2": {"min": 0.999}, "semi_alpha": {"max": 0}, "colors": {"min": 32, "max": 64}, "ring": {"min": 0.80},
+ "top_mass": {"min": 0.47, "max": 0.65}, "w_h": {"min": 0.48, "max": 0.70}, "h": {"min": 160, "max": 180},
+ "row_guard_w_h_vs_ih": {"max_dev": 0.12}}

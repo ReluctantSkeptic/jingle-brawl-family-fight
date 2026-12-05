@@ -1,0 +1,5 @@
+{"_doc": "Frozen chibi proportion wording. Measured on the Nov 30 originals: guard width/height 0.50-0.66 (median 0.58); share of opaque pixels in the top half of the figure 0.49-0.63 (kids ~0.56, adults ~0.50).",
+ "toddler": {"prop": "a tiny chibi toddler like the smallest style-kit children: the head is a little MORE than half of the standing height, a tiny round body, short stubby arms and legs."},
+ "kid":     {"prop": "a chibi child like the style-kit children (top row): the head is about HALF of the standing height, a small body, short arms and legs."},
+ "adult":   {"prop": "a chibi ADULT like the style-kit adults (bottom row, right side): a big head (about 40% of the standing height) on a short but clearly ADULT body with adult shoulders, torso and legs. Not a child."},
+ "elder":   {"prop": "a chibi ELDER like the grandfather in the style kit: a big head (about 40% of the standing height), a sturdy adult older body. Not a child."}}
