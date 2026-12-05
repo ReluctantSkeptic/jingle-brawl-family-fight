@@ -66,13 +66,11 @@ test("a heavy contact holds its two fighters while a teammate keeps moving", () 
   assert.ok(a.atk.t > contactTime && b.x > contactX);
 });
 
-test("delayed snowballs follow the fight clock and expire when a new round starts", () => {
+test("a special in flight belongs to the round: a new round clears it", () => {
   const g = fight();
   g.doSpecial(g.get("a"));
   for (let i = 0; i < 5; i++) g.step(1 / 60);
-  assert.equal(g.ents.some(e => e.kind === "snowball"), false);
-  for (let i = 0; i < 70; i++) g.step(1 / 60);
-  assert.ok(g.ents.some(e => e.kind === "snowball"));
+  assert.ok(g.ents.some((e) => e.rule), "Nora's snowball rolls under the jump rule");
   g.startRound(players);
   for (let i = 0; i < 250; i++) g.step(1 / 60);
   assert.equal(g.ents.length, 0);
@@ -168,7 +166,9 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
   for (let i = 0; i < 35; i++) g.step(1 / 60);
   assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
-  for (let i = 0; i < 26; i++) g.step(1 / 60);
+  // the jump rule (FGDF-25): the ride crosses the arena at the shared speed, then a short recovery; the caster's art holds throughout
+  for (let i = 0; i < 600 && f.mode; i++) { g.step(1 / 60); if (f.mode) expect(picker, "Mars"); }
+  for (let i = 0; i < 120 && f.spPoseT > 0; i++) g.step(1 / 60);
   assert.equal(f.mode, null); expect(fightAtlas("ares").img, "Ares");
 
   g.special(f); f.char = "mars"; f.name = "Mars";

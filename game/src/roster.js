@@ -14,19 +14,24 @@ const PLACEHOLDER = "placeholder";
 // Projectile specials (Dec 5, FGDF-22): data only; game.js spawnProjectile() runs any of them. A fighter that uses one
 // has a dedicated sp row in its duel sheet (index.json sp_rows) and a projectile strip (index.json fx, polish/forge/pipeline_chibi/projectile.py).
 // Timing: startup = the special wind-up (untouchable, rooted), released on the sp row's strike frame; recover = locked after the
-// release (punishable). One live projectile per fighter. Balance is matched to the other single-hit specials (Esther 18, Elizabeth 16, present 14).
-// Rush specials (Dec 5, FGDF-23): the fighter himself travels toward his target (tracking it, airborne too) in a spin loop until
-// he connects once (dmg), then a hit burst (visual multi-hit, one damage event), push-back and a locked recovery with the landing frame.
-// The sp row is 8 frames: 0-2 startup (the wind-up), strike.sp = the spin loop, then the landing frame(s).
+// release (punishable). One live projectile per fighter.
+// Rush specials (Dec 5, FGDF-23): the fighter himself travels in a loop of the sp row (strike.sp at spinFps) until he connects once
+// (dmg), then a burst of the cfg colours, push-back and a locked recovery with the landing frame(s). 8-frame sp row: 0-2 startup.
+// THE JUMP RULE (FGDF-25, t141u) drives all of them: speed, travel and the jump-only dodge are shared (game.js SPECIAL_RULE), so
+// there is no per-special speed. y / hover: height above the floor (kept low so a normal jump clears it).
 export const RUSHES = {
-  venik: { dmg: 16, speed: 820, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6 },
+  venik: { dmg: 16, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6,
+    burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"] },
+  // Em (FGDF-26): a cute ballerina twirl, frying pan in one hand and rolling pin in the other; CLANG with flour and sparkles
+  pan: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 460, stun: 0.6, hover: 18, spinFps: 13, bursts: 4, pushBack: 240, maxT: 6,
+    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "CLANG!", popColor: "#ff7ae0" },
 };
 
 export const PROJECTILES = {
-  // log: a ground roller (Dec 5, Matt): rolls along the floor toward the target, hops up to it when it is airborne and close,
-  // knocks it down (big launch) and breaks away
-  log: { sheet: "fx/matt_log", speed: 760, dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, ground: true, breakAway: true },
-  laptop: { sheet: "fx/roman_laptop", speed: 900, dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 100, r: 48, fps: 12 },
+  // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
+  log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true },
+  // laptop (Roman): skims at knee/waist height
+  laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
 };
 
 function C(id, name, opts) {
@@ -77,7 +82,8 @@ export const CHARACTERS = {
   faya: C("faya", "Faya", { title: "Coming Soon", special: "Gift Wrap Whirl", desc: "Spins into a tornado of wrapping paper and tape.", specialFx: "present", families: ["kibitskiy"] }),
   matt: C("matt", "Matt", { title: "Coming Soon", special: "Timber Tumble", desc: "Shoves a big rolling log across the yard that bowls rivals right off their feet.", specialFx: "projectile", families: ["kibitskiy"],
     projectile: PROJECTILES.log }),
-  em: C("em", "Em", { title: "Silent Sidekick", special: "Sneaky Stocking Stuffer", desc: "Vanishes in a puff of smoke, pops up behind a rival and stuffs them into a giant stocking.", families: ["kibitskiy"] }),
+  em: C("em", "Em", { title: "Silent Sidekick", special: "Rolling Pin Pirouette", desc: "Twirls across the yard like a ballerina, frying pan in one hand and rolling pin in the other. CLANG!", specialFx: "rush", families: ["kibitskiy"],
+    rush: RUSHES.pan }),
   phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Surprise Christmas Tree", desc: "A fully decorated Christmas tree bursts out of the ground under rivals and launches them sky-high.", families: ["kibitskiy"] }),
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Ho-Ho-Ho Belly Flop", desc: "Puts on the Santa hat, leaps to the rooftops and belly-flops down with a HO HO HO shockwave.", families: ["kibitskiy"] }),

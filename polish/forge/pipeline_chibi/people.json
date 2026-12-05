@@ -49,7 +49,19 @@
   "group": "kid",
   "who": "the girl Em (about 11)",
   "facts": "long wavy brown hair, light-blue long-sleeve sweatshirt, blue jeans, white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/em.png"
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/em.png",
+  "sp_kind": "rush",
+  "sp_prop": "FRYING PAN (a round black cast-iron skillet) and a wooden bakery ROLLING PIN",
+  "sp_poses": [
+   "GUARD",
+   "special: a FRYING PAN (a round black skillet) appears with a tiny sparkle in her front hand and a wooden bakery ROLLING PIN (two handles) in her rear hand, both held up daintily by their handles; still in fighting guard, a sweet smile",
+   "special: cute wind-up: up on tiptoe like a ballerina, one knee lifted, both arms curved gracefully out to the sides holding the FRYING PAN and the ROLLING PIN, a tiny pink heart sparkle beside her",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 1 of 4: facing the viewer, the FRYING PAN held straight out to the LEFT, the ROLLING PIN straight out to the RIGHT",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 2 of 4: turned a quarter (side-on), one arm and its kitchen tool swinging toward the viewer (foreshortened, big), the other behind her, curved motion streaks",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 3 of 4: seen from the back, hair fanned out, both arms straight out to the LEFT and RIGHT with the FRYING PAN and the ROLLING PIN",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 4 of 4: turned a quarter more (side-on the other way), the ROLLING PIN swinging toward the viewer and the FRYING PAN behind her, curved motion streaks",
+   "special: landing: a cute curtsy landing, both feet on the ground line, knees bent, the FRYING PAN and the ROLLING PIN lowered at her sides, a happy wink"
+  ]
  },
  "esther": {
   "group": "adult",

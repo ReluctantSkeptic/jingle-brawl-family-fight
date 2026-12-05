@@ -15,11 +15,37 @@ const ANIM = { idle: [0, 6, 6], runR: [1, 8, 12], runL: [1, 8, 12], wave: [2, 4,
 const ROUND_TIME = 99;
 const ROUND_INTRO = 2.2;
 const SPECIAL_RELEASE = 0.54;
-// Guaranteed special damage on the locked target (Dec 5, t136u): each special's designed single-target damage. Multi-piece
-// specials (chestnuts, snowballs, marshmallows) guarantee about two pieces' worth; more pieces landing still add.
-// Projectile and rush specials use their roster config dmg (laptop 16, venik 16, log 16).
+// THE JUMP RULE (FGDF-25, Dec 5, Yuriy t141u): every special is a low traveller that crosses the arena at one shared, slightly slow
+// speed and can be dodged by jumping and ONLY by jumping. See runSpecial(). speed: px/s for every special (thrown, rolled, slid,
+// ridden or spun); clear: a rival whose feet are this high above the floor or more is missed (a normal jump peaks at ~244 and
+// stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
+export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5 };
+// Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
+// dmg (laptop 16, log 16, venik 16, pan 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
+// Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
+// y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
+const LEGACY = {
+  abby: { kind: "lights", len: 180, y: 64, half: 90, boom: ["#ff4d6d", "#ffd23f", "#4dd2ff", "#7dff6a"] },
+  ares: { kind: "fruitcake", r: 44, y: 44, spin: true, boom: ["#7a4520", "#e8364a", "#22a35a", "#fff"] },
+  bella: { kind: "present", r: 40, y: 40, spin: true, hearts: true },
+  elizabeth: { kind: "eggnog", h: 96, y: 0, half: 100, boom: ["#fff6e0", "#f2d8a0", "#fff"] },
+  esther: { kind: "snowman", r: 48, y: 48, spin: true, boom: ["#fff", "#cfe8ff"] },
+  gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true },
+  harper: { kind: "chestnut", r: 38, y: 38, boom: ["#ff6a1f", "#ffcf33"] },
+  nora: { kind: "snowball", r: 44, y: 44, boom: ["#fff", "#cfe8ff"] },
+  phoebe: { kind: "tree", h: 130, y: 0, half: 80, boom: ["#22a35a", "#ffd23f", "#fff"] },
+  remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"] },
+  shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"] },
+  yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"] },
+  present: { kind: "present", r: 40, y: 40, spin: true },
+};
+// Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat, Mars rides the reindeer.
+const RIDERS = {
+  grandpa: { mode: "flop", dmg: 20, kb: 1000, up: 800, stun: 0.7, hover: 0, recover: 0.55, pushBack: 200, bursts: 4, maxT: 6, hitY: 80, startPop: "HO HO HO!", burst: ["#fff", "#e8364a", "#cfe8ff"] },
+  mars: { mode: "rodeo", dmg: 16, kb: 900, up: 700, stun: 0.6, hover: 0, recover: 0.4, pushBack: 220, bursts: 3, maxT: 6, burst: ["#8a5a2b", "#e8364a", "#fff"] },
+};
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);
 // The jump row is planted → lift → tuck → unfold → planted. The world
@@ -59,7 +85,6 @@ export function pairGap(a, b) {
 }
 const CRASH_VY = 650;      // landing faster than this kicks up a pixel dust puff
 
-const LEAVES = ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"];   // Vasily's venik leaf burst
 export class Game {
   constructor(canvas, images, hooks = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
@@ -301,185 +326,121 @@ export class Game {
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
-  // --- Projectile specials (data: roster.js PROJECTILES) -------------------
+  // --- Specials: the jump rule (FGDF-25) ----------------------------------------------------------------------------------
+  // Every special is released toward the side of the target locked at the wind-up (the nearest enemy) and travels LOW in a straight
+  // line along the floor at SPECIAL_RULE.speed until it reaches the arena edge on that side, so it crosses most of the screen and a
+  // rival cannot walk or run out of it (the wall stops them, running through it is touching it). It hits the first enemy it touches
+  // who is on the ground (feet under SPECIAL_RULE.clear), once; a rival in the air as it passes is missed and it travels on (no
+  // tracking into the air, no turning back). An invulnerable rival in its path is waited on (up to holdMax), not passed. No block.
+  // Thrown/rolled specials are ents (spawnRuleEnt); fighter-travel specials (rush, rodeo) move the caster (ruleRiderStep).
   projectileOf(char) { const p = BY_ID[char]; return p?.specialFx === "projectile" ? p.projectile : null; }
   projectileLive(f) { return this.ents.some((e) => e.kind === "projectile" && e.owner === f && e.t < e.life); }
   recovering(f) { return !!f.spLock && f.spPoseT > 0; }
-  // Released on the sp row's strike frame (atlasPick): travels straight at y above the floor, hits the first enemy whose
-  // size-blind hurtbox (230 tall, same for everyone) it touches, once, with a pixel burst at the contact, then disappears;
-  // also disappears past the arena edge. Not blockable (the game has no block); one live per fighter (attack() refuses sp).
-  // Dec 5 (t136u, every special hits): it homes on the target chosen at the wind-up (airborne too, steering with a short turn so a
-  // throw away from the target swings round), hits only that target, waits out its invulnerability, and never leaves the arena.
+  rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
+  specialHit(char) {   // the damage a special deals when it connects
+    const p = BY_ID[char], id = p?.specialFx || char;
+    return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : RIDERS[id]?.dmg ?? SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
+  }
+  sideOf(f, target) { return target ? Math.sign(target.x - f.x) || f.face : f.face; }
+  ruleEnd(dir) { return dir > 0 ? RIGHT + 30 : LEFT - 30; }
+  grounded(o) { return GROUND - o.y < SPECIAL_RULE.clear; }
+  // the first grounded enemy of `f` whose centre is inside the swept span [x0, x1] widened by `half` (nearest to x0 along dir)
+  ruleVictim(f, x0, x1, half, dir) {
+    let best = null, bd = Infinity;
+    const lo = Math.min(x0, x1) - half, hi = Math.max(x0, x1) + half;
+    for (const o of this.fighters) {
+      if (o.team === f.team || o.ko || o.x < lo || o.x > hi || !this.grounded(o)) continue;
+      const d = (o.x - x0) * dir; if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  // the nearest special coming at f along the floor (an ent or a fighter mid-rush): distance in px, or Infinity (the CPU's jump cue)
+  incomingSpecial(f) {
+    let best = Infinity;
+    for (const e of this.ents) if (e.rule && e.team !== f.team && e.t < e.life && (f.x - e.x) * e.face > -40) best = Math.min(best, Math.abs(f.x - e.x));
+    for (const o of this.fighters) if (o.mode?.rule && o.team !== f.team && (f.x - o.x) * o.mode.dir > -40) best = Math.min(best, Math.abs(f.x - o.x));
+    return best;
+  }
+  // a low traveller ent: look = { kind, y (absolute), r, half, hitDmg, kb, up, stun, tick, onHit, onEnd, ...draw fields }
+  spawnRuleEnt(f, look, dir, x0) {
+    const S = SPECIAL_RULE, half = look.half ?? (look.r || 50) * 0.7 + 48;
+    return this.spawn(Object.assign({ team: f.team, owner: f, x: x0, face: dir, vx: dir * S.speed, vy: 0, life: 12, rot: 0, hold: 0 }, look, { rule: true, dmg: 0,
+      update: (e, dt) => {
+        look.tick?.(e, dt);
+        const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, half, dir);
+        if (o && o.inv > 0 && e.hold < S.holdMax) { e.vx = 0; e.hold += dt; return; }   // waits on an invulnerable rival
+        e.vx = dir * S.speed;
+        if (o && this.hurt(o, look.hitDmg, dir * look.kb, look.up, look.stun, f, true, { x: o.x - dir * 36, y: e.y })) { e.life = 0; look.onHit?.(e, o); return; }
+        if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
+      } }));
+  }
   spawnProjectile(f, p, target = this.nearestEnemy(f)) {
-    const face = f.face, x0 = clamp(f.x + face * p.spawnX, LEFT - 40, RIGHT + 40);
-    return this.spawn({ kind: "projectile", team: f.team, owner: f, proj: p, sheet: p.sheet, x: x0, y: f.y - p.y, face, vx: face * p.speed, vy: 0, r: p.r,
-      life: 12, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, single: true, target,
-      hits: (e, o) => o === e.target && o.inv <= 0 && Math.abs(o.x - e.x) < e.r + 40 && Math.abs(o.y - p.y - e.y) < 110,
-      hitAt: (e, o) => ({ x: e.x + Math.sign(o.x - e.x || e.face) * e.r * 0.6, y: e.y }),
-      onHitSelf: (e) => {
-        e.life = 0;
+    const dir = this.sideOf(f, target); f.face = dir;
+    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+      onHit: (e) => {
         if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
-          this.spawn({ kind: "fxbounce", sp: null, team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
+          this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
           this.boom(e.x, e.y + 10, ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
         }
       },
-      update: (e, dt) => {
-        if (!e.target || e.target.ko) e.target = this.nearestEnemy(f);
-        if (!e.target) { e.life = 0; return; }
-        if (p.ground) {   // a roller: along the floor toward the target (a short skid to turn), hopping up to it when it is airborne and close
-          const ddx = e.target.x - e.x, floorY = GROUND - p.y;
-          e.vx += ((Math.sign(ddx) || e.face) * p.speed - e.vx) * Math.min(1, dt * 3.5);
-          const wantY = Math.abs(ddx) < 300 ? Math.min(floorY, e.target.y - p.y) : floorY;
-          e.vy = clamp((wantY - e.y) * 12, -1600, 1600);
-          if (Math.abs(e.vx) > 60) e.face = Math.sign(e.vx);
-          e.x = clamp(e.x, LEFT - 120, RIGHT + 120);
-          return;
-        }
-        // steer: turn the heading toward the target at up to 9 rad/s (a U-turn loops up and over, about 100 px wide)
-        const dx = e.target.x - e.x, dy = e.target.y - p.y - e.y, cur = Math.atan2(e.vy, e.vx);
-        let da = Math.atan2(dy, dx) - cur; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 2.9) da = -Math.abs(da);
-        const ang = cur + clamp(da, -9 * dt, 9 * dt); e.vx = p.speed * Math.cos(ang); e.vy = p.speed * Math.sin(ang);
-        e.y = Math.min(e.y, GROUND - 30);
-        if (Math.abs(e.vx) > 60) e.face = Math.sign(e.vx);
-        e.x = clamp(e.x, LEFT - 120, RIGHT + 120);
-      } });
-  }
-  rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
-  specialHit(char) {   // the damage a special is guaranteed to deal to its target (at least)
-    const p = BY_ID[char], id = p?.specialFx || char;
-    return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
-  }
-  // Guaranteed hits (Dec 5, Yuriy t136u "all the specials have to hit"): every special locks a target when its wind-up starts
-  // (the nearest enemy), and once released it must deal that target at least specialHit(char). The special's own effects run as
-  // designed (their ents, delayed hits and modes are tagged with the record); if they are all spent and the target was not hit
-  // enough (jumped, outran, out of reach, invulnerable, ...), a homing star from the caster delivers the rest. The star waits out
-  // invulnerability and cannot be outrun (1500 px/s). Cost (full meter) and damage stay the balance levers.
-  updateSpecials(dt) {
-    for (const r of this.spRecs) {
-      r.t += dt;
-      if (r.dealt >= r.need || r.target.ko || this.phase !== "fight") { r.done = true; continue; }
-      if (r.seeker) continue;
-      const live = this.ents.some((e) => e.sp === r && e.t < e.life) || this.pending.some((p) => p.sp === r) || this.fighters.some((o) => o.mode?.sp === r);
-      if (!live) r.seeker = this.spawnSeeker(r);
-    }
-    this.spRecs = this.spRecs.filter((r) => !r.done);
-  }
-  spawnSeeker(r) {
-    const f = r.f, SPEED = 1500;
-    return this.spawn({ kind: "seeker", sp: null, team: f.team, owner: f, x: f.x + f.face * 60, y: f.y - 150, vx: f.face * 500, vy: -400, life: 30, dmg: 0,
-      update: (e, dt) => {
-        const t = r.target;
-        if (r.done || t.ko || this.phase !== "fight") { e.life = 0; return; }
-        const dx = t.x - e.x, dy = t.y - 110 - e.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 10);
-        e.vx += (SPEED * dx / d - e.vx) * k; e.vy += (SPEED * dy / d - e.vy) * k;
-        if (d < 70 && t.inv > 0) { e.vx *= 0.3; e.vy *= 0.3; return; }   // hovers until the target can be hit
-        if (d < 70) {
-          this.withSp(r, () => this.hurt(t, Math.max(1, r.need - r.dealt), Math.sign(dx || f.face) * 520, 420, 0.5, f, true, { x: e.x, y: e.y }));
-          this.boom(e.x, e.y, ["#fff6c0", "#ffd23f", "#ffffff"]); e.life = 0;
-        }
-      } });
+      onEnd: (e) => this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }) }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
   }
 
   after(seconds, run) {
-    const sp = this.spCtx;   // a delayed hit scheduled by a special still counts toward that special's guaranteed hit
+    const sp = this.spCtx;
     this.pending.push({ remaining: seconds, sp, run: sp ? () => this.withSp(sp, run) : run });
   }
   withSp(sp, run) { const prev = this.spCtx; this.spCtx = sp; try { run(); } finally { this.spCtx = prev; } }
 
   doSpecial(f, char = f.char, target = null) {
     if (!target || target.ko) target = this.nearestEnemy(f);
-    const rec = target ? { f, target, need: this.specialHit(char), dealt: 0, t: 0, seeker: null, done: false } : null;
-    if (rec) this.spRecs.push(rec);
-    this.withSp(rec, () => this.runSpecial(f, char, target));
-    if (rec) for (const o of this.fighters) if (o.mode && !o.mode.sp && (o === f || o.mode.by === f)) o.mode.sp = rec;
-    return rec;
+    this.runSpecial(f, char, target);
   }
 
   runSpecial(f, char, target) {
-    const id = BY_ID[char]?.specialFx || char; const face = f.face; const team = f.team;
-    const S = (o) => this.spawn(Object.assign({ team, owner: f }, o));
-    switch (id) {
-      case "projectile": { const p = this.projectileOf(char); if (p) { this.spawnProjectile(f, p, target); f.spLock = true; } break; }
-      case "rush": { const p = this.rushOf(char); if (p && target) { f.mode = { type: "rush", t: 0, cfg: p, target, sp: this.spCtx }; f.vy = 0; f.inv = Math.max(f.inv, 0.2); } break; }
-      case "abby": S({ kind: "lights", x: f.x + face * 40, y: f.y - 120, face, life: 1.0, len: 0, dmg: 16, kb: 300, up: 200, stun: 0.9, update: (e, dt) => { e.len = Math.min(1100, e.len + 3200 * dt); e.x = f.x + face * 40; e.y = f.y - 120; }, hits: (e, o) => { const dx = (o.x - e.x) * e.face; return dx > -20 && dx < e.len && Math.abs(o.y - 100 - e.y) < 130; } }); break;
-      case "ares": {
-        const tx = target ? target.x : f.x + face * 500;
-        S({ kind: "fruitcake", x: tx - face * 500, y: -150, vx: face * 600, vy: 1500, r: 80, dmg: 22, kb: 500, up: 900, stun: 0.6, life: 2, rot: 0, update: (e, dt) => { e.rot += dt * 6; if (e.y > GROUND - 60) { this.boom(e.x, GROUND - 40, ["#7a4520", "#e8364a", "#22a35a", "#fff"]); e.life = 0; this.shake = 22; this.areaHit(e, e.x, 320, 22, 900, 0.6); } } });
-        break;
-      }
-      case "bella": for (const o of this.enemies(f).filter((o) => Math.abs(o.x - f.x) < 900).slice(0, 4)) {
-        S({ kind: "mistletoe", x: o.x, y: o.y - 300, target: o, life: 1.6, dmg: 0, update: (e, dt) => { e.x = e.target.x; e.y = e.target.y - 290; if (Math.random() < 0.4) this.parts.push({ type: "heart", x: e.x + rand(-60, 60), y: e.y + 40, vx: rand(-40, 40), vy: rand(-140, -60), t: 0, life: 1.2 }); } });
-        this.hurt(o, 12, 0, 150, 1.6, f, false); o.vx = 0;
-      } break;
-      case "elizabeth": S({ kind: "eggnog", x: f.x, y: GROUND, face, vx: face * 950, life: 2.2, h: 210, dmg: 16, kb: 750, up: 500, stun: 0.6, hits: (e, o) => Math.abs(o.x - e.x) < 120 && o.y > GROUND - 260 }); break;
-      case "em": if (target) {
-        this.parts.push({ type: "smoke", x: f.x, y: f.y - 100, t: 0, life: 0.6 });
-        f.x = clamp(target.x + (target.x > f.x ? 110 : -110), LEFT, RIGHT);
-        this.aim(f, Math.sign(target.x - f.x) || -face);
-        this.parts.push({ type: "smoke", x: f.x, y: f.y - 100, t: 0, life: 0.6 });
-        if (!target.ko && target.inv <= 0) { target.mode = { type: "stocking", t: 0, dur: 1.6, by: f }; target.stun = 1.7; target.vx = 0; }
-      } break;
-      case "esther": S({ kind: "snowman", x: f.x + face * 60, y: GROUND - 90, face, vx: face * 760, r: 90, rot: 0, life: 2.8, dmg: 18, kb: 700, up: 600, stun: 0.6, update: (e, dt) => { e.rot += face * dt * 8; } }); break;
-      case "esty": {
-        const ts = this.enemies(f).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x)).slice(0, 3);
-        const pts = [{ x: f.x, y: f.y - 130 }];
-        ts.forEach((o, i) => { pts.push({ x: o.x, y: o.y - 110 }); this.after(i * 0.12, () => this.hurt(o, 14, Math.sign(o.x - f.x) * 300, 300, 0.7, f, true)); });
-        S({ kind: "tinsel", pts, life: 0.7, dmg: 0 });
-      } break;
-      case "gracy": S({ kind: "gust", x: f.x + face * 80, y: f.y - 120, face, vx: face * 900, life: 1.8, r: 150, dmg: 9, kb: 1300, up: 600, stun: 0.5, rot: 0, update: (e, dt) => { e.rot += dt * 10; if (Math.random() < 0.2) this.pops.push({ text: "hee hee!", x: e.x + rand(-80, 80), y: e.y - 160, t: 0, color: "#ff7ae0", small: true }); } }); break;
-      case "grandpa": f.mode = { type: "flop", t: 0 }; f.vy = -1700; f.vx = target ? clamp((target.x - f.x) * 1.1, -900, 900) : 0; f.inv = 1.2;
-        this.pops.push({ text: "HO HO HO!", x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); break;
-      case "harper": for (let i = 0; i < 6; i++) S({ kind: "chestnut", x: f.x + face * 50, y: f.y - 140, vx: face * rand(500, 1100), vy: -rand(500, 1000), grav: 1800, r: 26, life: 2.5, dmg: 6, kb: 260, up: 200, stun: 0.3, update: (e) => { if (e.y > GROUND - 20) { this.boom(e.x, GROUND - 20, ["#ff6a1f", "#ffcf33"]); e.life = 0; } } }); break;
-      case "mars": f.mode = { type: "rodeo", t: 0, dur: 0.9 }; f.inv = 1.0; f.vy = 0;
-        S({ kind: "rodeoHit", owner: f, x: f.x, y: f.y - 100, life: 0.9, r: 120, dmg: 16, kb: 900, up: 700, stun: 0.6, invisible: true, update: (e) => { e.x = f.x + f.face * 60; e.y = f.y - 100; } }); break;
-      case "nora": S({ kind: "fort", x: f.x + face * 40, y: GROUND, face, life: 3, dmg: 0 });
-        for (let i = 0; i < 12; i++) this.after(0.15 + i * 0.11, () => { S({ kind: "snowball", x: f.x + face * rand(250, 1000), y: -60, vx: rand(-60, 60), vy: rand(900, 1300), r: 30, life: 2, dmg: 6, kb: 200, up: 150, stun: 0.3, update: (e) => { if (e.y > GROUND - 20) { this.boom(e.x, GROUND - 20, ["#fff", "#cfe8ff"]); e.life = 0; } } }); });
-        break;
-      case "phoebe": for (const o of this.enemies(f).filter((o) => Math.abs(o.x - f.x) < 1100).slice(0, 3)) {
-        S({ kind: "tree", x: o.x, y: GROUND, life: 1.4, h: 0, delay: 0.35, dmg: 0, target: o, update: (e, dt) => { if (e.t > e.delay) { e.h = Math.min(330, e.h + dt * 2400); if (!e.done) { e.done = true; this.hurt(e.target, 15, 0, 1500, 0.9, f, true, { x: e.x, y: GROUND - 60 }); } } else if (Math.random() < 0.5) this.parts.push({ type: "flake", x: e.x + rand(-60, 60), y: GROUND - 10, vx: rand(-60, 60), vy: rand(-300, -100), t: 0, life: 0.5, r: 8, rot: 0, gold: true }); } });
-      } break;
-      case "remi": S({ kind: "mug", x: f.x + face * 90, y: f.y - 110, face, life: 1.4, dmg: 0, update: (e) => { e.x = f.x + face * 90; e.y = f.y - 110; } });
-        for (let i = 0; i < 9; i++) this.after(0.12 + i * 0.09, () => { S({ kind: "marsh", x: f.x + face * 140, y: f.y - 150 + rand(-20, 20), vx: face * rand(1100, 1400), vy: rand(-120, 60), grav: 200, r: 24, life: 1.4, dmg: 4, kb: 380, up: 120, stun: 0.25, rot: rand(0, 3) }); });
-        break;
-      case "shiloh": {
-        const tx = target ? target.x : f.x + face * 500;
-        this.dark = 1.6;
-        S({ kind: "coal", x: tx, y: -260, vx: 0, vy: 300, grav: 2600, r: 140, rot: 0, life: 3, dmg: 0, update: (e, dt) => { e.rot += dt * 2; if (e.y > GROUND - 130) { e.life = 0; this.shake = 26; this.boom(e.x, GROUND - 40, ["#24222b", "#555", "#ff6a1f"]); this.areaHit(e, e.x, 260, 24, 900, 0.7); } } });
-      } break;
-      case "vasily": for (let i = 0; i < 3; i++) S({ kind: "ginger", x: f.x - face * i * 110, y: GROUND, face, vx: face * 480, r: 70, life: 4, delay: i * 0.25, dmg: 9, kb: 400, up: 450, stun: 0.4, single: true, onHitSelf: (e) => { e.life = 0; this.boom(e.x, GROUND - 80, ["#b8692f", "#fff", "#e8364a"]); } }); break;
-      case "yuriy": S({ kind: "scroll", x: W / 2, y: 230, life: 2.0, w: 0, dmg: 0, update: (e, dt) => { e.w = Math.min(1100, e.w + dt * 3000); } });
-        this.enemies(f).forEach((o, i) => this.after(0.45 + i * 0.16, () => { this.hurt(o, 12, 0, 300, 0.9, f, true); this.parts.push({ type: "stamp", x: o.x, y: o.y - 240, t: 0, life: 1.3 }); this.parts.push({ type: "bolt", x1: W / 2 + rand(-400, 400), y1: 300, x2: o.x, y2: o.y - 120, t: 0, life: 0.35 }); }));
-        break;
-      default: {
-        S({ kind: "present", x: f.x + face * 50, y: f.y - 150, face, vx: face * 820, vy: -620, grav: 1800, r: 38, rot: 0, life: 2.4, dmg: 14, kb: 520, up: 420, stun: 0.5,
-          update: (e, dt) => { e.rot = (e.rot || 0) + dt * 8; if (e.y > GROUND - 24) { this.boom(e.x, GROUND - 20, ["#e8364a", "#22a35a", "#ffcf33", "#fff"]); e.life = 0; this.shake = 14; this.areaHit(e, e.x, 240, 14, 420, 0.5); } } });
-        break;
-      }
-    }
+    const id = BY_ID[char]?.specialFx || char, dir = this.sideOf(f, target);
+    const proj = this.projectileOf(char);
+    if (proj) { this.spawnProjectile(f, proj, target); f.spLock = true; return; }
+    const rider = this.rushOf(char) || RIDERS[id];
+    if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.inv = Math.max(f.inv, 0.2); return; }
+    const l = LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
+    if (l.pop) this.pops.push({ text: l.pop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true });
+    this.spawnRuleEnt(f, { kind: l.kind, r: l.r, h: l.h, len: l.len, w: l.w, delay: 0, half: l.half, y: GROUND - l.y,
+      hitDmg: this.specialHit(char), kb: 600, up: 700, stun: 0.6,
+      tick: (e, dt) => {
+        if (l.spin) e.rot += dir * dt * S.speed / (l.r || 40);
+        if (l.hearts && Math.random() < 0.3) this.parts.push({ type: "heart", x: e.x + rand(-30, 30), y: e.y - 30, vx: rand(-40, 40), vy: rand(-140, -60), t: 0, life: 1.0 });
+        if (l.giggle && Math.random() < 0.06) this.pops.push({ text: "hee hee!", x: e.x + rand(-60, 60), y: e.y - 120, t: 0, color: "#ff7ae0", small: true });
+      },
+      onHit: (e) => this.boom(e.x, e.y, l.boom || ["#e8364a", "#22a35a", "#ffcf33", "#fff"]),
+      onEnd: (e) => this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }) }, dir, clamp(f.x + dir * 70, LEFT - 40, RIGHT + 40));
   }
 
-  // Rush special step (FGDF-23): spin toward the target (tracking it in the air too) until in contact and hittable, then one
-  // damage event with a short run of bursts, push-back and the landing pose with a locked, punishable recovery.
-  rushStep(f, m, dt) {
-    const p = m.cfg;
-    if (!m.target || m.target.ko) m.target = this.nearestEnemy(f);
-    const tg = m.target;
-    if (!tg || m.t > p.maxT) { f.mode = null; f.vx = 0; return; }
-    f.inv = Math.max(f.inv, 0.1);
-    const dx = tg.x - f.x, dir = Math.sign(dx) || f.face, reach = pairGap(f, tg) + 24;
-    f.face = dir; f.aimSide = 0;
-    const want = Math.min(GROUND, tg.y) - p.hover;
-    f.vy = 0; f.y += clamp(want - f.y, -p.speed * dt, p.speed * dt);
-    f.vx = Math.abs(dx) > reach ? dir * p.speed : 0;
-    if (Math.abs(dx) <= reach + p.speed * dt && Math.abs(tg.y - p.hover - f.y) < 140 && tg.inv <= 0) {
-      // the veniks are the hitbox: contact at the near edge of the rival, at outstretched-arm (shoulder) height, with a leaf burst
-      const at = { x: tg.x - dir * 30, y: f.y - 118 };
-      for (let i = 0; i < 16; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: LEAVES[i % LEAVES.length] });
-      this.hurt(tg, p.dmg, dir * p.kb, p.up, p.stun, f, true, at);
-      for (let k = 1; k < p.bursts; k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
-      f.mode = null; f.vx = -dir * p.pushBack; f.vy = -260;
+  // Fighter-travel step (rush / rodeo) under the jump rule: the caster crosses the arena low at the shared speed toward the locked
+  // side, hits the first grounded enemy within reach in front of him once (bursts of the cfg colours at the contact), then push-back
+  // and a locked, punishable recovery with the landing frame(s). Reaching the wall without a hit ends the same way.
+  ruleRiderStep(f, m, dt) {
+    const p = m.cfg, S = SPECIAL_RULE, dir = m.dir, reach = p.reach ?? 2 * BODY_HALF + 24;
+    f.inv = Math.max(f.inv, 0.1); f.face = dir; f.aimSide = 0;
+    f.vy = 0; f.y = GROUND - (p.hover || 0);
+    const o = this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
+    if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
+    f.vx = dir * S.speed;
+    const end = () => {
+      f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
       f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true;
+    };
+    if (o) {
+      const at = { x: o.x - dir * 30, y: f.y - (p.hitY ?? 118) };
+      if (this.hurt(o, p.dmg, dir * p.kb, p.up, p.stun, f, true, at)) {
+        const cols = p.burst || ["#fff", "#ffd23f"];
+        for (let i = 0; i < 16; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] });
+        for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
+        if (p.pop) this.pops.push({ text: p.pop, x: at.x, y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
+        end(); return;
+      }
     }
+    if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) end();
   }
 
   areaHit(e, x, radius, dmg, up, stun) {
@@ -535,7 +496,6 @@ export class Game {
     });
     this.physics(dt, false);
     this.updateEnts(dt);
-    this.updateSpecials(dt);
 
     // round end?
     const alive = [0, 1].map((t) => this.fighters.filter((f) => f.team === t && !f.ko).length);
@@ -572,8 +532,7 @@ export class Game {
       // special modes
       if (f.mode) {
         const m = f.mode; m.t += dt; this.spCtx = m.sp || null;
-        if (m.type === "rush") this.rushStep(f, m, dt);
-        if (m.type === "rodeo") { f.vx = f.face * 1500; f.vy = 0; if (m.t > m.dur || f.x <= LEFT || f.x >= RIGHT) { f.mode = null; f.vx = 0; } }
+        if (m.rule) this.ruleRiderStep(f, m, dt);
         else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); this.sfx.hit(true); } }
         else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
         this.spCtx = null;
@@ -603,7 +562,7 @@ export class Game {
       }
       if (f.stun > 0) f.stun -= dt;
       if (f.combo && f.stun <= 0 && f.y >= GROUND - 1) f.combo = null;
-      if (!(f.mode && (f.mode.type === "rodeo" || f.mode.type === "rush"))) f.vy += 3200 * dt;
+      if (!f.mode?.rule) f.vy += 3200 * dt;
       const airborne = f.y < GROUND - 1;
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) {
@@ -946,7 +905,7 @@ export class Game {
     if (e.invisible) { if (Math.random() < 0.5) this.parts.push({ type: "flake", x: e.x - (e.owner.face) * 160, y: GROUND - rand(0, 60), vx: -e.owner.face * 200, vy: -200, t: 0, life: 0.4, r: 8, rot: 0 }); return; }
     if (e.kind === "ginger" && e.delay && e.t < e.delay) return;
     switch (e.kind) {
-      case "lights": fx.lightsString(c, e.x, e.y, e.len, e.face, this.time); break;
+      case "lights": fx.lightsString(c, e.rule ? e.x - e.face * e.len / 2 : e.x, e.y, e.len, e.face, this.time); break;
       case "fruitcake": for (let i = 0; i < 6; i++) { c.fillStyle = ["#ffef5a", "#ffb02e", "#ff6a1f", "#d92b16", "#a3120c", "#5a0b07"][i]; c.beginPath(); c.arc(e.x - e.vx * 0.03 * i, e.y - e.vy * 0.03 * i, e.r * (1 - i * 0.12), 0, 7); c.fill(); } fx.fruitcake(c, e.x, e.y, e.r, e.rot); break;
       case "mistletoe": fx.mistletoe(c, e.x, e.y, 1.3, this.time); break;
       case "eggnog": fx.eggnogWave(c, e.x, e.y, e.face, e.h, this.time); break;
@@ -974,13 +933,6 @@ export class Game {
       case "ginger": fx.gingerbread(c, e.x, e.y, 1.1, this.time); break;
       case "scroll": fx.scroll(c, e.x, e.y, Math.max(80, e.w), this.time); break;
       case "present": fx.present(c, e.x, e.y, e.r, e.rot || 0); break;
-      case "seeker": {   // guaranteed-hit star: chunky pixel comet (6 px cells, the 2x grid look)
-        const s = 6, sx = (v) => Math.round(v / s) * s;
-        for (let k = 4; k >= 1; k--) { c.globalAlpha = 0.5 - k * 0.1; c.fillStyle = "#cfe8ff"; c.fillRect(sx(e.x - e.vx * 0.014 * k) - s, sx(e.y - e.vy * 0.014 * k) - s, s * 2, s * 2); }
-        c.globalAlpha = 1; c.fillStyle = "#ffd23f"; c.fillRect(sx(e.x) - s * 2, sx(e.y) - s, s * 4, s * 2); c.fillRect(sx(e.x) - s, sx(e.y) - s * 2, s * 2, s * 4);
-        c.fillStyle = "#ffffff"; c.fillRect(sx(e.x) - s, sx(e.y) - s, s * 2, s * 2);
-        break;
-      }
     }
   }
 

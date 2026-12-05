@@ -3,14 +3,14 @@
 still, the game loop paused and stepped by hand at 30 fps so every frame of the throw / flight / hit is captured; writes the frames,
 three key stills (throw, flight, hit), a GIF and (if ffmpeg is on PATH) an MP4.
 usage (from polish/forge): py pipeline_chibi/special_shots.py <base e.g. http://127.0.0.1:8799> <out_dir> [--id roman] [--w 1920 --h 1080] [--jump] [--n 60]
---jump: the rival keeps jumping (guaranteed-hit demo)"""
+--jump: the rival keeps jumping; --dodge: the rival jumps once, well timed, as the special comes (the jump rule: it passes under)"""
 import json, shutil, subprocess, sys
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 a = sys.argv; BASE = a[1].rstrip("/"); OUT = Path(a[2]); (OUT / "frames").mkdir(parents=True, exist_ok=True)
 ID = a[a.index("--id") + 1] if "--id" in a else "roman"; W = int(a[a.index("--w") + 1]) if "--w" in a else 1920; H = int(a[a.index("--h") + 1]) if "--h" in a else 1080
-errors = []; JUMP = "--jump" in a; N = int(a[a.index("--n") + 1]) if "--n" in a else 60
+errors = []; JUMP = "--jump" in a; DODGE = "--dodge" in a; N = int(a[a.index("--n") + 1]) if "--n" in a else 60
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": W, "height": H}, device_scale_factor=1); pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -23,13 +23,13 @@ with sync_playwright() as p:
       for (let i=0;i<600 && g.phase!=='fight';i++) S(1/60); for (let i=0;i<20;i++) S(1/60); a.x=520; c.x=1380; a.face=1; a.atk=null; a.stun=0; a.meter=100; c.hp=100; A('human','sp',1); if(!a.cast) throw new Error('special did not start: phase '+g.phase); return c.char;})()""")
     shots = []
     for k in range(N):
-        st = pg.evaluate("""(()=>{const g=__solo.game,a=g.get('human'),c=g.get('cpu'); for (let i=0;i<2;i++) { if (%s && c.y>=985-1 && c.stun<=0 && c.hp===100) __J('cpu'); __S(1/60); } g.render();""" % ("true" if JUMP else "false") + """
-          const e=g.ents.find(e=>e.kind==='projectile'); return {cast:!!a.cast, rush:a.mode?.type==='rush', cy:Math.round(c.y), pose:+(a.spPoseT||0).toFixed(2), proj:e?Math.round(e.x):null, hp:c.hp,
+        st = pg.evaluate("""(()=>{const g=__solo.game,a=g.get('human'),c=g.get('cpu'); for (let i=0;i<2;i++) { if (%s && c.y>=985-1 && c.stun<=0 && c.hp===100) __J('cpu'); if (%s && !window.__dj && g.incomingSpecial(c)<230) { window.__dj=1; __J('cpu'); } __S(1/60); } g.render();""" % ("true" if JUMP else "false", "true" if DODGE else "false") + """
+          const e=g.ents.find(e=>e.kind==='projectile'); return {cast:!!a.cast, rush:!!a.mode?.rule, cy:Math.round(c.y), pose:+(a.spPoseT||0).toFixed(2), proj:e?Math.round(e.x):null, hp:c.hp,
           burst:g.parts.some(p=>p.type==='pburst')};})()""")
         f = OUT / "frames" / f"f{k:03d}.png"; pg.screenshot(path=str(f)); shots.append({**st, "f": f.name})
     ctx.close(); b.close()
 (OUT / "frames.json").write_text(json.dumps(shots, indent=1))
-first_proj = next(i for i, s in enumerate(shots) if i > 0 and not s["cast"] and shots[i - 1]["cast"]); hit = next(i for i, s in enumerate(shots) if s["hp"] < 100)
+first_proj = next(i for i, s in enumerate(shots) if i > 0 and not s["cast"] and shots[i - 1]["cast"]); hit = next((i for i, s in enumerate(shots) if s["hp"] < 100), len(shots) - 3)   # --dodge: no hit
 keys = {"1_startup": max(0, first_proj - 3), "2_release": first_proj, "3_mid": (first_proj + hit) // 2, "4_hit": min(len(shots) - 1, hit + 2)}   # +2: past the one-frame impact flash, burst and knockback visible
 box = (200, int(H * 0.45), 1720, int(H * 0.98)) if W == 1920 else (0, 0, W, H)
 for name, i in keys.items(): Image.open(OUT / "frames" / shots[i]["f"]).crop(box).save(OUT / f"{ID}_special_{name}.png")

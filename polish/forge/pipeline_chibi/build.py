@@ -43,6 +43,7 @@ src = src.replace("atlas, pl = pack(cells);", "cells = CHIBI(cells); atlas, pl =
 # (scaled/aligned like every other row) instead of sp = hp 0,2,3,4,6,7, sp_repoint.py is skipped and strike.sp = SP_STRIKE (release..end)
 import json; _ID = sys.argv[1]; _RUSH = json.loads((P / "people.json").read_text(encoding="utf-8")).get(_ID, {}).get("sp_kind") == "rush"   # rush: 8-frame sp (2x4), strike = spin loop 3-6
 SP_GRID, SP_N, SP_STRK = ((2, 4), 8, [3, 6]) if _RUSH else ((2, 3), 6, [4, 5])
+SP_STRK = json.loads((P / "people.json").read_text(encoding="utf-8")).get(_ID, {}).get("sp_strike", SP_STRK)   # per-fighter loop (e.g. Esty's slide)
 def DESPECK(c, near=12):
     """dedicated sp cells: drop stray bits cut in from a neighbouring generator cell (small pieces far from the figure);
     small pieces next to it (a sparkle, a leaf) stay"""

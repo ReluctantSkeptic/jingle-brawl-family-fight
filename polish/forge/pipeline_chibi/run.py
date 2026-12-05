@@ -65,6 +65,8 @@ SP_ROLL = [GUARD, "special: a PROP appears with a tiny sparkle, lying on the gro
            "special: release: arms and body fully extended forward to the right at waist height, hands open; the PROP has rolled away, draw NO prop in this pose",
            "special: follow-through: straightening up, arms still forward, EMPTY hands (no prop), weight on the front leg"]
 def spec(i, sh):
+    own = PEOPLE.get(i, {}).get("sp_poses") if i and sh == "sp" else None   # per-fighter 8-frame special row (people.json sp_poses; "GUARD" = the guard pose)
+    if own: return ("8", 2, 4, [GUARD if x == "GUARD" else x for x in own])
     kind = PEOPLE.get(i, {}).get("sp_kind") if i and sh == "sp" else None
     return ("8", 2, 4, SP_RUSH) if kind == "rush" else ("6", 2, 3, SP_ROLL) if kind == "roll" else SHEETS[sh]   # dedicated special row (Dec 5, FGDF-22): only for fighters with people.json "sp_prop"; build.py uses it instead of sp = hp
 KIT_IDS = json.loads((P / "kit/exemplars.json").read_text(encoding="utf-8")); KIT_IDS = KIT_IDS["kids"] + KIT_IDS["adults"]
