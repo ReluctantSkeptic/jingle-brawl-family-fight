@@ -1,7 +1,7 @@
 // Animated pixel previews for menus (title screen, 1P select, VS splash).
 // Uses the same duel sheets the fight renderer loads, with the compact
 // hatch-pet atlas as a fallback for fighters that have no duel sheet yet.
-import { preloadFightAtlas, fightAtlas, facingRows, drawFightFrame } from "./fightAtlas.js";
+import { preloadFightAtlas, fightAtlas, facingRows, drawFightFrame, previewHeightFactor } from "./fightAtlas.js";
 import { prefetchAtlas } from "./hatch.js";
 
 const HATCH = { cellW: 96, cellH: 104, rows: { idle: [0, 6, 8], wave: [2, 4, 8], run: [1, 8, 12], jump: [3, 5, 8], fail: [4, 8, 8] }, left: { idle: 7, run: 8, wave: 9, jump: 10, fail: 11 } };
@@ -73,7 +73,7 @@ export class SpritePreview {
       let i = Math.floor(elapsed * fps);
       i = this.once ? Math.min(n - 1, i) : i % n;
       c.save(); c.translate(w / 2, h - 5 * this.scale);
-      drawFightFrame(c, art.atlas, row, i, this.face, this.scale);
+      drawFightFrame(c, art.atlas, row, i, this.face, this.scale * previewHeightFactor(art.atlas));
       c.restore();
     } else {
       const spec = HATCH.rows[this.row] || HATCH.rows.idle;

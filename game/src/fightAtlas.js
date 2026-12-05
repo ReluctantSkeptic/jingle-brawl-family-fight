@@ -4,8 +4,7 @@
 export const FIGHT_SCALE = 1.25;           // 198 px tall figure -> ~247 px on the 1920x1080 stage (same as the legacy art)
 export const FIGHT_TAG_Y = -252;           // name tag anchor above the feet
 // Height ranking (index.json heights, from polish/forge/height_scales.py + tiers.json, Roman = 100): each fighter's
-// standing height is a DRAW scale on top of FIGHT_SCALE, so no sheet is re-rasterized (Ares/Vasily pixel art and the
-// Pixel copies stay as authored). Strike tips follow the drawn height (y) but keep their authored forward reach (x), so
+// standing height is a DRAW scale on top of FIGHT_SCALE, so no sheet is re-rasterized (Ares/Vasily keep their old pixel art for now). Strike tips follow the drawn height (y) but keep their authored forward reach (x), so
 // a shorter fighter's normals and chains connect exactly as before (no reach nerf for the kids). Sheets rebuilt with the
 // Luna stills pipeline draw shorter limbs, so index.json reach scales their tips' x back to the reach the game was tuned with.
 
@@ -13,40 +12,9 @@ const atlases = new Map();                 // Only decoded images are available 
 const sheets = new Map();                  // Concurrent requests and roster aliases share a sheet.
 let indexPromise = null;
 
-// TEMPORARY art toggle (Dec 3): the 8 video fighters plus yuriy, faya, matt and abby have two sheets with the same
-// rows, pivot and strike tips: Realistic (img/duel/<id>, HD, default) and Pixel (img/duel/pixel/<id>, a local
-// palette finish of those frames at ~0.8 scale, nearest-neighbour back to the same size). Everyone else draws the same sheet in both modes. ?art=pixel|realistic sets
-// and remembers the mode; the toggle button reloads the page so every cached atlas is rebuilt.
-export const ART_MODES = ["realistic", "pixel"];
-export const PIXEL_VARIANT_IDS = new Set(["alla_s", "ally_b", "grandma_kb", "grandma_st", "grandpa_st", "liliya", "paul", "roman", "yuriy", "faya", "matt", "abby"]);
-const ART_KEY = "jb_art";
-function readArtMode() {
-  try {
-    const q = new URLSearchParams(globalThis.location?.search || "").get("art");
-    if (ART_MODES.includes(q)) { globalThis.localStorage?.setItem(ART_KEY, q); return q; }
-    const saved = globalThis.localStorage?.getItem(ART_KEY);
-    if (ART_MODES.includes(saved)) return saved;
-  } catch { /* storage blocked: default */ }
-  return "realistic";
-}
-const ART = readArtMode();                 // fixed for the page's life; switching reloads
-export function artMode() { return ART; }
-export function sheetStem(stem, mode = ART) { return mode === "pixel" && PIXEL_VARIANT_IDS.has(stem) ? `pixel/${stem}` : stem; }
-export function setArtMode(mode) {
-  if (!ART_MODES.includes(mode)) return;
-  try { localStorage.setItem(ART_KEY, mode); } catch { /* ignore */ }
-  const u = new URL(location.href); u.searchParams.delete("art"); location.replace(u.toString());
-}
-export function mountArtToggle(parent = document.body) {
-  if (document.querySelector(".jb-art")) return;
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "jb-art";
-  b.style.cssText = "position:fixed;left:52px;bottom:10px;z-index:9999;height:34px;padding:0 10px;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;opacity:.85";
-  b.textContent = `Art: ${ART === "pixel" ? "Pixel" : "Realistic"}`;
-  b.title = `Video fighters: ${ART === "pixel" ? "Pixel" : "Realistic"} (click to switch to ${ART === "pixel" ? "Realistic" : "Pixel"})`;
-  b.addEventListener("click", (e) => { e.stopPropagation(); setArtMode(ART === "pixel" ? "realistic" : "pixel"); });
-  parent.appendChild(b);
-}
+// Pixel mode retired (Dec 4): there is one HD sheet per fighter (img/duel/<id>) and every fighter is drawn from it with the same
+// smoothing. A saved ?art=pixel / jb_art=pixel preference from the old Realistic/Pixel toggle is ignored and cleared.
+try { globalThis.localStorage?.removeItem("jb_art"); } catch { /* storage blocked */ }
 
 export function fightIndex() {
   if (!indexPromise) indexPromise = fetch("/img/duel/index.json").then((r) => {
@@ -60,7 +28,7 @@ export async function preloadFightAtlas(id) {
   if (atlases.has(id)) return true;
   const index = await fightIndex();
   if (!index?.chars?.includes(id)) return false;
-  const stem = sheetStem(index.aliases?.[id] || id);
+  const stem = index.aliases?.[id] || id;
   if (!sheets.has(stem)) {
     sheets.set(stem, (async () => {
       const img = new Image();
@@ -74,7 +42,7 @@ export async function preloadFightAtlas(id) {
   }
   const atlas = await sheets.get(stem);
   const height = Number(index.heights?.scale?.[id]) || 1, reach = index.reach?.[id];
-  if (atlas) atlases.set(id, { ...atlas, height, reach, smooth: !NATIVE_PIXEL_IDS.has(id) && stem === (index.aliases?.[id] || id) });
+  if (atlas) atlases.set(id, { ...atlas, height, reach, smooth: true });
   return !!atlas;
 }
 
@@ -101,10 +69,14 @@ export function attackFrame(n, strike, m, t, ms) {
   return Math.min(n - 1, s1 + 1 + Math.floor(r * rem));
 }
 
-// Draw-time resampling (Dec 4, Yuriy picked the soft look): every HD sheet is drawn with high-quality smoothing at any scale,
-// kids (below 1:1) and adults (above 1:1) alike, so the whole roster has the same soft finish. Ares (locked authored pixel
-// art) and the Pixel-mode copies (intentionally pixelated) stay nearest-neighbour.
-const NATIVE_PIXEL_IDS = new Set(["ares"]);
+// Draw-time resampling (Dec 4, Yuriy picked the soft look): every sheet is drawn with high-quality smoothing at any scale,
+// kids (below 1:1) and adults (above 1:1) alike, so the whole roster has the same soft finish.
+
+// Menu fighters keep the in-game height ranking (index.json heights.scale, the same factor the fight stage uses), so kids stand
+// shorter than adults with feet on one baseline. The tallest authored stage height (~1.11) fills the slot exactly as the old
+// uniform draw did; everyone else is proportionally smaller.
+export const PREVIEW_TALLEST_SCALE = 1.11;
+export function previewHeightFactor(atlas) { return Math.min(1, heightScale(atlas) / PREVIEW_TALLEST_SCALE); }
 
 /** the fighter's height-ranking scale (1 when the index has none) and its full stage draw scale */
 export function heightScale(atlas) { return atlas?.height || 1; }

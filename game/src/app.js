@@ -6,7 +6,7 @@ import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamil
 import { Game, W, H } from "./game.js";
 import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
-import { fightAtlas, preloadFightAtlas, mountArtToggle } from "./fightAtlas.js";
+import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
 import { unlockAudio, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
 import { PICKER_PALETTE } from "./pickerPalette.js";
 import {
@@ -919,7 +919,6 @@ async function phone(code) {
 // --------------------------------------------------------------------------- router
 const path = location.pathname;
 let m;
-if (!/^\/join\//.test(path)) mountArtToggle();   // TEMPORARY Realistic/Pixel toggle; never on phone controllers
 if (path === "/solo" || path === "/solo/") mountSolo({Game,loadFighter:preloadFighter,unlockAudio});
 else if ((m = path.match(/^\/host\/([A-Za-z]{4})\/?$/))) host(m[1].toUpperCase());
 else if ((m = path.match(/^\/join\/([A-Za-z]{4})\/?$/))) phone(m[1].toUpperCase());

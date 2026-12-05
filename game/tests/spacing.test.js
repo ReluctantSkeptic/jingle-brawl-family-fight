@@ -70,7 +70,7 @@ test("a jumping fighter can still cross over the other one", () => {
 async function sheetDirs() {
   const root = new URL("../public/img/duel/", import.meta.url);
   const out = [];
-  for (const [dir, label] of [[root, "realistic"], [new URL("pixel/", root), "pixel"]]) {
+  for (const [dir, label] of [[root, "realistic"]]) {
     for (const name of (await readdir(dir)).filter((n) => n.endsWith(".json") && n !== "index.json")) {
       out.push({ label, name, meta: JSON.parse(await readFile(new URL(name, dir))) });
     }
@@ -78,10 +78,9 @@ async function sheetDirs() {
   return out;
 }
 
-test("every authored normal still reaches a rival standing at the spacing distance (all sheets, both art modes)", async () => {
+test("every authored normal still reaches a rival standing at the spacing distance (all sheets)", async () => {
   const sheets = await sheetDirs();
   assert.ok(sheets.filter((s) => s.label === "realistic").length >= 29, "29 main sheets");
-  assert.ok(sheets.filter((s) => s.label === "pixel").length >= 8, "8 pixel copies");
   const [g] = duel();
   const index = JSON.parse(await readFile(new URL("../public/img/duel/index.json", import.meta.url)));
   const heights = index.heights?.scale || {}, reach = index.reach || {};
