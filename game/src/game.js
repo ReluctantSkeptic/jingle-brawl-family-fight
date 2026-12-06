@@ -445,7 +445,8 @@ export class Game {
       e.life = 0; e.rule = false; if (f.vineE === e) f.vineE = null;
       f.vx = 0; f.spPoseDur = v.recover; f.spPoseT = v.recover; f.spLock = true; f.spLand = true;
     };
-    const leaves = (x, y, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x, y, vx: rand(-420, 420), vy: rand(-620, -120), t: 0, life: rand(0.5, 0.9), r: rand(6, 10), c: ["#4f9a2a", "#7ccf3f", "#b8ea6a", "#ff9ac8"][i % 4] }); };
+    const bits = v.bits || ["#4f9a2a", "#7ccf3f", "#b8ea6a", "#ff9ac8"];   // Faya's leaves, Grandpa's mic sparks
+    const leaves = (x, y, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x, y, vx: rand(-420, 420), vy: rand(-620, -120), t: 0, life: rand(0.5, 0.9), r: rand(6, 10), c: bits[i % 4] }); };
     const e = this.spawn({ kind: "vine", team: f.team, owner: f, proj: v, sheet: v.sheet, x: hand(), y: GROUND - v.y, face: dir, vx: 0, vy: 0, life: 12, rot: 0,
       rule: true, dmg: 0, phase: "out", pt: 0, hold: 0,
       update: (e, dt) => {
@@ -459,7 +460,7 @@ export class Game {
           if (hit) {   // wrapped: the small vine tick, then reel in
             e.o = hit; e.phase = "reel"; e.pt = 0; e.rule = false;
             this.hurt(hit, v.tick, 0, 0, 0.6, f, false, { x: hit.x - dir * 30, y: e.y });
-            leaves(hit.x, e.y - 30, 10); this.pops.push({ text: "GOTCHA!", x: hit.x, y: hit.y - 260, t: 0, color: "#4f9a2a", small: true });
+            leaves(hit.x, e.y - 30, 10); this.pops.push({ text: v.grabPop || "GOTCHA!", x: clamp(hit.x, LEFT + 160, RIGHT - 160), y: hit.y - 260, t: 0, color: v.popColor || "#4f9a2a", small: true });
             return;
           }
           e.x = nx;
@@ -481,7 +482,7 @@ export class Game {
             const top = { x: o.x, y: o.y - bodyExtent(fightAtlas(o.char)).h * 0.95 };
             this.hurt(o, v.dmg - v.tick, 0, 0, v.stun, f, true, top);
             o.vx = 0; o.vy = 0; o.squashT = 0.4; this.shake = Math.max(this.shake, 8);
-            this.pops.push({ text: "BOINK!", x: top.x, y: top.y - 70, t: 0, color: "#7ccf3f", big: true });
+            this.pops.push({ text: "BOINK!", x: top.x, y: top.y - 70, t: 0, color: v.popColor || "#7ccf3f", big: true });
             for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.parts.push({ type: "flake", x: top.x, y: top.y - 10, vx: Math.cos(a) * 220, vy: Math.sin(a) * 120 - 60, nograv: true, t: 0, life: 0.9, r: rand(7, 10), rot: a, gold: true }); }
             leaves(top.x, top.y, 6);
             e.to = clamp(o.x + dir * v.fling, LEFT, RIGHT); e.x0 = o.x; e.phase = "fling"; e.pt = 0;
@@ -1118,8 +1119,17 @@ export class Game {
       case "eggnog": fx.eggnogWave(c, e.x, e.y, e.face, e.h, this.time); break;
       case "snowman": fx.snowmanBall(c, e.x, e.y, e.r, e.rot); break;
       case "vine": {   // the stem from Faya's hand to the leafy head (chunky pixel rope with leaves), then the head strip
-        const o = e.owner, d = e.face, hx = o.x + d * 70, hy = GROUND - 92, tx = e.x - d * 34, ty = e.y, len = Math.abs(tx - hx);
-        if (len > 4 && (tx - hx) * d > 0) {
+        const V = e.proj, o = e.owner, d = e.face;
+        if (V.inHand && (e.phase === "bonk" || e.phase === "fling")) break;   // Grandpa: the mic is back in his hand (his own sp frames)
+        const sc = (() => { const at = fightAtlas(o.char); return at ? fighterScale(at) : FIGHT_SCALE; })();
+        const hx = o.x + d * (V.hand?.[0] ?? 70), hy = GROUND - (V.hand?.[1] ?? 92), tx = e.x - d * (V.tail != null ? V.tail * sc : 34), ty = e.y, len = Math.abs(tx - hx);
+        if (V.cord && len > 4 && (tx - hx) * d > 0) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
+          const n = Math.max(2, Math.round(len / 12)), sag = Math.min(34, len * 0.06), pts = [];
+          for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4)) / 2) * 2]); }
+          c.save(); c.lineCap = "round"; c.lineJoin = "round";
+          for (const [w, col] of [[8, "#0b0b0e"], [4, "#34343c"], [1.5, "#5c5c66"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+          c.restore();
+        } else if (!V.cord && len > 4 && (tx - hx) * d > 0) {
           const n = Math.max(2, Math.round(len / 14)), pts = [];
           for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI)) / 2) * 2]); }
           c.save(); c.lineCap = "square"; c.lineJoin = "miter";

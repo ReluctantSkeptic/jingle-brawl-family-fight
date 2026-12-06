@@ -351,7 +351,23 @@
   "group": "elder",
   "who": "the grandfather Grandpa St (about 65)",
   "facts": "short grey-brown hair neatly side-parted, a friendly older face with smile lines, clean-shaven, a black suit jacket, white shirt, black tie, black trousers, black dress shoes",
-  "portrait": "polish/forge/grandpa_st_v2/refs/portrait.png"
+  "portrait": "polish/forge/grandpa_st_v2/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a giant DYNAMIC MICROPHONE (a classic stage mic: a big round silver mesh ball head on a black handle, as big as his head) on a long black CORD",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle in his front hand, its long black cord looped in the other hand; still in guard, a showman's grin",
+   "special: wind-up: swinging the microphone in a circle on its cord beside him like a lasso, the black cord held firmly in his front hand, the mic a blur, a playful grin",
+   "special: throw: the front arm thrust forward LOW to the RIGHT at knee height, still gripping the black CORD; the microphone has flown away, the taut black cord runs from his hand straight out to the RIGHT edge of the cell (draw NO microphone, only the cord)",
+   "special: reeling in: leaning back hard like a tug-of-war, both hands pulling a taut black CORD hand over hand, the cord running from his hands straight out to the RIGHT edge of the cell at waist height, heels dug in, a determined grin",
+   "special: cartoon BONK wind-up: standing upright, holding the big PROP by its handle raised high above his head in one hand, the cord dangling from it, the other hand on his hip, a cheeky slapstick grin",
+   "special: cartoon BONK: the PROP swung down in front of him to the RIGHT at the height of the TOP of a person's head standing right in front of him (a silly bonk with the round mic head), a small white impact star at the mic head, eyes closed with a cheeky grin",
+   "special: showman finish: standing upright, holding the PROP up to his mouth like a crooner, the other arm stretched out to the side, a big satisfied smile, two tiny music notes floating"
+  ]
  },
  "roman": {
   "group": "adult",

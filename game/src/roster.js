@@ -50,6 +50,11 @@ export const RUSHES = {
 // PULLS instead of carrying through (t149u). dmg = total (the wrap tick + the boink).
 export const VINES = {
   grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3 },
+  // Grandpa St (FGDF-38): Faya's yank with a giant dynamic microphone thrown on its cord; the cable runs from his hand the whole time
+  // (cord: black cable, no leaves; tail = the cable end of the strip in cell px; inHand: in the bonk and the skid the mic is the one drawn
+  // in his own sp row, so the thrown one is hidden; sp row: 0-2 wind-up, 3 lash, 4 reel, 5-6 the bonk, 7 a crooner bow)
+  mic: { sheet: "fx/grandpast_mic", dmg: 16, tick: 4, startup: 0.5, recover: 0.6, y: 60, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 8, castFrames: 3,
+    cord: true, tail: 50, inHand: true, hand: [80, 74], grabPop: "CHECK 1-2!", popColor: "#ffd23f", bits: ["#2b2b33", "#c9cdd6", "#ffd23f", "#ffffff"] },
 };
 
 // Inna (FGDF-33): a yoga mat pushed along the floor UNROLLS toward the rival (the rolling front is the hit, the jump rule), carries them
@@ -114,7 +119,8 @@ export const CHARACTERS = {
     rush: RUSHES.thunder }),
 
   // Stasyuk-only
-  grandpa_st: C("grandpa_st", "Grandpa", { title: "Stasyuk Grandpa", special: "Mystery Present Pummel", desc: "Hucks a ticking gift box that bursts into wrapping paper, bows, and confusion.", specialFx: "present", families: ["stasyuk"] }),
+  grandpa_st: C("grandpa_st", "Grandpa", { title: "Golden Crooner", special: "Mic Drop Boink", desc: "Swings a giant microphone on its cord across the yard, reels a rival in like a fish, BOINKs them on the head and takes a bow.", specialFx: "vine", families: ["stasyuk"],
+    vine: VINES.mic }),
   grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", families: ["stasyuk"] }),
   vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls a leafy sauna venik in each hand like helicopter blades and whips rivals off their feet.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.venik }),

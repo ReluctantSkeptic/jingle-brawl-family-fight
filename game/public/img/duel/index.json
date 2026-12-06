@@ -555,7 +555,7 @@
       "hp": 1.966,
       "lk": 1.797,
       "hk": 1.289,
-      "sp": 1.966,
+      "sp": 1.398,
       "_old": {
         "lp": 100,
         "hp": 116,
@@ -819,6 +819,7 @@
     "esty",
     "faya",
     "gracy",
+    "grandpa_st",
     "inna",
     "mars",
     "matt",
@@ -851,6 +852,9 @@
     ],
     "ares": [
       "fx/ares_buddy"
+    ],
+    "grandpa_st": [
+      "fx/grandpast_mic"
     ]
   }
 }

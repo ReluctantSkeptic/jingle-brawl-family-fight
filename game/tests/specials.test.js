@@ -137,7 +137,7 @@ function toEnd(id, xs = [400, 1300], rival = "remi") {
 }
 
 test("carry: a special that connects keeps going and pushes the rival to the wall, with hit pulses, total = its damage (every fighter but Faya's pull)", () => {
-  for (const id of IDS.filter((x) => x !== "faya")) {
+  for (const id of IDS.filter((x) => BY_ID[x].specialFx !== "vine")) {   // the pulls (Faya, Grandpa St) are tested on their own
     const { g, b, hits, total, carried } = toEnd(id);
     const need = g.specialHit(id);
     assert.equal(total, need, `${id}: total damage capped at ${need} (got ${total})`);
@@ -252,8 +252,8 @@ test("Esther's tackle is jump-only: a rival who jumps it in time is cleared", ()
 
 // Faya (FGDF-31, t149u): the vine pulls instead of carrying through
 const VN = BY_ID.faya.vine;
-function vineRun(xs, rival = "remi", each = () => {}) {
-  const { g, a, b } = duel("faya", rival, xs);
+function vineRun(xs, rival = "remi", each = () => {}, id = "faya") {
+  const { g, a, b } = duel(id, rival, xs);
   a.meter = 100; g.attack("a", "sp", Math.sign(b.x - a.x)); const log = { minGap: Infinity, bonkX: null, hits: [] }; let hp = 100, seen = false;
   for (let i = 0; i < 900; i++) {
     each(g, a, b); g.step(T);
@@ -289,6 +289,23 @@ test("Faya's vine lets go when Faya is hit", () => {
   for (let i = 0; i < 200; i++) { g.step(T); const e = g.ents.find((x) => x.kind === "vine" && x.t < x.life); if (e?.phase === "reel") { g.hurt(a, 5, 0, 0, 0.4, null, false); break; } }
   for (let i = 0; i < 5; i++) g.step(T);
   assert.equal(a.vineE, null); assert.equal(g.ents.filter((x) => x.kind === "vine" && x.t < x.life).length, 0);
+});
+
+// Grandpa St (FGDF-38): Faya's yank with a microphone on its cord
+test("Grandpa's Mic Drop Boink: Faya's yank (same timings), the mic grabs, reels in, boinks the head, skid back ~4 fighter widths; 16 total", () => {
+  const M = BY_ID.grandpa_st.vine; assert.equal(BY_ID.grandpa_st.specialFx, "vine"); assert.equal(M.dmg, 16); assert.ok(M.cord && M.inHand);
+  for (const k of ["tick", "half", "reelSpeed", "bonkAt", "fling", "flingSpeed", "castFrames"]) assert.equal(M[k], VN[k], `Faya's mechanics (${k})`);
+  let grabbed = false; const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300], "remi", (g) => { grabbed ||= g.pops.some((p) => p.text === M.grabPop); }, "grandpa_st");
+  assert.equal(100 - b.hp, 16); assert.deepEqual(hits.map((h) => h[0]), [M.tick, M.dmg - M.tick]);
+  assert.ok(minGap < 2 * 54 + 40, `reeled in (${minGap})`); assert.ok(Math.abs(b.x - bonkX - 432) < 20, `skids back ~432 px (${Math.round(b.x - bonkX)})`);
+  assert.ok(g.pops.some((p) => p.text === "BOINK!")); assert.ok(grabbed, M.grabPop); assert.equal(a.vineE, null); assert.ok(g.recovering(a));
+});
+test("Grandpa's mic: the skid stops at the wall; jump-only (a jumper is missed, the mic comes back on its cord)", () => {
+  assert.equal(100 - vineRun([1300, 1700], "remi", () => {}, "grandpa_st").b.hp, 16);
+  const w = vineRun([1300, 1700], "remi", () => {}, "grandpa_st").b; assert.ok(w.x <= RIGHT && w.x >= RIGHT - 1, `pinned at the wall (${w.x})`);
+  let jumped = false;
+  const { a, b } = vineRun([400, 1300], "remi", (g, a, b) => { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } }, "grandpa_st");
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(a.vineE, null);
 });
 
 // Gracie (FGDF-32): a spiked volleyball that slams the floor and rolls like Matt's log, under the jump rule and the carry
