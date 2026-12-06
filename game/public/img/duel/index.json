@@ -819,6 +819,7 @@
   "esty",
   "faya",
   "gracy",
+  "grandma_kb",
   "grandma_st",
   "grandpa_st",
   "inna",
@@ -860,6 +861,9 @@
   "grandma_st": [
    "fx/grandmast_borscht",
    "fx/grandmast_pot"
+  ],
+  "grandma_kb": [
+   "fx/grandmakb_chord"
   ]
  }
 }

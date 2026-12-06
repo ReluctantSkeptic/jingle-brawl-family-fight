@@ -324,6 +324,10 @@ export const sfx = {
   },
   /** special move: original rising sparkle with sleigh bells */
   jingle() { [988, 1319, 1568, 1976, 2637].forEach((f, i) => tone(f, 0.12, "triangle", 0.08, 0, i * 0.045)); noise(0.35, 0.09, 9500, "bandpass", 0, 0, 2.5); },
+  /** Grandma KB's Power Chord: a big acoustic strum (a fast arpeggio of plucks) */
+  strum() { [196, 247, 294, 392, 494, 587].forEach((f, i) => tone(f, 0.45, "triangle", 0.07, 0, i * 0.028)); noise(0.08, 0.06, 3200, "bandpass", 0, 0, 1.5); },
+  /** a guitar string snapping: a cartoon BOING */
+  boing() { tone(140, 0.5, "sine", 0.22, 380); tone(280, 0.45, "triangle", 0.1, 700, 0.02); noise(0.06, 0.1, 5000, "highpass"); },
   jump() { tone(300, 0.12, "square", 0.05, 300); },
   lock: soon(() => { tone(523, 0.07, "square", 0.06); tone(1046, 0.12, "square", 0.05, 0, 0.05); noise(0.05, 0.08, 4000, "highpass"); }),
   coin: soon(() => { [1175, 1568, 2093].forEach((f, i) => tone(f, i === 2 ? 0.28 : 0.06, "square", 0.05, 0, i * 0.06)); noise(0.25, 0.06, 9500, "bandpass", 0, 0.1, 2.5); }),

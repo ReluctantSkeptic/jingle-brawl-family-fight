@@ -90,7 +90,12 @@ export const PROJECTILES = {
   // "burning" them red (burn.t s) with steam; SERVED BORSCHT! on the last hit. The pot sinks back into the floor when the soup is spent.
   borscht: { sheet: "fx/grandmast_borscht", dmg: 16, kb: 760, up: 560, stun: 0.8, startup: 0.6, recover: 0.6, spawnX: 0, y: 0, r: 40, fps: 10,
     summon: { sheet: "fx/grandmast_pot", inset: 250, mouth: 110, k: 1.35, rise: 0.35, tip: 0.4, pour: 2, sink: 0.4 }, burn: { t: 1.0, color: "#e8203a" },
-    boom: ["#e8203a", "#a3122a", "#ffffff", "#ff8a1f", "#5fae2e"], pop: "SERVED BORSCHT!", popColor: "#e8203a" },
+    boom: ["#e8203a", "#a3122a", "#ffffff", "#ff8a1f", "#5fae2e"], pop: "SERVED BORSCHT!", popColor: "#e8203a", hitY: 44 },
+  // chord (Grandma KB, FGDF-45): she sits on a stool in a spotlight and strums; a rainbow music-note / sound-ring wave rolls LOW along the
+  // floor at the shared speed (jump rule), catches the first grounded rival and carries them to the wall: 3 pulses (the equalizer bars bounce
+  // under them, hearts + notes pop) while they do a code-only wiggle dance, then the last strum snaps a string (BOING) and they tumble.
+  chord: { sheet: "fx/grandmakb_chord", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.0, recover: 0.9, spawnX: 90, y: 53, r: 40, fps: 10, hitY: 70,
+    chord: { pulses: 3 }, pop: "HALLELUJAH!", popColor: "#ffd23f" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -163,7 +168,7 @@ export const CHARACTERS = {
     rush: RUSHES.cartwheel }),
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Ho-Ho-Ho Belly Flop", desc: "Puts on the Santa hat, leaps to the rooftops and belly-flops down with a HO HO HO shockwave.", families: ["kibitskiy"] }),
-  grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Cookie Cannon", desc: "A tin of still-warm cookies launches like cannonballs, then the tin itself bonks someone.", specialFx: "present", families: ["kibitskiy"] }),
+  grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Mistletoe Mayhem", desc: "Mistletoe sprouts over every nearby rival. They freeze in a smooch panic while hearts rain down.", families: ["kibitskiy"] }),
   elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Royal Eggnog Tsunami", desc: "Summons a royal wave of eggnog that sweeps the whole floor. Nutmeg sold separately.", families: ["kibitskiy"] }),
   paul: C("paul", "Paul", { title: "Coming Soon", special: "Stocking Stomp", desc: "A giant stocking slams down like a boot.", specialFx: "present", families: ["kibitskiy"] }),

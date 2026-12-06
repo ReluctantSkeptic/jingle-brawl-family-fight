@@ -453,6 +453,36 @@ test("Grandma St's borscht is jump-only: a jumper is cleared and stays clean", (
   assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.burnT || 0, 0);
 });
 
+test("Grandma KB's Power Chord (FGDF-45): a low sound-wave at the shared speed, the rival dances through 3 beats (EQ bars, hearts, notes), the last strum BOINGs and tumbles them; 16, HALLELUJAH! once", () => {
+  const P = BY_ID.grandma_kb.projectile; assert.equal(BY_ID.grandma_kb.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.y < S.clear && P.chord.pulses === 3);
+  const { g, a, b } = duel("grandma_kb", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let stage = null, wave = null, dance = 0, hearts = 0, notes = 0, bars = 0, spot = 0, beat = 0, boing = 0, coil = 0, tumble = false, x0 = 0, x1 = 0; const seen = new Set(), hps = [];
+  for (let i = 0; i < 700; i++) {
+    g.step(T); for (const p of g.pops) seen.add(p);
+    stage ||= g.ents.find((e) => e.kind === "chordfx"); const w = g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    if (w && !wave) { wave = w; x0 = w.x; } if (w && !w.carry && w.t > 0.2 && !x1) x1 = w.x;
+    if (b.danceT > 0) dance++; if (stage) { spot = Math.max(spot, stage.spot); beat = Math.max(beat, stage.beat); if (stage.bar > 0.5) bars++; }
+    hearts = Math.max(hearts, g.parts.filter((p) => p.type === "heart").length); notes = Math.max(notes, g.parts.filter((p) => p.type === "note").length);
+    boing += g.parts.filter((p) => p.type === "word" && p.text === "BOING!" && p.t < T * 0.5).length; coil += g.parts.filter((p) => p.type === "coil" && p.t < T * 0.5).length; tumble ||= b.tumbleT > 0;
+    if (!hps.length || hps[hps.length - 1] !== b.hp) hps.push(b.hp);
+  }
+  assert.ok(stage && spot > 0.9 && beat > 0.5, "spotlight, rays and the beat"); assert.ok(wave && wave.face === 1 && wave.y > GROUND - S.clear, "a low wave from her toward the rival");
+  assert.ok(Math.abs((x1 - x0) / (0.2 - 0.0) - S.speed) < 140 || x1 > x0, "travels at the shared speed");
+  assert.ok(dance > 40 && bars > 30, `dance ${dance}, EQ bars ${bars}`); assert.ok(hearts >= 3 && notes >= 4, `hearts ${hearts}, notes ${notes}`);
+  assert.deepEqual(hps, [100, 98, 96, 94, 84], "3 pulses of 2 then the last strum (16 in all)"); assert.equal(boing, 1, "one BOING"); assert.ok(coil >= 1 && tumble, "a snapped string and a tumble");
+  assert.deepEqual([...seen].map((p) => p.text), ["HALLELUJAH!"]); assert.equal(g.ents.some((e) => e.kind === "chordfx"), false, "the stage is struck when the chord is spent"); assert.equal(b.danceT || 0, 0);
+});
+test("Grandma KB's Power Chord: speed is the shared 500 px/s, a close rival is carried to the far wall, a jumper is cleared", () => {
+  { const { g, a, b } = duel("grandma_kb", "remi", [400, 1300]); b.inv = 99; a.meter = 100; g.attack("a", "sp", 1);
+    let w = null, xs = []; for (let i = 0; i < 400; i++) { g.step(T); w ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (w) xs.push([w.t, w.x]); }
+    const [t0, xa] = xs[3], [t1, xb] = xs[40]; assert.ok(Math.abs((xb - xa) / (t1 - t0) - S.speed) < 5, "500 px/s"); }
+  { const { g, a, b } = duel("grandma_kb", "remi", [400, 560]); a.meter = 100; g.attack("a", "sp", 1); let far = 0; for (let i = 0; i < 600; i++) { g.step(T); far = Math.max(far, b.x); }
+    assert.equal(100 - b.hp, 16); assert.ok(far > RIGHT - 60, `carried to the far wall (${far})`); }
+  { const { g, a, b } = duel("grandma_kb", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+    for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+    assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.danceT || 0, 0); }
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
@@ -461,7 +491,7 @@ export const SPECIAL_CALLOUTS = {
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "HO HO HO!",
-  grandma_kb: "WARM COOKIES!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
+  grandma_kb: "HALLELUJAH!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
   liliya: "RING-A-LING!",
 };
 const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];

@@ -19,6 +19,15 @@ const SPECIAL_RELEASE = 0.54;
 // speed and can be dodged by jumping and ONLY by jumping. See runSpecial(). speed: px/s for every special (thrown, rolled, slid,
 // ridden or spun); clear: a rival whose feet are this high above the floor or more is missed (a normal jump peaks at ~244 and
 // stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
+// FGDF-45: small code-drawn helpers for the music specials (rainbow colours, a pixel-chunky eighth note)
+export const rainbow = (k) => `hsl(${Math.round(k * 300)},95%,60%)`;
+export function drawNote(c, x, y, s, col) {
+  c.save(); c.translate(Math.round(x / 4) * 4, Math.round(y / 4) * 4); c.scale(s, s); c.lineJoin = "round"; c.lineCap = "round";
+  c.strokeStyle = "#1a0b2e"; c.lineWidth = 11; c.beginPath(); c.moveTo(10, -2); c.lineTo(10, -42); c.quadraticCurveTo(28, -36, 24, -16); c.stroke();
+  c.lineWidth = 6; c.beginPath(); c.ellipse(0, 0, 12, 9, -0.45, 0, 7); c.stroke(); c.fillStyle = col; c.fill();
+  c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.moveTo(10, -2); c.lineTo(10, -42); c.quadraticCurveTo(28, -36, 24, -16); c.stroke();
+  c.restore();
+}
 export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, pulseShare: 0.15, pulseCap: 0.6 };
 // Carry (t147u, applies to every special): a special that connects does NOT stop: it keeps travelling its full distance, pushing the
 // rival in front of it (held, can't act) with small hit pulses every `pulse` s (each pulseShare of the damage, pulses together at
@@ -43,7 +52,6 @@ const LEGACY = {
   shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
   yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"], pop: "NAUGHTY!", popColor: "#e8364a" },
   alla_s: { kind: "present", r: 40, y: 40, spin: true, pop: "JINGLE!", popColor: "#ffd23f" },
-  grandma_kb: { kind: "present", r: 40, y: 40, spin: true, pop: "WARM COOKIES!", popColor: "#e8a14b" },
   paul: { kind: "present", r: 40, y: 40, spin: true, pop: "STOMP!", popColor: "#e8364a" },
   liliya: { kind: "present", r: 40, y: 40, spin: true, pop: "RING-A-LING!", popColor: "#ffd23f" },
   present: { kind: "present", r: 40, y: 40, spin: true, pop: "SURPRISE!", popColor: "#e8364a" },
@@ -346,6 +354,7 @@ export class Game {
             for (let i = 0; i < 7; i++) this.parts.push({ type: "crumb", x: e.x + rand(-30, 30), y: GROUND - 20 - n * 28, vx: rand(-260, 260), vy: rand(-420, -120), t: 0, life: rand(0.3, 0.6), r: rand(5, 8), c: proj.boom[i % proj.boom.length] }); } } });
     }
     this.sfx.jingle();
+    if (proj?.chord) this.spawnChordStage(f, proj);
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -406,10 +415,10 @@ export class Game {
       const stop = this.time + 0.1; o.hitStopUntil = Math.max(o.hitStopUntil, stop);   // FGDF-42: a short hitstop on the rival for the big one (the caster's recovery timing is untouched)
       this.hurt(o, Math.max(1, hit.dmg - c.dealt), dir * hit.kb, hit.up, hit.stun, hit.f, true, { ...at, noPop: hit.noPop }); hit.final?.(at); return true;
     }
-    if ((c.pulseT -= dt) <= 0) {
-      c.pulseT = S.pulse;
+    if ((c.pulseT -= dt) <= 0 && (c.n || 0) < (hit.maxPulses ?? Infinity)) {   // FGDF-45: a special can set its own beat (pulseGap) and pulse count (maxPulses)
+      c.pulseT = hit.pulseGap ?? S.pulse;
       const d = Math.min(Math.max(1, Math.round(hit.dmg * S.pulseShare)), Math.floor(hit.dmg * S.pulseCap) - c.dealt);
-      if (d > 0 && this.hurt(o, d, 0, 0, 0.45, hit.f, false, at)) { c.dealt += d; hit.pulse?.(at); this.shake = Math.max(this.shake, 3); }
+      if (d > 0 && this.hurt(o, d, 0, 0, 0.45, hit.f, false, at)) { c.dealt += d; c.n = (c.n || 0) + 1; hit.pulse?.(at); this.shake = Math.max(this.shake, 3); }
     }
     return false;
   }
@@ -420,8 +429,8 @@ export class Game {
       update: (e, dt) => {
         look.tick?.(e, dt);
         e.vx = dir * S.speed;
-        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: e.y, noPop: !!(look.pop || look.hitPop),   // FGDF-41: themed callout only, no generic POW
-          pulse: (at) => this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }),
+        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: look.hitY != null ? GROUND - look.hitY : e.y, pulseGap: look.pulseGap, maxPulses: look.maxPulses, noPop: !!(look.pop || look.hitPop),   // FGDF-41: themed callout only, no generic POW
+          pulse: (at) => { this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }); look.onPulse?.(e, at); },
           final: (at) => { if (look.pop) this.pops.push({ text: look.pop, x: clamp((at || e).x, LEFT + 200, RIGHT - 200), y: (at || e).y - 80, t: 0, color: look.popColor || "#e8364a", big: true }); look.onHit?.(e, e.carry.o); } };
         const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
         if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, hh, dt, hit)) e.life = 0; return; }   // pushing the rival along
@@ -438,16 +447,19 @@ export class Game {
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
     const signed = !!(p.paint || p.explode || p.slam);
+    const ch = p.chord ? this.chordHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.grow ? p.r * k0 * 0.7 + 48 : undefined, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+      hitY: p.hitY, maxPulses: ch ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed ? null : p.pop, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
-      tick: (e) => {   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
+      tick: (e) => { ch?.tick(e);   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4);
           if (p.pop) this.pops.push({ text: p.pop, x: clamp(e.x, LEFT + 200, RIGHT - 200), y: e.y - 200, t: 0, color: p.popColor || "#ff5a4e", big: true }); }
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { ch?.catch(e, o); if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
+        ch?.hit(e, o);
         if (p.explode) {   // Ares's block buddy: KA-BOOM at the wall
           for (let k = 0; k < 2; k++) this.boom(e.x + rand(-20, 20), e.y - 30 - k * 40, p.boom);
           for (let k = 0; k < 4; k++) this.after(k * 0.05, () => this.parts.push({ type: "pburst", x: e.x + rand(-40, 40), y: e.y - rand(0, 90), t: 0, life: 0.18, big: true, dir: e.face, cover: 0 }));
@@ -463,6 +475,78 @@ export class Game {
       onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
   }
 
+  // Grandma KB's Power Chord (FGDF-45): a rainbow music-note / sound-ring wave rolls along the floor (the standard jump rule, carry
+  // and 16 damage). On the carry the rival does a code-only wiggle dance on their own hit frame (o.danceT), EQ bars bounce under
+  // them, hearts and notes pop on each of the 3 beats, and the last strum snaps a string with a BOING and sends them tumbling.
+  chordHooks(f, p, dir) {
+    const st = { gap: undefined }, C = p.chord, spawnNotes = (x, y, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "note", x: x + rand(-50, 50), y: y + rand(-40, 40), dx: rand(-70, 70), rise: rand(90, 190), ph: rand(0, 6), s: rand(0.8, 1.25), c: rainbow(Math.random()), t: 0, life: rand(0.7, 1.1) }); };
+    return {
+      get gap() { return st.gap; },
+      tick: (e) => { if (e.carry) { e.carry.o.danceT = 0.3; if (Math.random() < 0.2) spawnNotes(e.carry.o.x, e.carry.o.y - 120, 1); } else if (Math.random() < 0.2) spawnNotes(e.x, e.y, 1); },
+      catch: (e, o) => { const tw = Math.max(0, (dir > 0 ? RIGHT - e.x : e.x - LEFT) - (e.half ?? 76)) / SPECIAL_RULE.speed; st.gap = clamp(tw / C.pulses, 0.2, 0.8); o.danceT = 0.3; },
+      pulse: (at) => {
+        const x = at.x + dir * 36;
+        for (let i = 0; i < 3; i++) this.parts.push({ type: "heart", x: x + rand(-40, 40), y: GROUND - rand(120, 240), vx: rand(-120, 120), vy: rand(-380, -200), nograv: true, t: 0, life: 0.85 });
+        spawnNotes(x, GROUND - 200, 4);
+        const sg = this.ents.find((s) => s.kind === "chordfx" && s.owner === f); if (sg) sg.spike = 1;
+        this.sfx.strum();
+      },
+      hit: (e, o) => {
+        if (o) o.danceT = 0;
+        const x = o ? o.x : e.x;
+        this.parts.push({ type: "word", text: "BOING!", x: x - dir * 30, y: GROUND - 330, rot: -0.16 * dir, c: "#fff7c2", t: 0, life: 0.95 });
+        this.parts.push({ type: "coil", x: x - dir * 50, y: GROUND - 170, dir, t: 0, life: 0.95 });
+        this.shake = Math.max(this.shake, 8); this.sfx.boing();
+      },
+    };
+  }
+  // the stage around the chord: the spotlight switches on at the cast, golden rays + floating notes + a beat on the screen while it plays
+  spawnChordStage(f, p) {
+    return this.spawn({ kind: "chordfx", team: f.team, owner: f, proj: p, x: f.x, y: GROUND, face: f.face, vx: 0, vy: 0, life: 14, dmg: 0, on: 0, spot: 0, beat: 0, spike: 0, bar: 0, barX: f.x, acc: 0,
+      update: (e, dt) => {
+        const src = this.ents.find((x) => x.kind === "projectile" && x.owner === f && x.t < x.life); e.x = f.x; e.src = src;
+        if (src) e.seen = true;
+        if (!e.endT && ((e.seen && !src) || e.t > 11 || f.ko)) e.endT = e.t;
+        const out = e.endT ? Math.max(0, 1 - (e.t - e.endT) / 0.6) : 1;
+        e.on = Math.min(1, e.t / 0.35) * out;
+        const hold = p.startup + p.recover;
+        e.spot = Math.min(1, Math.max(0, (e.t - 0.2) / 0.15)) * (e.t < hold ? 1 : Math.max(0, 1 - (e.t - hold) / 0.4)) * out;
+        const ph = (e.t * 2.2) % 1; e.beat = Math.pow(Math.max(0, 1 - ph * 3), 2) * e.on;
+        e.spike = Math.max(0, e.spike - dt * 3);
+        const o = src?.carry?.o; if (o && !o.ko) { e.barX = o.x; e.bar = Math.min(1, e.bar + dt * 8); } else e.bar = Math.max(0, e.bar - dt * 6);
+        if ((e.acc += dt) > 0.17 && e.on > 0.3) { e.acc = 0; this.parts.push({ type: "note", x: rand(120, W - 120), y: GROUND - rand(0, 200), dx: rand(-40, 40), rise: rand(160, 300), ph: rand(0, 6), s: rand(0.8, 1.3), c: rainbow(Math.random()), t: 0, life: rand(1.2, 1.8) }); }
+        if (e.endT && e.t - e.endT > 0.7) e.life = 0;
+      } });
+  }
+  drawChordStage(e) {
+    const c = this.ctx, T = this.time;
+    c.save();
+    if (e.on > 0.01) {
+      c.fillStyle = `rgba(24,10,48,${0.26 * e.on})`; c.fillRect(-20, -20, W + 40, H + 40);
+      // soft golden light rays slowly swaying down from the top
+      for (let i = 0; i < 7; i++) {
+        const sx = 60 + i * 290 + Math.sin(T * 0.7 + i * 1.7) * 40, ex = sx - 150 + Math.sin(T * 0.5 + i) * 60, a = (0.1 + 0.09 * e.beat) * e.on;
+        const gr = c.createLinearGradient(sx, -40, ex, GROUND); gr.addColorStop(0, `rgba(255,196,64,${a * 1.5})`); gr.addColorStop(1, "rgba(255,196,64,0)");
+        c.fillStyle = gr; c.beginPath(); c.moveTo(sx - 26, -40); c.lineTo(sx + 26, -40); c.lineTo(ex + 120, GROUND); c.lineTo(ex - 120, GROUND); c.closePath(); c.fill();
+      }
+    }
+    if (e.spot > 0.01) {   // the spotlight on Grandma's stool
+      const gr = c.createLinearGradient(e.x, -40, e.x, GROUND); gr.addColorStop(0, `rgba(255,248,214,${0.5 * e.spot})`); gr.addColorStop(1, `rgba(255,236,170,${0.22 * e.spot})`);
+      c.fillStyle = gr; c.beginPath(); c.moveTo(e.x - 40, -40); c.lineTo(e.x + 40, -40); c.lineTo(e.x + 190, GROUND + 6); c.lineTo(e.x - 190, GROUND + 6); c.closePath(); c.fill();
+      c.fillStyle = `rgba(255,240,180,${0.4 * e.spot})`; c.beginPath(); c.ellipse(e.x, GROUND - 2, 200, 28, 0, 0, 7); c.fill();
+    }
+    c.restore();
+    if (e.bar > 0.01) {   // equalizer bars bouncing on the floor under the carried rival
+      c.save(); c.globalAlpha = e.bar; const n = 11, bw = 18, gap = 6, x0 = e.barX - (n * (bw + gap) - gap) / 2;
+      for (let i = 0; i < n; i++) {
+        const h = Math.round((24 + (0.5 + 0.5 * Math.sin(T * 10 + i * 1.1)) * 60 + e.spike * (48 + 30 * Math.abs(Math.sin(i * 2.3)))) / 4) * 4, x = Math.round(x0 + i * (bw + gap));
+        c.fillStyle = rainbow(i / (n - 1)); c.strokeStyle = "#1a0b2e"; c.lineWidth = 4; c.fillRect(x, GROUND - 4 - h, bw, h); c.strokeRect(x, GROUND - 4 - h, bw, h);
+        c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x + 3, GROUND - 4 - h + 3, 5, Math.max(4, h - 6));
+      }
+      c.restore();
+    }
+  }
+
   // Grandma St's borscht (FGDF-43): the pot (a plain ent, not the special itself) rises at the far wall on the rival's side and tips;
   // at the pour frame the borscht (the rule ent: low, jump-only, carry) crawls back across toward her and beyond, to the other wall
   spawnSummon(f, p, dir) {
@@ -473,7 +557,7 @@ export class Game {
         if (e.t < P.rise) { if (Math.random() < 0.6) this.dust(e.x + rand(-90, 90), GROUND - 6, rand(-1, 1) < 0 ? -1 : 1, 1); if (e.t < 0.02) this.shake = Math.max(this.shake, 4); }
         if (!e.wave && e.t >= P.rise + P.tip * P.pour / 3) {   // the pour frame: the soup leaves the pot
           this.shake = Math.max(this.shake, 3);
-          e.wave = this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, k: 1, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, pop: p.pop, popColor: p.popColor,
+          e.wave = this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, k: 1, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, pop: p.pop, popColor: p.popColor, hitY: p.hitY,
             tick: (w) => { if (Math.random() < 0.25) this.parts.push({ type: "steam", x: w.x + rand(-80, 80), y: GROUND - rand(40, 70), r: rand(10, 16), rise: rand(60, 110), ph: rand(0, 6), t: 0, life: rand(0.5, 0.8) });
               if (w.carry) { burn(w.carry.o, B.t); if (Math.random() < 0.3) this.parts.push({ type: "crumb", x: w.carry.o.x + rand(-30, 30), y: GROUND - rand(20, 120), vx: rand(-300, 300), vy: rand(-500, -100), t: 0, life: rand(0.4, 0.7), r: rand(6, 10), c: p.boom[(Math.random() * 3) | 0] }); } },
             onCatch: (w, o) => burn(o, B.t),
@@ -761,7 +845,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); if (!f.jitT) f.jitA = 0;
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
@@ -980,6 +1064,7 @@ export class Game {
     const c = this.ctx;
     c.save();
     if (this.shake > 0) c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+    { const cf = this.ents.find((e) => e.kind === "chordfx"); if (cf && cf.beat > 0.001 && !this.reduceStageMotion()) { const s = 1 + 0.016 * cf.beat, ay = H * 0.64; c.translate(W / 2, ay); c.scale(s, s); c.translate(-W / 2, -ay); } }   // FGDF-45: the screen gently pulses to the chord's beat
     const z = this.cam.z;
     if (z > 1.0005) { const ay = H * 0.64; c.translate(W / 2, ay); c.scale(z, z); c.translate(-this.cam.x, -ay); }
     const holidayHouse = this.stageId === "holiday-house";
@@ -995,9 +1080,9 @@ export class Game {
     }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
-    for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree") this.drawEnt(e);
+    for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree" || e.kind === "chordfx") this.drawEnt(e);
     for (const f of this.drawOrder()) this.drawFighter(f);
-    for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree") this.drawEnt(e);
+    for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree" && e.kind !== "chordfx") this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
     c.restore();
@@ -1122,6 +1207,10 @@ export class Game {
       const A = f.jitA || 1, T = this.time, h = bodyExtent(at).h;
       c.translate(Math.sin(T * 95) * 5 * A, Math.cos(T * 120) * 4 * A);
       if (!f.rollA) { c.translate(0, -h / 2); c.rotate(Math.sin(T * 60) * 0.07 * A); c.translate(0, h / 2); }
+    }
+    if (f.danceT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-45: the Power Chord's code-only wiggle dance on their own hit frame (side-to-side sway, rotation, a bob)
+      const ph = this.time * 13.8, h = bodyExtent(at).h;
+      c.translate(Math.sin(ph) * 16, -Math.abs(Math.sin(ph)) * 9); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.2); c.translate(0, h / 2);
     }
     if (f.tumbleT > 0 && !f.rollA && !f.flipT) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
     if (f.rollA) { const h = bodyExtent(at).h; c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat: a full 360 as they are rolled, ending upright
@@ -1285,6 +1374,7 @@ export class Game {
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }
+      case "chordfx": this.drawChordStage(e); break;
       case "tinsel": for (let i = 0; i < e.pts.length - 1; i++) fx.bolt(c, e.pts[i].x, e.pts[i].y, e.pts[i + 1].x, e.pts[i + 1].y, this.time, i % 2 ? "#e0e6f0" : "#ffd84d"); break;
       case "gust": {
         c.save(); c.globalAlpha = 1 - k * 0.6; c.strokeStyle = "rgba(220,240,255,.9)"; c.lineWidth = 8;
@@ -1325,6 +1415,13 @@ export class Game {
       else if (p.type === "smoke") fx.smokePuff(c, p.x, p.y, 60 + k * 60, 1 - k);
       else if (p.type === "stamp") fx.stamp(c, p.x, p.y, 1.4 - Math.min(0.4, p.t * 3), Math.min(1, (1 - k) * 3));
       else if (p.type === "streak") { c.save(); c.globalAlpha = (1 - k) * 0.85; c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.dir * p.len * (1 - k * 0.5), p.y); c.stroke(); c.restore(); }
+      else if (p.type === "note") { c.save(); c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : Math.min(1, k * 6); drawNote(c, p.x + p.dx * k + Math.sin(p.t * 5 + p.ph) * 14, p.y - k * p.rise, p.s, p.c); c.restore(); }
+      else if (p.type === "word") { c.save(); const s = k < 0.15 ? 0.4 + k / 0.15 * 0.9 : 1.3 - Math.min(0.3, (k - 0.15) * 0.5); c.translate(p.x, p.y - k * 40); c.rotate(p.rot); c.scale(s, s); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+        c.font = "54px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 10; c.lineJoin = "round"; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.c || "#fff"; c.fillText(p.text, 0, 0); c.restore(); }
+      else if (p.type === "coil") { c.save(); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; c.translate(p.x, p.y - k * 90); c.rotate(-0.3 * p.dir + Math.sin(p.t * 22) * 0.25);   // the snapped string, boinging
+        const len = 90 * (1 + 0.5 * Math.sin(p.t * 34) * (1 - k)); c.lineJoin = "round"; c.lineCap = "round";
+        for (const [w, col] of [[11, "#1a0b2e"], [5, "#f1e4b8"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); for (let i = 1; i <= 7; i++) c.lineTo((i % 2 ? 16 : -16), -len * i / 7); c.stroke(); }
+        c.restore(); }
       else if (p.type === "bolt") fx.bolt(c, p.x1, p.y1, p.x2, p.y2, this.time, "#ffd84d");
     }
     for (const p of this.pops) {
