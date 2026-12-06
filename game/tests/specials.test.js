@@ -355,3 +355,23 @@ test("Abby's paint bubble is jump-only: a jumper is cleared and stays clean", ()
   for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(b.hp, 100); assert.ok(!(b.paintT > 0));
 });
+
+// Slavic (FGDF-35): a golf ball teed off along the floor grows until it is as big as Matt's log; carry-through like the log, jumpable at full size
+test("Slavic's Hole-in-One Hurricane: the golf ball rolls low at the shared speed, grows to log size, carries the rival to the wall, 16 total", () => {
+  const P = BY_ID.slavic.projectile, L = BY_ID.matt.projectile; assert.equal(BY_ID.slavic.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.grow && P.grow.from < 0.4);
+  assert.ok(Math.abs(P.r - L.r) <= 4, "full size = the log");
+  const { g, a, b } = duel("slavic", "remi", [LEFT + 60, RIGHT - 300]);
+  a.meter = 100; g.attack("a", "sp", 1); let ball = null, xs = [], ks = [], fore = false, far = 0;
+  for (let i = 0; i < 700; i++) { g.step(T); far = Math.max(far, b.x); ball ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); fore ||= g.pops.some((p) => p.text === "FORE!");
+    if (ball && ball.t < ball.life && !ball.carry) { xs.push(ball.x); ks.push(ball.k); assert.ok(GROUND - ball.y < S.clear, "rolls on the floor"); } }
+  assert.ok(ball && fore); assert.ok(ks[0] < 0.3, `starts golf-ball small (${ks[0]})`); assert.ok(ks.every((k, i) => !i || k >= ks[i - 1]), "only grows");
+  assert.equal(ks[ks.length - 1], 1, "log size by the time it reaches the rival"); assert.ok(Math.abs(ball.r - L.r) <= 4);
+  const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - far < 40, "carried to the wall");
+});
+test("Slavic's golf ball is jump-only even at full log size", () => {
+  const { g, a, b } = duel("slavic", "remi", [LEFT + 60, RIGHT - 200]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false, kAtJump = 0;
+  for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; kAtJump = g.ents.find((e) => e.kind === "projectile").k; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(kAtJump, 1, "full size when jumped"); assert.equal(b.hp, 100);
+});

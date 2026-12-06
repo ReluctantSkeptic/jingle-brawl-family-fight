@@ -457,7 +457,7 @@
       "hp": 1.812,
       "lk": 1.339,
       "hk": 1.22,
-      "sp": 1.812,
+      "sp": 1.582,
       "_old": {
         "lp": 107,
         "hp": 125,
@@ -822,6 +822,7 @@
     "matt",
     "phoebe",
     "roman",
+    "slavic",
     "vasily"
   ],
   "fx": {
@@ -842,6 +843,9 @@
     ],
     "abby": [
       "fx/abby_bubble"
+    ],
+    "slavic": [
+      "fx/slavic_golf"
     ]
   }
 }

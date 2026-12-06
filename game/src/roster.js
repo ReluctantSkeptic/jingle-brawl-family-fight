@@ -65,6 +65,10 @@ export const PROJECTILES = {
   // the rival to the wall dripping, and they stay covered in paint for paint.t s after the last hit
   paint: { sheet: "fx/abby_bubble", dmg: 16, kb: 700, up: 520, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 100, y: 60, r: 42, fps: 10,
     paint: { t: 1.0, colors: ["#fb34ad", "#42b0fd", "#fee40a", "#fda801"] }, hitPop: "SPLAT!", popColor: "#fb34ad" },
+  // golf (Slavic, FGDF-35): teed off with a golf club; the ball rolls along the floor GROWING from a golf ball (grow.from) to log size over
+  // grow.t s (y / r are the full size), then bowls the rival to the wall like Matt's log; a jump clears it even at full size (the jump rule)
+  golf: { sheet: "fx/slavic_golf", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.7, recover: 0.6, spawnX: 90, y: 34, r: 56, fps: 14, breakAway: true,
+    grow: { from: 0.22, t: 1.2 }, boom: ["#ffffff", "#d9dde6", "#e8364a", "#9aa3b0"], pop: "FORE!", popColor: "#2f9e44" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
 };
@@ -115,7 +119,8 @@ export const CHARACTERS = {
     rush: RUSHES.syringe }),
   roman: C("roman", "Roman", { title: "Coming Soon", special: "Laptop Hadouken", desc: "Pulls out a half-open laptop and hurls it across the yard like a fireball.", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.laptop }),
-  slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hoodie Havoc", desc: "The hoodie strings whip around like a festive flail, then a gift box pops out of the pocket.", specialFx: "present", families: ["stasyuk"] }),
+  slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hole-in-One Hurricane", desc: "Tees off with a golf club. FORE! The ball rolls across the yard, growing bigger and bigger until it is as big as a log, and bowls rivals over.", specialFx: "projectile", families: ["stasyuk"],
+    projectile: PROJECTILES.golf }),
   alla_s: C("alla_s", "Ally S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach.", specialFx: "present", families: ["stasyuk"] }),
   harper: C("harper", "Harper", { title: "Firecracker Captain", special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", families: ["stasyuk"] }),
   nora: C("nora", "Nora", { title: "Snow-Day Strategist", special: "Snow Fort Snowball Storm", desc: "Builds a snow fort in one second flat and buries the other team in a snowball storm.", families: ["stasyuk"] }),

@@ -222,7 +222,23 @@
   "group": "adult",
   "who": "the man Slavic",
   "facts": "navy-blue baseball cap, wavy brown hair to the neck, short beard, grey hoodie, black trousers, white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/slavic.png"
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/slavic.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   4,
+   7
+  ],
+  "sp_prop": "GOLF CLUB (a long silver golf driver with a black rubber grip and a big round black club head)",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle in his hands; a small white GOLF BALL sits on a little wooden tee on the ground line just in front of his feet; a relaxed grin",
+   "special: addressing the ball like a golfer: feet apart, knees slightly bent, bent forward a little at the hips, both hands on the PROP's grip, the club head resting on the ground just behind the little white golf ball on its tee, eyes on the ball",
+   "special: BACKSWING: the PROP swung up high behind his head with both hands, shoulders turned away, eyes still on the little white golf ball on its tee in front of his feet",
+   "special: IMPACT, the release: the PROP swung down and through at the ground in front of him, a white impact star where the club head meets the tee; the golf ball has LEFT, draw NO ball in this pose",
+   "special: follow-through: the PROP swung all the way up over his front shoulder, body turned toward the right, the classic golf finish pose on the toe of the rear foot",
+   "special: watching the shot: standing, the PROP resting on his shoulder, one hand shading his eyes as he looks far off toward the right",
+   "special: a happy fist pump, the PROP held low in the other hand, a big grin"
+  ]
  },
  "bella": {
   "group": "kid",

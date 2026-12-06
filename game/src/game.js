@@ -392,10 +392,11 @@ export class Game {
         const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: e.y,
           pulse: (at) => this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }),
           final: () => look.onHit?.(e, e.carry.o) };
-        if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, half, dt, hit)) e.life = 0; return; }   // pushing the rival along
-        const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, half, dir);
+        const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
+        if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, hh, dt, hit)) e.life = 0; return; }   // pushing the rival along
+        const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, hh, dir);
         if (o && o.inv > 0 && e.hold < S.holdMax) { e.vx = 0; e.hold += dt; return; }   // waits on an invulnerable rival
-        if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; look.onCatch?.(e, o); if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) e.life = 0; return; }
+        if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; look.onCatch?.(e, o); if (this.ruleCarry(e.carry, e.x, dir, hh, 0, hit)) e.life = 0; return; }
         if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
       } }));
   }
@@ -403,16 +404,18 @@ export class Game {
     const dir = this.sideOf(f, target); f.face = dir;
     if (p.pop) this.pops.push({ text: p.pop, x: f.x + dir * 60, y: f.y - 300, t: 0, color: p.popColor || "#e8364a", big: true });
     const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
-    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+    const k0 = p.grow ? p.grow.from : 1;
+    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.grow ? p.r * k0 * 0.7 + 48 : undefined, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       tick: (e) => {   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4); }
+        if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
       onCatch: (e, o) => { if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
         if (p.paint && o) { o.paintT = p.paint.t; splat(o, 18); this.boom(e.x, e.y, p.paint.colors); }   // the big SPLAT at the wall: painted for p.paint.t s
         if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
-          this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
+          this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, k: e.k, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
           this.boom(e.x, e.y + 10, p.boom || ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
         }
       },
@@ -1134,7 +1137,7 @@ export class Game {
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
           if (sq) { c.translate(0, e.proj.y); c.scale(1 + 0.28 * sq, 1 - 0.32 * sq); c.translate(0, -e.proj.y); }
-          drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, at ? fighterScale(at) : FIGHT_SCALE); c.restore(); }
+          drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, (at ? fighterScale(at) : FIGHT_SCALE) * (e.k || 1)); c.restore(); }
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }
