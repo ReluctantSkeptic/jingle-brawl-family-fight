@@ -1277,7 +1277,8 @@ export class Game {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life);
-          if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
+          if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth
+          c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
           if (sq) { c.translate(0, e.proj.y); c.scale(1 + 0.28 * sq, 1 - 0.32 * sq); c.translate(0, -e.proj.y); }
           const P = e.proj, fi = P.walkN ? (e.carry ? P.walkN + Math.floor(e.t * 12) % P.fuseN : Math.floor(e.t * P.fps) % P.walkN) : Math.floor(e.t * (P.fps || 12));   // Ares's buddy: walk, then the fuse flashing on the carry
           drawFxFrame(c, sh, fi, e.face, (at ? fighterScale(at) : FIGHT_SCALE) * (e.k || 1)); c.restore(); }
