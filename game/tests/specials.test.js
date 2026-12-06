@@ -186,7 +186,7 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
   }
 });
 
-for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "TACKLE!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "FRESH BAKED!"], ["esty", "Booster Shot Slide", "FILLER UP!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "PERSONAL BEST!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
   test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
     const R = BY_ID[id].rush;
     assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
@@ -279,7 +279,7 @@ test("Faya's Vine Yank Boink: wraps the grounded rival, reels them in, boinks th
   assert.deepEqual(hits.map((h) => h[0]), [VN.tick, VN.dmg - VN.tick], "a small tick, then the boink");
   assert.ok(minGap < 2 * 54 + 40, `reeled in to her (${minGap})`);
   assert.ok(Math.abs(b.x - bonkX - 4 * 108) < 20, `skids back ~4 fighter widths (${Math.round(b.x - bonkX)} px)`);
-  assert.ok(g.pops.some((p) => p.text === "BOINK!")); assert.ok(b.squashT > 0 || b.stun > 0);
+  assert.ok(g.pops.some((p) => p.text === VN.pop)); assert.ok(b.squashT > 0 || b.stun > 0);
   assert.equal(a.vineE, null); assert.ok(g.recovering(a), "locked recovery after");
 });
 test("Faya's vine: the skid back is clamped at the wall", () => {
@@ -306,7 +306,7 @@ test("Grandpa's Mic Drop Boink: Faya's yank (same timings), the mic grabs, reels
   let grabbed = false; const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300], "remi", (g) => { grabbed ||= g.pops.some((p) => p.text === M.grabPop); }, "grandpa_st");
   assert.equal(100 - b.hp, 16); assert.deepEqual(hits.map((h) => h[0]), [M.tick, M.dmg - M.tick]);
   assert.ok(minGap < 2 * 54 + 40, `reeled in (${minGap})`); assert.ok(Math.abs(b.x - bonkX - 432) < 20, `skids back ~432 px (${Math.round(b.x - bonkX)})`);
-  assert.ok(g.pops.some((p) => p.text === "BOINK!")); assert.ok(grabbed, M.grabPop); assert.equal(a.vineE, null); assert.ok(g.recovering(a));
+  assert.ok(g.pops.some((p) => p.text === M.pop)); assert.ok(grabbed, M.grabPop); assert.equal(a.vineE, null); assert.ok(g.recovering(a));
 });
 test("Grandpa's mic: the skid stops at the wall; jump-only (a jumper is missed, the mic comes back on its cord)", () => {
   assert.equal(100 - vineRun([1300, 1700], "remi", () => {}, "grandpa_st").b.hp, 16);
@@ -420,4 +420,50 @@ test("Ares's block buddy is jump-only: a jumper is cleared", () => {
   a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
   for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(b.hp, 100);
+});
+
+
+// FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
+export const SPECIAL_CALLOUTS = {
+  yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
+  grandpa_st: "ENCORE!", grandma_st: "SECRET SAUCE!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
+  esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
+  roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
+  nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
+  em: "FRESH BAKED!", phoebe: "SQUISH!", remi: "EXTRA WHIP!", grandpa: "HO HO HO!",
+  grandma_kb: "WARM COOKIES!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
+  liliya: "RING-A-LING!",
+};
+const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
+// JINGLE! is Ally S's themed callout, so the generic list is only banned for everyone else.
+const EXTRA_OK = {
+  ares: ["HSSSS..."],
+  grandpa_st: ["CHECK 1-2!"],
+  faya: ["MINE!"],
+};
+test("FGDF-41: every fighter's special shows its themed callout once, and no generic POW/BONK beside it", () => {
+  for (const id of Object.keys(BY_ID)) {
+    const want = SPECIAL_CALLOUTS[id];
+    assert.ok(want, `${id}: has a themed callout`);
+    const { g, a, b } = duel(id, "remi", [400, 1300]);
+    a.meter = 100; g.attack("a", "sp", 1);
+    const seen = [];
+    let started = false;
+    for (let i = 0; i < 900; i++) {
+      g.step(T);
+      for (const p of g.pops) if (!seen.includes(p)) seen.push(p);
+      const m = mover(g, a);
+      if (m) started = true;
+      else if (started && !g.recovering(a) && !a.mode) break;
+    }
+    const texts = seen.map((p) => p.text);
+    assert.ok(texts.includes(want), `${id}: expected ${want}, got ${texts.join(",") || "(none)"}`);
+    assert.equal(texts.filter((t) => t === want).length, 1, `${id}: ${want} exactly once (${texts})`);
+    const banned = GENERIC_POPS.filter((t) => t !== want);
+    const bad = texts.filter((t) => banned.includes(t));
+    assert.deepEqual(bad, [], `${id}: no generic pop beside ${want} (${texts})`);
+    const allowed = new Set([want, "K.O.!", ...(EXTRA_OK[id] || [])]);
+    const surprise = texts.filter((t) => !allowed.has(t));
+    assert.deepEqual(surprise, [], `${id}: unexpected callouts ${surprise} (${texts})`);
+  }
 });

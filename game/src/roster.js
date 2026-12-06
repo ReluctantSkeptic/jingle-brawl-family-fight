@@ -21,14 +21,14 @@ const PLACEHOLDER = "placeholder";
 // there is no per-special speed. y / hover: height above the floor (kept low so a normal jump clears it).
 export const RUSHES = {
   venik: { dmg: 16, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6,
-    burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"] },
+    burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"], pop: "НАПАРИЛСЯ!", popColor: "#cfe8ff" },
   // Em (FGDF-26): a cute ballerina twirl, frying pan in one hand and rolling pin in the other; CLANG with flour and sparkles
   pan: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 460, stun: 0.6, hover: 18, spinFps: 13, bursts: 4, pushBack: 240, maxT: 6,
-    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "CLANG!", popColor: "#ff7ae0", trail: "heart" },
+    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "FRESH BAKED!", popColor: "#ff7ae0", trail: "heart" },
   // Esty (FGDF-27): a glam slide with an oversized cartoon syringe out in front; sparkle burst, then a one-knee landing and stand-up
   // (sp row: 3-5 the slide loop, 6 the knee, 7 standing up)
   syringe: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
-    burst: ["#ffffff", "#ff9ad5", "#ffd23f", "#c8f0ff"], pop: "SPARKLE!", popColor: "#ff7ae0", trail: "sparkle" },
+    burst: ["#ffffff", "#ff9ad5", "#ffd23f", "#c8f0ff"], pop: "FILLER UP!", popColor: "#ff9ad5", trail: "sparkle" },
   // Ally B (FGDF-37): Esty's glam slide, but with a giant real-estate FOR SALE yard sign (post + hanging board) held out in front; SOLD!
   // (sp row: 3-5 the slide loop, 6 the one-knee landing with the sign planted, 7 standing up)
   forsale: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
@@ -42,31 +42,31 @@ export const RUSHES = {
   // Esther (FGDF-30): a track-star speed-run tackle. A ~1 s cartoon feet-spin wind-up in one spot (sp 1-2 = the leg-blur wheel, with
   // dust and smoke puffs), then a sprint across with huge exaggerated strides (sp 3-6) and speed lines, tackling the rival along; 7 = skid stop
   sprint: { dmg: 16, startup: 1.0, recover: 0.5, kb: 820, up: 520, stun: 0.7, hover: 0, spinFps: 12, bursts: 4, pushBack: 150, maxT: 6, hitY: 110,
-    wind: [1, 2], windFps: 16, windDust: true, burst: ["#ffffff", "#d9d2c5", "#ff5a4e", "#b9ff3a"], pop: "TACKLE!", popColor: "#ff5a4e", trail: "speed" },
+    wind: [1, 2], windFps: 16, windDust: true, burst: ["#ffffff", "#d9d2c5", "#ff5a4e", "#b9ff3a"], pop: "PERSONAL BEST!", popColor: "#ff5a4e", trail: "speed" },
 };
 
 // Faya (FGDF-31): a leafy vine shoots out low (the jump rule: a jumper is missed), wraps the first grounded rival, reels them back to
 // her, she boinks them on the top of the head (slapstick, squash + stars) and they skid back ~4 fighter widths. The one special that
 // PULLS instead of carrying through (t149u). dmg = total (the wrap tick + the boink).
 export const VINES = {
-  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3 },
+  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3, grabPop: "MINE!", pop: "JUST ONE MORE!", popColor: "#4f9a2a" },
   // Grandpa St (FGDF-38): Faya's yank with a giant dynamic microphone thrown on its cord; the cable runs from his hand the whole time
   // (cord: black cable, no leaves; tail = the cable end of the strip in cell px; inHand: in the bonk and the skid the mic is the one drawn
   // in his own sp row, so the thrown one is hidden; sp row: 0-2 wind-up, 3 lash, 4 reel, 5-6 the bonk, 7 a crooner bow)
   mic: { sheet: "fx/grandpast_mic", dmg: 16, tick: 4, startup: 0.5, recover: 0.6, y: 60, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 8, castFrames: 3,
-    cord: true, tail: 50, inHand: true, hand: [80, 74], grabPop: "CHECK 1-2!", popColor: "#ffd23f", bits: ["#2b2b33", "#c9cdd6", "#ffd23f", "#ffffff"] },
+    cord: true, tail: 50, inHand: true, hand: [80, 74], grabPop: "CHECK 1-2!", pop: "ENCORE!", popColor: "#ffd23f", bits: ["#2b2b33", "#c9cdd6", "#ffd23f", "#ffffff"] },
 };
 
 // Inna (FGDF-33): a yoga mat pushed along the floor UNROLLS toward the rival (the rolling front is the hit, the jump rule), carries them
 // to the wall, rolling the rival in a full 360 so they finish upright, then rolls back up to her and vanishes; she holds a tree pose.
 export const MATS = {
   yoga: { sheet: "fx/inna_mat", dmg: 16, kb: 760, up: 640, stun: 0.9, startup: 0.6, recover: 0.5, spawnX: 80, y: 36, r: 44, fps: 14, rest: 0.3, backSpeed: 1100, flip: 1.1,
-    colors: ["#170018", "#822398", "#c372dc"], boom: ["#c372dc", "#822398", "#ffffff", "#7fe0d0"], pop: "FLIP!", popColor: "#9a62e0" },
+    colors: ["#170018", "#822398", "#c372dc"], boom: ["#c372dc", "#822398", "#ffffff", "#7fe0d0"], pop: "NAMASTE!", popColor: "#9a62e0" },
 };
 
 export const PROJECTILES = {
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
-  log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true },
+  log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, pop: "TIMBER!", popColor: "#6b3f1f" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
   volleyball: { sheet: "fx/gracy_volleyball", dmg: 16, kb: 900, up: 760, stun: 0.8, startup: 0.6, recover: 0.54, spawnX: 90, y: 40, r: 50, fps: 14, breakAway: true,
     slam: { h: 190, t: 0.16 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
@@ -82,9 +82,9 @@ export const PROJECTILES = {
   // the wind-up (build.steps = the visible share of its height, from the feet up; feet/top = its rows in the strip), then it waddles low at
   // the shared speed, grabs the first grounded rival and pushes them to the wall hissing, fuse flashing (strip frames 4-7), and KA-BOOM
   buddy: { sheet: "fx/ares_buddy", dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 0.75, recover: 0.6, spawnX: 110, y: 48, r: 46, fps: 12, walkN: 4, fuseN: 4,
-    build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#5d9c3f", "#ffd23f", "#ffffff", "#3f6f2a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
+    build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#ff8a1f", "#ffd23f", "#ffffff", "#c8431a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
   // laptop (Roman): skims at knee/waist height
-  laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
+  laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
 
 function C(id, name, opts) {

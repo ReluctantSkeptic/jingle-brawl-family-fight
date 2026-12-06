@@ -31,18 +31,23 @@ export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 2
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
 const LEGACY = {
-  abby: { kind: "lights", len: 180, y: 64, half: 90, boom: ["#ff4d6d", "#ffd23f", "#4dd2ff", "#7dff6a"] },
-  ares: { kind: "fruitcake", r: 44, y: 44, spin: true, boom: ["#7a4520", "#e8364a", "#22a35a", "#fff"] },
-  bella: { kind: "present", r: 40, y: 40, spin: true, hearts: true },
-  elizabeth: { kind: "eggnog", h: 96, y: 0, half: 100, boom: ["#fff6e0", "#f2d8a0", "#fff"] },
-  esther: { kind: "snowman", r: 48, y: 48, spin: true, boom: ["#fff", "#cfe8ff"] },
-  gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true },
-  harper: { kind: "chestnut", r: 38, y: 38, boom: ["#ff6a1f", "#ffcf33"] },
-  nora: { kind: "snowball", r: 44, y: 44, boom: ["#fff", "#cfe8ff"] },
-  remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"] },
-  shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"] },
-  yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"] },
-  present: { kind: "present", r: 40, y: 40, spin: true },
+  abby: { kind: "lights", len: 180, y: 64, half: 90, boom: ["#ff4d6d", "#ffd23f", "#4dd2ff", "#7dff6a"], pop: "LIGHTS OUT!" },
+  ares: { kind: "fruitcake", r: 44, y: 44, spin: true, boom: ["#7a4520", "#e8364a", "#22a35a", "#fff"], pop: "FRUITCAKE!" },
+  bella: { kind: "present", r: 40, y: 40, spin: true, hearts: true, pop: "SMOOCH!", popColor: "#ff7ae0" },
+  elizabeth: { kind: "eggnog", h: 96, y: 0, half: 100, boom: ["#fff6e0", "#f2d8a0", "#fff"], pop: "NUTMEG!", popColor: "#f2d8a0" },
+  esther: { kind: "snowman", r: 48, y: 48, spin: true, boom: ["#fff", "#cfe8ff"], pop: "FROSTY!" },
+  gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true, pop: "GO TEAM!" },
+  harper: { kind: "chestnut", r: 38, y: 38, boom: ["#ff6a1f", "#ffcf33"], pop: "HOT HOT HOT!", popColor: "#ff6a1f" },
+  nora: { kind: "snowball", r: 44, y: 44, boom: ["#fff", "#cfe8ff"], pop: "SNOWED IN!", popColor: "#cfe8ff" },
+  remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
+  shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
+  yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"], pop: "NAUGHTY!", popColor: "#e8364a" },
+  grandma_st: { kind: "present", r: 40, y: 40, spin: true, pop: "SECRET SAUCE!", popColor: "#e8364a" },
+  alla_s: { kind: "present", r: 40, y: 40, spin: true, pop: "JINGLE!", popColor: "#ffd23f" },
+  grandma_kb: { kind: "present", r: 40, y: 40, spin: true, pop: "WARM COOKIES!", popColor: "#e8a14b" },
+  paul: { kind: "present", r: 40, y: 40, spin: true, pop: "STOMP!", popColor: "#e8364a" },
+  liliya: { kind: "present", r: 40, y: 40, spin: true, pop: "RING-A-LING!", popColor: "#ffd23f" },
+  present: { kind: "present", r: 40, y: 40, spin: true, pop: "SURPRISE!", popColor: "#e8364a" },
 };
 // Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat.
 const RIDERS = {
@@ -404,9 +409,9 @@ export class Game {
       update: (e, dt) => {
         look.tick?.(e, dt);
         e.vx = dir * S.speed;
-        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: e.y,
+        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: e.y, noPop: !!(look.pop || look.hitPop),   // FGDF-41: themed callout only, no generic POW
           pulse: (at) => this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }),
-          final: () => look.onHit?.(e, e.carry.o) };
+          final: (at) => { if (look.pop) this.pops.push({ text: look.pop, x: clamp((at || e).x, LEFT + 200, RIGHT - 200), y: (at || e).y - 80, t: 0, color: look.popColor || "#e8364a", big: true }); look.onHit?.(e, e.carry.o); } };
         const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
         if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, hh, dt, hit)) e.life = 0; return; }   // pushing the rival along
         const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, hh, dir);
@@ -417,12 +422,15 @@ export class Game {
   }
   spawnProjectile(f, p, target = this.nearestEnemy(f)) {
     const dir = this.sideOf(f, target); f.face = dir;
-    if (p.pop) this.pops.push({ text: p.pop, x: f.x + dir * 60, y: f.y - 300, t: 0, color: p.popColor || "#e8364a", big: true });
     const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
     const k0 = p.grow ? p.grow.from : 1;
+    // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
+    const signed = !!(p.paint || p.explode || p.slam);
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.grow ? p.r * k0 * 0.7 + 48 : undefined, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+      pop: signed ? null : p.pop, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
       tick: (e) => {   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
-        if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4); }
+        if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4);
+          if (p.pop) this.pops.push({ text: p.pop, x: clamp(e.x, LEFT + 200, RIGHT - 200), y: e.y - 200, t: 0, color: p.popColor || "#ff5a4e", big: true }); }
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
@@ -467,7 +475,7 @@ export class Game {
           if (hit && hit.inv > 0 && e.hold < S.holdMax) { e.hold += dt; return; }   // waits on an invulnerable rival
           if (hit) {   // wrapped: the small vine tick, then reel in
             e.o = hit; e.phase = "reel"; e.pt = 0; e.rule = false;
-            this.hurt(hit, v.tick, 0, 0, 0.6, f, false, { x: hit.x - dir * 30, y: e.y });
+            this.hurt(hit, v.tick, 0, 0, 0.6, f, false, { x: hit.x - dir * 30, y: e.y, noPop: true });
             leaves(hit.x, e.y - 30, 10); this.pops.push({ text: v.grabPop || "GOTCHA!", x: clamp(hit.x, LEFT + 160, RIGHT - 160), y: hit.y - 260, t: 0, color: v.popColor || "#4f9a2a", small: true });
             return;
           }
@@ -488,9 +496,9 @@ export class Game {
           o.y = GROUND;
           if (e.pt >= v.bonkAt) {
             const top = { x: o.x, y: o.y - bodyExtent(fightAtlas(o.char)).h * 0.95 };
-            this.hurt(o, v.dmg - v.tick, 0, 0, v.stun, f, true, top);
+            this.hurt(o, v.dmg - v.tick, 0, 0, v.stun, f, true, { ...top, noPop: true });
             o.vx = 0; o.vy = 0; o.squashT = 0.4; this.shake = Math.max(this.shake, 8);
-            this.pops.push({ text: "BOINK!", x: top.x, y: top.y - 70, t: 0, color: v.popColor || "#7ccf3f", big: true });
+            this.pops.push({ text: v.pop || "BOINK!", x: top.x, y: top.y - 70, t: 0, color: v.popColor || "#7ccf3f", big: true });
             for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.parts.push({ type: "flake", x: top.x, y: top.y - 10, vx: Math.cos(a) * 220, vy: Math.sin(a) * 120 - 60, nograv: true, t: 0, life: 0.9, r: rand(7, 10), rot: a, gold: true }); }
             leaves(top.x, top.y, 6);
             e.to = clamp(o.x + dir * v.fling, LEFT, RIGHT); e.x0 = o.x; e.phase = "fling"; e.pt = 0;
@@ -528,10 +536,10 @@ export class Game {
         f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
         if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
         if (e.phase === "out") {
-          const hit = { f, dmg: m.dmg, kb: m.kb, up: m.up, stun: m.stun, y: GROUND - 70,
+          const hit = { f, dmg: m.dmg, kb: m.kb, up: m.up, stun: m.stun, y: GROUND - 70, noPop: true,
             pulse: (at) => { this.parts.push({ type: "pburst", x: at.x + rand(-16, 16), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
             final: (at) => { const o = e.carry.o; this.advanceRoll(o, 1, 0); this.boom(at.x, at.y, cols);   // snap any leftover of the 360 so they land upright
-              this.pops.push({ text: m.pop || "FLIP!", x: at.x, y: at.y - 140, t: 0, color: m.popColor || "#9a62e0", big: true }); } };
+              this.pops.push({ text: m.pop || "NAMASTE!", x: at.x, y: at.y - 140, t: 0, color: m.popColor || "#9a62e0", big: true }); } };
           if (e.carry) {
             const o = e.carry.o, nx = e.x + dir * S.speed * dt;
             this.advanceRoll(o, dt, Math.abs((dir > 0 ? RIGHT : LEFT) - (nx + dir * half)) / S.speed);
@@ -579,10 +587,9 @@ export class Game {
     if (mat) { this.spawnMat(f, mat, target); return; }
     const rider = this.rushOf(char) || RIDERS[id];
     if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.inv = Math.max(f.inv, 0.2); return; }
-    const l = LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
-    if (l.pop) this.pops.push({ text: l.pop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true });
+    const l = LEGACY[char] || LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
     this.spawnRuleEnt(f, { kind: l.kind, r: l.r, h: l.h, len: l.len, w: l.w, delay: 0, half: l.half, y: GROUND - l.y,
-      hitDmg: this.specialHit(char), kb: 600, up: 700, stun: 0.6,
+      hitDmg: this.specialHit(char), kb: 600, up: 700, stun: 0.6, pop: l.pop, popColor: l.popColor,
       tick: (e, dt) => {
         if (l.spin) e.rot += dir * dt * S.speed / (l.r || 40);
         if (l.hearts && Math.random() < 0.3) this.parts.push({ type: "heart", x: e.x + rand(-30, 30), y: e.y - 30, vx: rand(-40, 40), vy: rand(-140, -60), t: 0, life: 1.0 });
@@ -616,7 +623,7 @@ export class Game {
     };
     const cols = p.burst || ["#fff", "#ffd23f"];
     const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
-    const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118), noPop: !!p.pop,   // Ally B (FGDF-37 / t159u): SOLD! is the only callout; no generic POW beside it
+    const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118), noPop: !!(p.pop || p.startPop),   // FGDF-41 / Ally B: themed callout only, no generic POW beside it
       pulse: (at) => { crumbs(at, 5); this.parts.push({ type: "pburst", x: at.x + rand(-20, 20), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
       final: (at) => {
         crumbs(at, 16);
@@ -1222,7 +1229,9 @@ export class Game {
       const k = p.t / 0.9; const s = p.big ? 1.6 : p.small ? 0.6 : 1;
       c.save(); c.translate(p.x, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
       c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      c.font = "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      // Luckiest Guy is Latin-only; Nunito (already loaded) covers Cyrillic callouts like Vasily's НАПАРИЛСЯ! (FGDF-41 / t162u).
+      c.font = /[Ѐ-ӿ]/.test(p.text) ? "700 56px Nunito, sans-serif" : "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
       c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.color || "#ffd23f"; c.fillText(p.text, 0, 0);
       c.restore();
     }
