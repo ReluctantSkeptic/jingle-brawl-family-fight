@@ -20,7 +20,7 @@
   border:1px solid #deac67;
   clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);
 }
-.host #lobby.retro-select .cabinet-window canvas {height:100%;width:100%;min-height:0;position:absolute;inset:0;object-fit:cover;object-position:center 44%;image-rendering:pixelated;}
+.host #lobby.retro-select .cabinet-window canvas {height:100%;width:100%;min-height:0;position:absolute;inset:0;object-fit:cover;object-position:center 44%;image-rendering:auto;}
 .host #lobby.retro-select .cabinet-window::after {
   content:"";position:absolute;inset:0;pointer-events:none;
   border:1px solid #e1af6f; box-shadow:inset 0 0 32px #120e29ad;

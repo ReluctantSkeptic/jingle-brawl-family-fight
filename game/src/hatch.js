@@ -1,5 +1,8 @@
-// The grid shows transparent portraits; only the selected fighter uses an action sheet.
+// The grid shows transparent portraits; the selected fighter preview uses the same
+// in-game duel sheet (and the same draw scale) as the fight, so select screens are
+// not a chunky upscale of the 96x104 hatch atlas (FGDF-39).
 import { BY_ID } from "./roster.js";
+import { preloadFightAtlas, fightAtlas, facingRows, drawFightFrame, fighterScale } from "./fightAtlas.js";
 
 export function portraitUrl(id) {
   return `/img/picker/${id}.webp`;
@@ -80,65 +83,76 @@ export function applyAction(el, action, face = Number(el?.dataset.face ?? 1)) {
 const cycles = new WeakMap();
 const reducePreviewMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+// Pose names on the duel sheet (idle / run / jump / the strikes). A missing row is skipped.
+const DUEL_FPS = { idle: 8, wave: 8, run: 12, jump: 8, fail: 9, hp: 14, hk: 14, lp: 16, lk: 16, sp: 10, hit: 10 };
+const DUEL_CYCLE = ["idle", "run", "jump", "wave", "hp", "hk"];
+const DUEL_LABEL = { idle: "IDLE", run: "RUNNING", jump: "JUMPING", wave: "WAVING", hp: "HEAVY", hk: "KICK", fail: "FAILED", sp: "SPECIAL" };
+
 export function startActionCycle(panel, charId, scale, { interval = 2200, offset = 0, face = 0, readyUntil = 0 } = {}) {
   stopActionCycle(panel);
   const stage = panel.querySelector(".feat-stage");
   if (!stage) return;
   const slot = panel.querySelector(".feat-spr-slot") || stage;
   const nameEl = panel.querySelector(".action-name");
-  const token = new AbortController();
+  const token = { stop: false, raf: 0, timers: [] };
   cycles.set(panel, token);
-  if (!atlasUrl(charId)) return;
-  slot.innerHTML = actionSprHtml(charId, SELECT_ACTIONS[0], scale);
-  if (nameEl) nameEl.textContent = SELECT_ACTIONS[0].label;
-  const actions = BY_ID[charId].art === "placeholder" ? SELECT_ACTIONS.slice(0, 4) : SELECT_ACTIONS;
-  let i = 1;
-  let facing = face < 0 ? -1 : 1;
-  const sprite = slot.querySelector(".hatch-spr");
-  sprite.style.visibility = "hidden";
-  const tick = (event) => {
-    if (event.target !== sprite || !event.animationName.startsWith("hatch-x-") || reducePreviewMotion.matches) return;
-    // Switch after a whole loop, not in the middle of a stride or jump.
-    if (Math.round(event.elapsedTime * 1000) < interval + (i === 1 ? offset : 0)) return;
-    const action = actions[i % actions.length];
-    // Phone previews switch side between full cycles, never halfway through a pose.
-    if (!face && action === IDLE) facing = -facing;
-    applyAction(sprite, action, facing);
-    if (nameEl) nameEl.textContent = action.label;
-    i += 1;
+  const showPortrait = () => {
+    slot.innerHTML = `<img class="feat-face" src="${portraitUrl(charId)}" alt="" width="480" height="640" />`;
+    if (nameEl) nameEl.textContent = "";
   };
-  prefetchAtlas(charId).then((image) => {
-    if (cycles.get(panel) !== token) return;
-    if (!image) {
-      slot.innerHTML = `<img class="feat-face" src="${portraitUrl(charId)}" alt="" />`;
-      if (nameEl) nameEl.textContent = "";
-      return;
+  // Backing store at 2x CSS (same density as the rest of the UI). The fighter is drawn at
+  // fighterScale * 2, i.e. the same source pixels-per-game-pixel as in a fight, so CSS never
+  // has to upscale a tiny blit with nearest-neighbour (FGDF-39).
+  const density = 2, s = scale || 3;
+  const cv = document.createElement("canvas");
+  cv.className = "feat-duel"; cv.setAttribute("aria-hidden", "true");
+  cv.width = Math.round(256 * s); cv.height = Math.round(208 * s);
+  cv.style.width = cv.width / density + "px"; cv.style.height = cv.height / density + "px";
+  slot.innerHTML = ""; slot.appendChild(cv);
+  const ctx = cv.getContext("2d");
+  let facing = face < 0 ? -1 : 1, row = "idle", t0 = performance.now() / 1000, switchAt = t0 + (interval + offset) / 1000;
+  const rowsOf = (at) => DUEL_CYCLE.filter((r) => facingRows(at, facing)[r]?.frames?.length);
+  const paint = (now) => {
+    if (token.stop) return;
+    const at = fightAtlas(charId);
+    if (!at) { token.raf = requestAnimationFrame(paint); return; }
+    const t = now / 1000, cycle = rowsOf(at), use = (facingRows(at, facing)[row] ? row : "idle");
+    if (!reducePreviewMotion.matches && t >= switchAt && cycle.length) {
+      const k = cycle.indexOf(use);
+      const next = cycle[(k < 0 ? 0 : k + 1) % cycle.length];
+      if (!face && next === "idle") facing = -facing;
+      row = next; t0 = t; switchAt = t + interval / 1000;
+      if (nameEl) nameEl.textContent = DUEL_LABEL[row] || row.toUpperCase();
     }
-    const rows = image.naturalHeight === 12 * 104 ? 12 : 7;
-    sprite.dataset.atlasRows = String(rows);
-    sprite.style.setProperty("--atlas-rows", String(rows));
-    applyAction(sprite, IDLE, facing);
-    sprite.style.visibility = "";
-    const resume = () => sprite.addEventListener("animationiteration", tick, { signal: token.signal });
+    const frames = facingRows(at, facing)[use].frames, fps = DUEL_FPS[use] || 8;
+    const i = Math.floor(Math.max(0, t - t0) * fps) % frames.length;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.translate(cv.width / 2, cv.height - 5 * s);
+    drawFightFrame(ctx, at, use, i, facing, fighterScale(at) * density);
+    ctx.restore();
+    token.raf = requestAnimationFrame(paint);
+  };
+  preloadFightAtlas(charId).then((ok) => {
+    if (token.stop) return;
+    if (!ok) { showPortrait(); return; }
+    if (nameEl) nameEl.textContent = "IDLE";
     const remaining = readyUntil - performance.now();
     if (remaining > 0) {
-      const wave = SELECT_ACTIONS.find(a => a.id === "waving");
+      row = "wave"; t0 = performance.now() / 1000; switchAt = t0 + remaining / 1000;
       panel.dataset.lockCue = "accepted";
-      applyAction(sprite, wave, facing);
-      const rewind = setTimeout(() => {
-        delete panel.dataset.lockCue;
-        applyAction(sprite, IDLE, facing);
-        resume();
-      }, remaining);
-      token.signal.addEventListener("abort", () => clearTimeout(rewind), { once:true });
-    } else resume();
+      const tid = setTimeout(() => { delete panel.dataset.lockCue; row = "idle"; t0 = performance.now() / 1000; switchAt = t0 + interval / 1000; }, remaining);
+      token.timers.push(tid);
+    }
+    token.raf = requestAnimationFrame(paint);
   });
 }
 
 export function stopActionCycle(panel) {
   const cur = cycles.get(panel);
   if (!cur) return;
-  cur.abort();
+  cur.stop = true; cur.abort?.(); // old AbortController path, if any leftover
+  if (cur.raf) cancelAnimationFrame(cur.raf);
+  for (const t of cur.timers || []) clearTimeout(t);
   cycles.delete(panel);
 }
 

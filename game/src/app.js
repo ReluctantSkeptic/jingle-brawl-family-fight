@@ -106,7 +106,7 @@ function tileHtml(c, { eager = false, extraClass = "", pressed = null } = {}) {
   const phase = [...c.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 1), 0) % 30;
   const action = pressed === null ? `div role="listitem"` : `button type="button" aria-pressed="${pressed}"`;
   return `<${action} class="char-tile ${extraClass} ${soon ? "soon" : ""}" data-id="${c.id}" style="--portrait-bg:${bg};--portrait-shade:${shade};--portrait-accent:${accent};--portrait-ink:${ink};--portrait-phase:-${phase}s">
-    <div class="tile-art"><img class="tile-portrait" src="${portraitUrl(c.id)}" width="96" height="104" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async" draggable="false" /></div>
+    <div class="tile-art"><img class="tile-portrait" src="${portraitUrl(c.id)}" width="480" height="640" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async" draggable="false" /></div>
     ${soon ? `<em class="soon-tag">Photo soon</em>` : ""}
     <b>${esc(c.name)}</b>
     <div class="tile-cursors"></div>
