@@ -186,7 +186,7 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
   }
 });
 
-for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "TACKLE!"]]) {
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"], ["esty", "Booster Shot Slide", "SPARKLE!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "TACKLE!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
   test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
     const R = BY_ID[id].rush;
     assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
@@ -196,9 +196,10 @@ for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"],
   });
 }
 
-test("Esty's slide: loop 3-5, then the one-knee landing (6) and standing up (7) across the recovery", () => {
-  const Y = BY_ID.esty.rush; assert.equal(Y.hover, 0, "on the floor");
-  const { g, a } = toEnd("esty", [800, 1000]);
+for (const id of ["esty", "ally_b"]) test(`${BY_ID[id].name}'s slide: loop 3-5, then the one-knee landing (6) and standing up (7) across the recovery`, () => {
+  const Y = BY_ID[id].rush; assert.equal(Y.hover, 0, "on the floor");
+  if (id === "ally_b") for (const k of ["startup", "recover", "hover", "spinFps", "pushBack", "hitY", "trail"]) assert.equal(Y[k], BY_ID.esty.rush[k], `Esty's slide (${k})`);
+  const { g, a } = toEnd(id, [800, 1000]);
   const rows = { sp: { frames: Array(8).fill({}) } }, fakeAt = { meta: { strike: { sp: [3, 5] }, directions: { right: rows, left: rows } } };
   const slide = { ...a, spPoseT: 0, spLand: false, mode: { type: "rush", t: 0, cfg: Y } };
   const seen = new Set(); for (let t = 0; t < 1; t += 1 / 30) { slide.mode.t = t; seen.add(g.atlasPick(slide, fakeAt)[1]); }

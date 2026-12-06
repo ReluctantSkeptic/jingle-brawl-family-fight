@@ -611,7 +611,7 @@ export class Game {
       final: (at) => {
         crumbs(at, 16);
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
-        if (p.pop) this.pops.push({ text: p.pop, x: at.x, y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
+        if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
       } };
     if (m.carry) { if (this.ruleCarry(m.carry, f.x + f.vx * dt, dir, reach, dt, hit)) end(); return; }   // carrying the rival to the wall
     if (o) { m.carry = { o, dealt: 0, pulseT: 0 }; if (this.ruleCarry(m.carry, f.x, dir, reach, 0, hit)) end(); return; }

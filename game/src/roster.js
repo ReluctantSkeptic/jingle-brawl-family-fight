@@ -29,6 +29,10 @@ export const RUSHES = {
   // (sp row: 3-5 the slide loop, 6 the knee, 7 standing up)
   syringe: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
     burst: ["#ffffff", "#ff9ad5", "#ffd23f", "#c8f0ff"], pop: "SPARKLE!", popColor: "#ff7ae0", trail: "sparkle" },
+  // Ally B (FGDF-37): Esty's glam slide, but with a giant real-estate FOR SALE yard sign (post + hanging board) held out in front; SOLD!
+  // (sp row: 3-5 the slide loop, 6 the one-knee landing with the sign planted, 7 standing up)
+  forsale: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
+    burst: ["#ffffff", "#e8203a", "#ffd23f", "#ff9ad5"], pop: "SOLD!", popColor: "#e8203a", trail: "sparkle" },
   // Phoebe (FGDF-29): a graceful ballet/gymnastics cartwheel holding a giant pink squishy dumpling toy; SQUISH with a pink heart puff
   dumpling: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 11, bursts: 4, pushBack: 220, maxT: 6, hitY: 100,
     burst: ["#ffb3d9", "#ff7ac0", "#ffffff", "#ffd6ea"], pop: "SQUISH!", popColor: "#ff7ae0", trail: "heart" },
@@ -114,7 +118,8 @@ export const CHARACTERS = {
   grandma_st: C("grandma_st", "Grandma", { title: "Stasyuk Grandma", special: "Secret Sauce Surprise", desc: "A mystery casserole lid pops off and a wave of delicious steam knocks everyone back.", specialFx: "present", families: ["stasyuk"] }),
   vasily: C("vasily", "Vasily", { title: "Breezy Blueprint", special: "Venik Hurricane", desc: "Whirls a leafy sauna venik in each hand like helicopter blades and whips rivals off their feet.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.venik }),
-  ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
+  ally_b: C("ally_b", "Ally B", { title: "Top Realtor", special: "Sold-Sign Slide", desc: "Hoists a giant FOR SALE yard sign and glam-slides across the yard sign-first, then plants it on one knee. SOLD!", specialFx: "rush", families: ["stasyuk"],
+    rush: RUSHES.forsale }),
   esther: C("esther", "Esther", { title: "Track Star", special: "Turbo Track Tackle", desc: "Spins her feet in one spot like a cartoon until the smoke pours out, then sprints across the yard with giant strides and tackles rivals all the way to the wall.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.sprint }),
   abby: C("abby", "Abby", { title: "Little Artist", special: "Paint Bubble Home Run", desc: "Swings a giant paintbrush like a baseball bat and smacks a head-sized paint bubble across the yard. SPLAT! Rivals get covered in paint.", specialFx: "projectile", families: ["stasyuk"],

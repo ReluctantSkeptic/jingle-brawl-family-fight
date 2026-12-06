@@ -317,7 +317,23 @@
   "group": "adult",
   "who": "the young woman Ally B",
   "facts": "long wavy honey-blonde hair, blue eyes, a cream cable-knit turtleneck sweater, light-blue jeans, beige boots",
-  "portrait": "polish/forge/ally_b/refs/portrait.png"
+  "portrait": "polish/forge/ally_b/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   5
+  ],
+  "sp_prop": "a giant real-estate FOR SALE yard SIGN (a white-painted wooden post with a short crossarm at the top, and a red-and-white rectangular sign board hanging from the crossarm on two little chains, the board reading FOR SALE in bold letters)",
+  "sp_poses": [
+   "GUARD",
+   "special: PROP appears with a tiny sparkle, held up proudly in both hands by its post like a prize, a confident glam smile; still in her stance",
+   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other holding the FOR SALE SIGN upright beside her by its post, a wink, hair swinging, tiny sparkles",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 1 of 3",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 2 of 3: hair flowing higher, more sparkles trailing",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 3 of 3 (the impact): the FOR SALE SIGN thrust furthest forward, a small sparkle-star burst at its edge",
+   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the FOR SALE SIGN planted upright beside her like in a front yard, a glam pose, hair settling",
+   "special: standing up from the knee: rising elegantly back toward her guard, the FOR SALE SIGN held at her side, a satisfied smile"
+  ]
  },
  "grandma_kb": {
   "group": "elder",
