@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE } from "../src/game.js";
-import { BY_ID } from "../src/roster.js";
+import { BY_ID, PROJECTILES } from "../src/roster.js";
 
 const T = 1 / 60, S = SPECIAL_RULE;
 function duel(caster, rival = "remi", xs = [600, 1300]) {
@@ -483,6 +483,33 @@ test("Grandma KB's Power Chord: speed is the shared 500 px/s, a close rival is c
     assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.danceT || 0, 0); }
 });
 
+test("Grandpa's Special Delivery (FGDF-46): a car-hauler backs in with hazards and BEEPs, drops its ramp, ONE car rolls off low and honks on the hit, the truck pulls away; 16, ПОЕХАЛИ! once", () => {
+  const P = BY_ID.grandpa.projectile; assert.equal(BY_ID.grandpa.specialFx, "projectile"); assert.equal(P, PROJECTILES.delivery); assert.equal(P.dmg, 16); assert.ok(P.y < S.clear && P.deliver && P.pop === "ПОЕХАЛИ!");
+  const { g, a, b } = duel("grandpa", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let truck = null, rampMax = 0, rampAtCar = -1, beeps = 0, honks = 0, cars = new Set(), lampOn = 0, left = false, smoke = 0, truckHits = 0; const seen = [], hps = [];
+  for (let i = 0; i < 800; i++) {
+    g.step(T); for (const p of g.pops) if (!seen.includes(p)) seen.push(p);
+    truck ||= g.ents.find((e) => e.kind === "hauler"); if (truck) { rampMax = Math.max(rampMax, truck.ramp); if (truck.hazard) lampOn++; if (truck.leaving) left = true; truckHits = Math.max(truckHits, truck.dmg); }
+    for (const e of g.ents) if (e.kind === "projectile" && e.owner === a) { if (!cars.has(e)) { cars.add(e); rampAtCar = truck ? truck.ramp : -1; } }
+    beeps += g.parts.filter((p) => p.type === "word" && p.text === "BEEP!" && p.t < T * 0.5).length; honks += g.parts.filter((p) => p.type === "word" && p.text === "HONK!" && p.t < T * 0.5).length; smoke += g.parts.filter((p) => p.type === "smoke" && p.t < T * 0.5).length;
+    if (!hps.length || hps[hps.length - 1] !== b.hp) hps.push(b.hp);
+  }
+  assert.ok(truck && truck.face === 1 && truck.owner === a && truckHits === 0, "a hauler behind her side that never hits"); assert.equal(beeps, 3, "BEEP BEEP BEEP"); assert.ok(lampOn > 30, "hazards blink");
+  assert.equal(rampMax, 3, "ramp drops"); assert.equal(rampAtCar, 3, "the ramp is down when the car rolls off"); assert.equal(cars.size, 1, "ONE car"); assert.ok(left && smoke >= 6, `pulls away in smoke (${smoke})`); assert.equal(g.ents.some((e) => e.kind === "hauler"), false, "gone");
+  assert.equal(100 - b.hp, 16); assert.ok(honks >= 2, `honks on the catch and the last hit (${honks})`); assert.equal(hps.at(-1), 84);
+  assert.deepEqual(seen.map((p) => p.text), ["ПОЕХАЛИ!"]);
+});
+test("Grandpa's car: shared 500 px/s, jump-only, a close rival is carried to the far wall", () => {
+  { const { g, a, b } = duel("grandpa", "remi", [500, 1300]); b.inv = 99; a.meter = 100; g.attack("a", "sp", 1);
+    let w = null; const xs = []; for (let i = 0; i < 400; i++) { g.step(T); w ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (w) xs.push([w.t, w.x]); }
+    const [t0, xa] = xs[3], [t1, xb] = xs[40]; assert.ok(Math.abs((xb - xa) / (t1 - t0) - S.speed) < 5, "500 px/s"); assert.ok(w.y >= GROUND - 60 - 1 || w.y <= GROUND, "low"); }
+  { const { g, a, b } = duel("grandpa", "remi", [500, 640]); a.meter = 100; g.attack("a", "sp", 1); let far = 0; for (let i = 0; i < 700; i++) { g.step(T); far = Math.max(far, b.x); }
+    assert.equal(100 - b.hp, 16); assert.ok(far > RIGHT - 60, `carried to the far wall (${far})`); }
+  { const { g, a, b } = duel("grandpa", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+    for (let i = 0; i < 700; i++) { if (!jumped && g.incomingSpecial(b) < 200) { jumped = true; g.jump("b"); } g.step(T); }
+    assert.ok(jumped); assert.equal(b.hp, 100); }
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
@@ -490,7 +517,7 @@ export const SPECIAL_CALLOUTS = {
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
-  em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "HO HO HO!",
+  em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
   grandma_kb: "HALLELUJAH!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
   liliya: "RING-A-LING!",
 };

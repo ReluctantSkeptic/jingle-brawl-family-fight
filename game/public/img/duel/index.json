@@ -821,6 +821,7 @@
   "gracy",
   "grandma_kb",
   "grandma_st",
+  "grandpa",
   "grandpa_st",
   "inna",
   "mars",
@@ -864,6 +865,10 @@
   ],
   "grandma_kb": [
    "fx/grandmakb_chord"
+  ],
+  "grandpa": [
+   "fx/grandpa_car",
+   "fx/grandpa_truck"
   ]
  }
 }

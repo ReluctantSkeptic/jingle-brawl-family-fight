@@ -328,6 +328,10 @@ export const sfx = {
   strum() { [196, 247, 294, 392, 494, 587].forEach((f, i) => tone(f, 0.45, "triangle", 0.07, 0, i * 0.028)); noise(0.08, 0.06, 3200, "bandpass", 0, 0, 1.5); },
   /** a guitar string snapping: a cartoon BOING */
   boing() { tone(140, 0.5, "sine", 0.22, 380); tone(280, 0.45, "triangle", 0.1, 700, 0.02); noise(0.06, 0.1, 5000, "highpass"); },
+  /** Grandpa's Special Delivery: the hauler's reversing beep, his two-finger whistle, and the car's silly horn */
+  beep() { tone(1000, 0.11, "square", 0.06); },
+  whistle() { tone(1800, 0.5, "sine", 0.1, 900, 0, 0.02); tone(1830, 0.5, "sine", 0.05, 900, 0.01); },
+  honk() { tone(311, 0.3, "sawtooth", 0.08); tone(392, 0.3, "sawtooth", 0.07, -40, 0.01); tone(311, 0.22, "sawtooth", 0.08, 40, 0.36); },
   jump() { tone(300, 0.12, "square", 0.05, 300); },
   lock: soon(() => { tone(523, 0.07, "square", 0.06); tone(1046, 0.12, "square", 0.05, 0, 0.05); noise(0.05, 0.08, 4000, "highpass"); }),
   coin: soon(() => { [1175, 1568, 2093].forEach((f, i) => tone(f, i === 2 ? 0.28 : 0.06, "square", 0.05, 0, i * 0.06)); noise(0.25, 0.06, 9500, "bandpass", 0, 0.1, 2.5); }),

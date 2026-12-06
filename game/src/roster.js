@@ -96,6 +96,12 @@ export const PROJECTILES = {
   // under them, hearts + notes pop) while they do a code-only wiggle dance, then the last strum snaps a string (BOING) and they tumble.
   chord: { sheet: "fx/grandmakb_chord", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.0, recover: 0.9, spawnX: 90, y: 53, r: 40, fps: 10, hitY: 70,
     chord: { pulses: 3 }, pop: "HALLELUJAH!", popColor: "#ffd23f" },
+  // delivery (Grandpa KB, FGDF-46): he whistles a car-hauler in (it backs in behind him, amber hazards and BEEPs, ramp drops, startup s) and points: ONE cartoon car rolls
+  // off the ramp low at the shared speed (jump rule), catches the first grounded rival and carries them to the far wall (honks), 16 dmg, ПОЕХАЛИ! once; the truck pulls away
+  // in smoke. deliver: slot = car centre to the truck's rear, back = how far behind the truck starts, rampT = ramp drop window (s), ramp/deck = ramp length / deck height (px).
+  delivery: { sheet: "fx/grandpa_car", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.8, spawnX: -100, y: 0, r: 60, fps: 12, hitY: 70,
+    deliver: { sheet: "fx/grandpa_truck", slot: 130, back: 760, arrive: 0.8, rampT: [0.7, 1.1], leave: 2.1, leaveSpeed: 900, accel: 1400, stack: 470, stackY: 250, deck: 56, ramp: 110 },
+    pop: "ПОЕХАЛИ!", popColor: "#ff9f1c" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -167,7 +173,7 @@ export const CHARACTERS = {
   phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Twinkle Toes Cartwheel", desc: "Cartwheels across the yard like a little gymnast, sparkles falling off her, and sticks the landing for a perfect 10.", specialFx: "rush", families: ["kibitskiy"],
     rush: RUSHES.cartwheel }),
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
-  grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Ho-Ho-Ho Belly Flop", desc: "Puts on the Santa hat, leaps to the rooftops and belly-flops down with a HO HO HO shockwave.", families: ["kibitskiy"] }),
+  grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Special Delivery", desc: "Whistles in a car-hauler that backs up behind him, drops its ramp and sends one honking car rolling across the yard. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.delivery }),
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Mistletoe Mayhem", desc: "Mistletoe sprouts over every nearby rival. They freeze in a smooch panic while hearts rain down.", families: ["kibitskiy"] }),
   elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Royal Eggnog Tsunami", desc: "Summons a royal wave of eggnog that sweeps the whole floor. Nutmeg sold separately.", families: ["kibitskiy"] }),

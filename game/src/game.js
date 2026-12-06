@@ -35,7 +35,7 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
-export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
+export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
@@ -58,7 +58,6 @@ const LEGACY = {
 };
 // Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat.
 const RIDERS = {
-  grandpa: { mode: "flop", dmg: 20, kb: 1000, up: 800, stun: 0.7, hover: 0, recover: 0.55, pushBack: 200, bursts: 4, maxT: 6, hitY: 80, startPop: "HO HO HO!", burst: ["#fff", "#e8364a", "#cfe8ff"] },
 };
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);
@@ -355,6 +354,7 @@ export class Game {
     }
     this.sfx.jingle();
     if (proj?.chord) this.spawnChordStage(f, proj);
+    if (proj?.deliver) this.spawnHauler(f, proj);
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -429,7 +429,7 @@ export class Game {
       update: (e, dt) => {
         look.tick?.(e, dt);
         e.vx = dir * S.speed;
-        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: look.hitY != null ? GROUND - look.hitY : e.y, pulseGap: look.pulseGap, maxPulses: look.maxPulses, noPop: !!(look.pop || look.hitPop),   // FGDF-41: themed callout only, no generic POW
+        const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: look.hitY != null ? GROUND - look.hitY : e.y, pulseGap: look.pulseGap, maxPulses: look.maxPulses, noPop: !!(look.pop || look.hitPop || look.quiet),   // FGDF-41: themed callout only, no generic POW
           pulse: (at) => { this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }); look.onPulse?.(e, at); },
           final: (at) => { if (look.pop) this.pops.push({ text: look.pop, x: clamp((at || e).x, LEFT + 200, RIGHT - 200), y: (at || e).y - 80, t: 0, color: look.popColor || "#e8364a", big: true }); look.onHit?.(e, e.carry.o); } };
         const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
@@ -447,10 +447,11 @@ export class Game {
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
     const signed = !!(p.paint || p.explode || p.slam);
-    const ch = p.chord ? this.chordHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord
-    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.grow ? p.r * k0 * 0.7 + 48 : undefined, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
-      hitY: p.hitY, maxPulses: ch ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
-      pop: signed ? null : p.pop, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
+    const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
+    if (p.deliver) this.pops.push({ text: p.pop, x: clamp(f.x, LEFT + 200, RIGHT - 200), y: GROUND - 340, t: 0, color: p.popColor, big: true });   // he points and shouts ПОЕХАЛИ! once
+    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+      hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
+      pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
       tick: (e) => { ch?.tick(e);   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4);
           if (p.pop) this.pops.push({ text: p.pop, x: clamp(e.x, LEFT + 200, RIGHT - 200), y: e.y - 200, t: 0, color: p.popColor || "#ff5a4e", big: true }); }
@@ -545,6 +546,53 @@ export class Game {
       }
       c.restore();
     }
+  }
+
+  // Grandpa's Special Delivery (FGDF-46): a car-hauler backs in from his side during the whistle, amber hazards blinking and BEEP BEEP BEEP, drops its
+  // rear ramp; ONE cartoon car rolls off low (standard 500 px/s, jump rule, carry-through, 16 dmg) and honks on the hit; ПОЕХАЛИ! once at the point;
+  // the truck then pulls away in exhaust smoke. The truck is scenery (never hits).
+  deliverHooks(f, p, dir) {
+    const D = p.deliver, honk = (e, o) => { this.sfx.honk(); this.parts.push({ type: "word", text: "HONK!", x: (o ? o.x : e.x) - dir * 40, y: GROUND - 300, rot: 0.12 * dir, c: "#ffd23f", sz: 46, t: 0, life: 0.7 }); };
+    return {
+      tick: (e) => {
+        if (e.x0 === undefined) e.x0 = e.x;
+        const d = (e.x - e.x0) * dir; e.y = GROUND - p.y - D.deck * clamp(1 - (d - (D.slot - 80)) / D.ramp, 0, 1);   // from the lower deck down the ramp
+        if (!e.carry && Math.random() < 0.25) this.parts.push({ type: "puff", x: e.x - dir * 120, y: GROUND - rand(6, 30), vx: -dir * rand(40, 120), vy: rand(-80, -20), nograv: true, t: 0, life: rand(0.3, 0.5), s: rand(0.5, 0.9) });
+      },
+      catch: (e, o) => honk(e, o),
+      hit: (e, o) => { honk(e, o); this.shake = Math.max(this.shake, 8); },
+    };
+  }
+  spawnHauler(f, p) {
+    const D = p.deliver, dir = this.sideOf(f, f.cast.target), x0 = clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40), tx = x0 + dir * D.slot;   // tx: the truck's rear (ramp hinge)
+    return this.spawn({ kind: "hauler", team: f.team, owner: f, proj: p, sheet: D.sheet, x: clamp(tx - dir * D.back, -380, W + 380), tx, face: dir, y: GROUND, vx: 0, vy: 0, life: 12, dmg: 0, ramp: 0, beeps: 0, whistled: false, smokeT: 0,
+      update: (e, dt) => {
+        e.sx ??= e.x; const t = e.t, away = -dir;
+        if (!e.leaving) {
+          const k = Math.min(1, t / D.arrive); e.x = e.sx + (e.tx - e.sx) * (1 - (1 - k) * (1 - k));
+          while (e.beeps < 3 && t >= 0.1 + e.beeps * 0.28) { e.beeps++; this.sfx.beep(); this.parts.push({ type: "word", text: "BEEP!", x: e.x + dir * 60, y: GROUND - 250 - (e.beeps % 2) * 24, rot: -0.1 * dir, c: "#ffb020", sz: 40, t: 0, life: 0.55 }); }
+          if (!e.whistled && t >= 0.35) { e.whistled = true; this.sfx.whistle(); }
+          if (!e.landed && k >= 1) { e.landed = true; for (let i = 0; i < 4; i++) this.dust(e.x + rand(-60, 20) * dir, GROUND - 6, rand(-1, 1) < 0 ? -1 : 1, 1); this.shake = Math.max(this.shake, 3); }
+          e.ramp = Math.floor(clamp((t - D.rampT[0]) / (D.rampT[1] - D.rampT[0]), 0, 1) * 3.999);
+          if (t >= D.leave) { e.leaving = true; e.lt = t; }
+        } else {
+          const lt = t - e.lt, v = Math.min(D.leaveSpeed, lt * D.accel);
+          e.x += away * v * dt; e.ramp = Math.max(0, 3 - Math.floor(lt / 0.1));
+          if ((e.smokeT += dt) > 0.05) { e.smokeT = 0; this.parts.push({ type: "smoke", x: e.x + away * D.stack, y: GROUND - D.stackY, t: 0, life: 0.55 }); }
+          if ((e.x - (dir > 0 ? -160 : W + 160)) * dir <= 0 || lt > 4) e.life = 0;
+        }
+        e.hazard = Math.floor(t * 4) % 2 === 0;
+      } });
+  }
+  drawHauler(e) {
+    const c = this.ctx, sh = fxSheet(e.sheet); if (!sh) return;
+    const s = fighterScale(fightAtlas(e.owner.char)), m = sh.meta;
+    c.save(); c.translate(Math.round(e.x), GROUND + 2); drawFxFrame(c, sh, e.ramp, e.face, s);
+    if (e.hazard) for (const [lx, ly] of m.lamps || []) {   // the amber hazard lamps blink
+      const x = e.face * lx * s, y = -ly * s, gr = c.createRadialGradient(x, y, 2, x, y, 46); gr.addColorStop(0, "rgba(255,190,40,.95)"); gr.addColorStop(0.35, "rgba(255,150,20,.55)"); gr.addColorStop(1, "rgba(255,150,20,0)");
+      c.fillStyle = gr; c.beginPath(); c.arc(x, y, 46, 0, 7); c.fill(); c.fillStyle = "#fff4c2"; c.fillRect(Math.round(x) - 6, Math.round(y) - 6, 12, 12);
+    }
+    c.restore();
   }
 
   // Grandma St's borscht (FGDF-43): the pot (a plain ent, not the special itself) rises at the far wall on the rival's side and tips;
@@ -1080,9 +1128,9 @@ export class Game {
     }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
-    for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree" || e.kind === "chordfx") this.drawEnt(e);
+    for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree" || e.kind === "chordfx" || e.kind === "hauler") this.drawEnt(e);
     for (const f of this.drawOrder()) this.drawFighter(f);
-    for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree" && e.kind !== "chordfx") this.drawEnt(e);
+    for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree" && e.kind !== "chordfx" && e.kind !== "hauler") this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
     c.restore();
@@ -1375,6 +1423,7 @@ export class Game {
         break;
       }
       case "chordfx": this.drawChordStage(e); break;
+      case "hauler": this.drawHauler(e); break;
       case "tinsel": for (let i = 0; i < e.pts.length - 1; i++) fx.bolt(c, e.pts[i].x, e.pts[i].y, e.pts[i + 1].x, e.pts[i + 1].y, this.time, i % 2 ? "#e0e6f0" : "#ffd84d"); break;
       case "gust": {
         c.save(); c.globalAlpha = 1 - k * 0.6; c.strokeStyle = "rgba(220,240,255,.9)"; c.lineWidth = 8;
@@ -1417,7 +1466,7 @@ export class Game {
       else if (p.type === "streak") { c.save(); c.globalAlpha = (1 - k) * 0.85; c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.dir * p.len * (1 - k * 0.5), p.y); c.stroke(); c.restore(); }
       else if (p.type === "note") { c.save(); c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : Math.min(1, k * 6); drawNote(c, p.x + p.dx * k + Math.sin(p.t * 5 + p.ph) * 14, p.y - k * p.rise, p.s, p.c); c.restore(); }
       else if (p.type === "word") { c.save(); const s = k < 0.15 ? 0.4 + k / 0.15 * 0.9 : 1.3 - Math.min(0.3, (k - 0.15) * 0.5); c.translate(p.x, p.y - k * 40); c.rotate(p.rot); c.scale(s, s); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-        c.font = "54px 'Luckiest Guy', 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 10; c.lineJoin = "round"; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.c || "#fff"; c.fillText(p.text, 0, 0); c.restore(); }
+        c.font = `${p.sz || 54}px 'Luckiest Guy', 'Trebuchet MS', sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 10; c.lineJoin = "round"; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.c || "#fff"; c.fillText(p.text, 0, 0); c.restore(); }
       else if (p.type === "coil") { c.save(); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; c.translate(p.x, p.y - k * 90); c.rotate(-0.3 * p.dir + Math.sin(p.t * 22) * 0.25);   // the snapped string, boinging
         const len = 90 * (1 + 0.5 * Math.sin(p.t * 34) * (1 - k)); c.lineJoin = "round"; c.lineCap = "round";
         for (const [w, col] of [[11, "#1a0b2e"], [5, "#f1e4b8"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); for (let i = 1; i <= 7; i++) c.lineTo((i % 2 ? 16 : -16), -len * i / 7); c.stroke(); }
