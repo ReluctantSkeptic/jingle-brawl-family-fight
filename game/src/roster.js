@@ -85,11 +85,11 @@ export const PROJECTILES = {
   buddy: { sheet: "fx/ares_buddy", dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 0.75, recover: 0.6, spawnX: 110, y: 48, r: 46, fps: 12, walkN: 4, fuseN: 4,
     build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#ff8a1f", "#ffd23f", "#ffffff", "#c8431a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
   // borscht (Grandma St, FGDF-43): a SUMMON: a person-sized pot of borscht rises out of the floor at the far wall on the rival's side
-  // (summon.inset from the wall), tips and spills (strip frames 0-3 over summon.tip s from summon.rise); the borscht then crawls LOW back
+  // (summon.inset from the wall), tips and spills (strip frames 0-3 over summon.tip s from summon.rise); the borscht then rolls LOW back as a bubbling lava wave
   // across the floor at the shared speed (the jump rule), catches the first grounded rival and sweeps them along to the wall behind her,
   // "burning" them red (burn.t s) with steam; SERVED BORSCHT! on the last hit. The pot sinks back into the floor when the soup is spent.
-  borscht: { sheet: "fx/grandmast_borscht", dmg: 16, kb: 760, up: 560, stun: 0.8, startup: 0.6, recover: 0.6, spawnX: 0, y: 44, r: 40, fps: 10,
-    summon: { sheet: "fx/grandmast_pot", inset: 170, mouth: 110, k: 1.35, rise: 0.35, tip: 0.4, pour: 2, sink: 0.4 }, burn: { t: 1.0, color: "#e8203a" },
+  borscht: { sheet: "fx/grandmast_borscht", dmg: 16, kb: 760, up: 560, stun: 0.8, startup: 0.6, recover: 0.6, spawnX: 0, y: 0, r: 40, fps: 10,
+    summon: { sheet: "fx/grandmast_pot", inset: 250, mouth: 110, k: 1.35, rise: 0.35, tip: 0.4, pour: 2, sink: 0.4 }, burn: { t: 1.0, color: "#e8203a" },
     boom: ["#e8203a", "#a3122a", "#ffffff", "#ff8a1f", "#5fae2e"], pop: "SERVED BORSCHT!", popColor: "#e8203a" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },

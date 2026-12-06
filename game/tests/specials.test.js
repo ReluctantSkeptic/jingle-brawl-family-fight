@@ -441,7 +441,7 @@ test("Grandma St's Served Borscht (FGDF-43): a person-sized pot rises at the far
     g.step(T); for (const p of g.pops) seen.add(p); pot ||= g.ents.find((e) => e.kind === "pot"); wave ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
     if (b.burnT > 0) red++; steam = Math.max(steam, g.parts.filter((p) => p.type === "steam").length);
   }
-  assert.ok(pot && pot.x > RIGHT - 220 && pot.face === 1, "the pot rises at the far wall on the rival's side");
+  assert.ok(pot && Math.abs(pot.x - (RIGHT - P.summon.inset)) < 2 && pot.face === 1, "the pot rises at the far wall on the rival's side");
   assert.ok(wave && wave.face === -1, "the borscht crawls back toward her"); assert.ok(!g.ents.includes(pot), "the pot sinks away when the soup is spent");
   assert.ok(red > 60, `burnt red about a second and through the carry (${red})`); assert.ok(steam >= 6, `steam (${steam})`);
   assert.equal(100 - b.hp, 16); assert.ok(b.x - LEFT < 260, "swept along to the wall behind her");

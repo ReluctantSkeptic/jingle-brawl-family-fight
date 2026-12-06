@@ -10,7 +10,7 @@
   "group": "kid",
   "who": "the girl Phoebe (about 9), Em's younger sister",
   "facts": "a 7-year-old girl drawn to look EXACTLY like the girl in her photos: a sweet soft ROUND face with full rounded cheeks, a small chin, a small button nose, SMALL natural almond-shaped brown eyes with soft brows (NOT big anime eyes; the same small eye size as her sister's sprite), a gentle closed-lip or small toothy smile; LONG loose wavy hair worn DOWN past her shoulders, medium light-brown with lighter caramel-blonde sun-streaked lengths and ends, a soft middle part with wispy strands framing her face (NO ponytail, NO scrunchie, NO bangs); a 1990s cool-kid outfit: an oversized light-wash DENIM JACKET with the sleeves pushed up, over a bright colorful tee (teal with a pink-and-yellow zigzag print), light-wash denim jeans with rolled cuffs, white high-top sneakers",
-  "portrait": "polish/forge/_pipeline_chibi_runs/phoebe_v3/photo/refs3.png",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/phoebe.png",
   "sp_kind": "rush",
   "sp_poses": [
    "GUARD",
@@ -23,9 +23,9 @@
    "special: elegant landing: a gymnast's finish pose, both feet together on the ground line, both arms raised up in a V, a big proud smile, a little burst of sparkles"
   ],
   "sp_prop": "a trail of little golden and pink twinkling SPARKLES",
-  "style_ref": "polish/forge/_pipeline_chibi_runs/phoebe_90s/em_style.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_em.png",
   "style_ref_note": "is the approved chibi sprite of her older SISTER Em: draw Phoebe in EXACTLY this drawing style (the same face rendering, the same SMALL eye size and eye shape, the same head-to-body proportions, outline and pixel shading) so the two sisters clearly belong together; Phoebe is a little younger and a little shorter. Do NOT copy Em's face, hair or clothes: Phoebe's face comes ONLY from her photo (Reference 3).",
-  "hair_ref": "polish/forge/_pipeline_chibi_runs/phoebe_v3/photo/studio.png",
+  "hair_ref": "polish/forge/pipeline_chibi/kit/portraits/phoebe_hair.png",
   "sp_strike": [
    3,
    6
@@ -136,7 +136,7 @@
    "special: standing up from the knee: rising elegantly back toward her guard, the giant SYRINGE resting on her shoulder, a satisfied smile"
   ],
   "sp_prop": "an EXTRA-GINORMOUS, funny-looking cartoon doctor's SYRINGE about as long as she is tall: a fat clear barrel full of bubbly pink liquid with big measuring marks, a huge round cartoon plunger with a big white thumb ring, a short blunt rounded cartoon tip with one big sparkly pink drop on it; silly and cute, never scary",
-  "style_ref": "polish/forge/_pipeline_chibi_runs/esty_v2/own_style.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_esty.png",
   "style_ref_note": "is THIS character's own approved chibi sprite: copy her FACE and HAIR from it EXACTLY (the same face rendering, eye size and shape, smile, skin tone, hair colour, middle part and the two long braids, the same head-to-body proportions); change ONLY her clothes to the scrubs in the identity facts (no trench coat, no boots)."
  },
  "elizabeth": {
@@ -272,8 +272,8 @@
   "group": "kid",
   "who": "the girl Gracy (about 11)",
   "facts": "long straight strawberry-blonde hair, green eyes, the SAME face and hair as her approved sprite; dressed as a CHEERLEADER (no jeans, no long-sleeve top): a sleeveless red-and-white cheer top with a white chevron stripe, a pleated red cheer skirt with white trim, white ankle socks and white cheer sneakers, a red-and-white bow in her hair",
-  "portrait": "polish/forge/_pipeline_chibi_runs/gracy_cheer/photo/gracy.png",
-  "style_ref": "polish/forge/_pipeline_chibi_runs/gracy_cheer/gracy_own.png",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/gracy.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_gracy.png",
   "style_ref_note": "is THIS character's own approved chibi sprite (her current look): keep her FACE and HAIR EXACTLY as drawn here (the same face shape, eyes, eye size, nose, smile, hair colour, hairstyle, parting and hair length) and the same drawing style and proportions. ONLY the clothes change: ignore its white X top and jeans and draw the cheerleader outfit from the IDENTITY FACTS.",
   "sp_kind": "rush",
   "sp_strike": [
@@ -352,8 +352,8 @@
   "group": "elder",
   "who": "the grandmother Grandma St (a youthful grandmother, looks about 50)",
   "facts": "a youthful, pretty woman who looks about 50, drawn to look EXACTLY like her portrait photo: a soft oval face with gently rounded cheeks, warm brown eyes, arched dark brows, a small nose and a big warm friendly smile showing teeth, only the faintest smile lines; voluminous chin-to-shoulder-length wavy DARK CHOCOLATE-BROWN hair with soft side-swept bangs and full bouncy waves (NO grey, NO silver, NO white streaks anywhere, the whole head of hair is dark brown); a dusty-mauve V-neck knit cardigan with small buttons, dark grey slim trousers, brown low shoes; a SLIM, slender adult woman's figure (as slim as the other grandma in the style reference), clearly a grown woman, never a girl or teenager",
-  "portrait": "polish/forge/grandma_st_v3/refs/portrait.png",
-  "style_ref": "polish/forge/_pipeline_chibi_runs/grandma_st_v4/kb_style.png",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/grandma_st.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_grandma_kb.png",
   "style_ref_note": "is the approved chibi sprite of the OTHER grandmother (Grandma KB): draw Grandma St in EXACTLY this drawing style and with this SLIM, youthful build and proportions (same head size, same slim adult body, same face rendering and eye size); do NOT copy her face, hair or clothes: Grandma St's face, hair and clothes come ONLY from her portrait (Reference 3) and the identity facts.",
   "sp_kind": "rush",
   "sp_strike": [
