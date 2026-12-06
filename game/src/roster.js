@@ -58,7 +58,7 @@ export const VINES = {
 };
 
 // Inna (FGDF-33): a yoga mat pushed along the floor UNROLLS toward the rival (the rolling front is the hit, the jump rule), carries them
-// to the wall upside down (flip = seconds upside down after the last hit), then rolls back up to her and vanishes; she holds a tree pose.
+// to the wall, rolling the rival in a full 360 so they finish upright, then rolls back up to her and vanishes; she holds a tree pose.
 export const MATS = {
   yoga: { sheet: "fx/inna_mat", dmg: 16, kb: 760, up: 640, stun: 0.9, startup: 0.6, recover: 0.5, spawnX: 80, y: 36, r: 44, fps: 14, rest: 0.3, backSpeed: 1100, flip: 1.1,
     colors: ["#170018", "#822398", "#c372dc"], boom: ["#c372dc", "#822398", "#ffffff", "#7fe0d0"], pop: "FLIP!", popColor: "#9a62e0" },

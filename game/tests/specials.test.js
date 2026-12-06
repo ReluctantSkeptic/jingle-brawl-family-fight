@@ -196,6 +196,14 @@ for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "CLANG!"],
   });
 }
 
+test("Ally B's Sold-Sign Slide: exactly one SOLD! callout, and it is the only word on the hit", () => {
+  const { g, a, b } = duel("ally_b", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); const seen = [];
+  for (let i = 0; i < 600; i++) { g.step(T); for (const p of g.pops) if (!seen.includes(p)) seen.push(p); }
+  assert.deepEqual(seen.map((p) => p.text), ["SOLD!"], "exactly one SOLD!, no POW/BONK beside it");
+  assert.equal(100 - b.hp, 16);
+});
+
 for (const id of ["esty", "ally_b"]) test(`${BY_ID[id].name}'s slide: loop 3-5, then the one-knee landing (6) and standing up (7) across the recovery`, () => {
   const Y = BY_ID[id].rush; assert.equal(Y.hover, 0, "on the floor");
   if (id === "ally_b") for (const k of ["startup", "recover", "hover", "spinFps", "pushBack", "hitY", "trail"]) assert.equal(Y[k], BY_ID.esty.rush[k], `Esty's slide (${k})`);
@@ -327,24 +335,25 @@ test("Gracie's volleyball is jump-only: a jumper is cleared", () => {
   assert.ok(jumped); assert.equal(b.hp, 100);
 });
 
-// Inna (FGDF-33): the yoga mat unrolls along the floor, flips the rival upside down and carries them to the wall, rolls back up, she holds a tree pose
-test("Inna's Yoga Mat Flip: unrolls low at the shared speed, carries the rival upside down to the wall, 16 total, then rolls back up and vanishes", () => {
+// Inna (FGDF-33 / t159u): the yoga mat unrolls along the floor, rolls the rival a full 360 as it carries them to the wall (they finish upright), rolls back up, she holds a tree pose
+test("Inna's Yoga Mat Flip: unrolls low at the shared speed, rolls the rival a full 360 (they finish upright), 16 total, then rolls back up and vanishes", () => {
   const M = BY_ID.inna.mat; assert.equal(BY_ID.inna.specialFx, "mat"); assert.equal(M.dmg, 16);
   const { g, a, b } = duel("inna", "remi", [400, 1300]);
-  a.meter = 100; g.attack("a", "sp", 1); let mat = null, xs = [], flipped = false, back = false, pose = false, flipAfter = false, wasHit = false;
+  a.meter = 100; g.attack("a", "sp", 1); let mat = null, xs = [], back = false, pose = false, aMin = 9, aMax = 0, inverted = false;
   for (let i = 0; i < 900; i++) { g.step(T); mat ||= g.ents.find((e) => e.kind === "mat" && e.owner === a);
-    if (mat && mat.t < mat.life) { if (mat.phase === "out" && !mat.carry) xs.push(mat.x); if (mat.carry) flipped ||= b.flipT > 0; back ||= mat.phase === "back"; pose ||= a.matE === mat && a.spLock; }
-    if (b.hp === 84 && !wasHit) { wasHit = true; flipAfter = b.flipT > 0.5; } }
+    if (mat && mat.t < mat.life) { if (mat.phase === "out" && !mat.carry) xs.push(mat.x); back ||= mat.phase === "back"; pose ||= a.matE === mat && a.spLock;
+      if (mat.carry) { const a0 = b.rollA || 0; aMin = Math.min(aMin, a0); aMax = Math.max(aMax, a0); inverted ||= Math.abs(a0 - Math.PI) < 1.2; } } }
   assert.ok(mat, "the mat is out"); const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
-  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - b.x < 260, "carried to the wall"); assert.ok(flipped && flipAfter, "upside down through the carry and the knockdown");
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - b.x < 260, "carried to the wall");
+  assert.ok(inverted && aMax > 2, `a full 360 mid-carry (min ${aMin.toFixed(2)}, max ${aMax.toFixed(2)})`);
+  assert.ok(!b.rolling && !(b.rollA), "upright after the full rotation");
   assert.ok(back, "rolls back up"); assert.ok(pose, "Inna holds her pose while it is out"); assert.equal(a.matE, null); assert.ok(mat.t >= mat.life, "gone");
-  assert.ok(g.pops.length >= 0);
 });
 test("Inna's mat is jump-only: a jumper clears the unrolling front and the mat goes on to the edge", () => {
   const { g, a, b } = duel("inna", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1); let jumped = false, far = 0;
   for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); const m = g.ents.find((e) => e.kind === "mat"); if (m) far = Math.max(far, m.x); }
-  assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.flipT || 0, 0); assert.ok(far > RIGHT - 10, "unrolled to the edge");
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.ok(!(b.rollA) && !b.rolling); assert.ok(far > RIGHT - 10, "unrolled to the edge");
 });
 test("Inna's mat lets go and rolls back when Inna is hit", () => {
   const { g, a, b } = duel("inna", "remi", [400, 1300]);

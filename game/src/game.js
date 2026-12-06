@@ -266,7 +266,7 @@ export class Game {
       if (combo.n >= 3) this.shake = Math.max(this.shake, 5 + combo.n);
     }
     if (capped) this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: 0.3, big: true, dir: direction || 1, cover: (at?.cover || 0) + 20 });
-    if (heavy || dmg >= 9) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
+    if ((heavy || dmg >= 9) && !at?.noPop) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
     this.sfx.hit(heavy || dmg >= 9, dmg);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
     if (target.hp <= 0) {
@@ -347,6 +347,14 @@ export class Game {
   recovering(f) { return !!f.spLock && f.spPoseT > 0; }
   vineOf(char) { const p = BY_ID[char]; return p?.specialFx === "vine" ? p.vine : null; }
   matOf(char) { const p = BY_ID[char]; return p?.specialFx === "mat" ? p.mat : null; }
+  // Inna (FGDF-33 / t159u): the rival is rolled a full turn (2π) in the direction of the mat; they always finish upright.
+  startRoll(o, dir) { o.rollDir = dir; o.rolling = true; o.rollHeld = true; o.rollA = o.rollA || 0; }
+  advanceRoll(o, dt, tLeft) {
+    const TAU = Math.PI * 2, remain = TAU - (o.rollA || 0);
+    if (!o.rolling || remain <= 1e-6) { o.rollA = 0; o.rolling = o.rollHeld = false; return; }
+    o.rollA += tLeft > 0.02 ? remain * (dt / tLeft) : Math.min(remain, dt * TAU / 0.45);
+    if (o.rollA >= TAU - 1e-6) { o.rollA = 0; o.rolling = o.rollHeld = false; }
+  }
   rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
   specialHit(char) {   // the damage a special deals when it connects
     const p = BY_ID[char], id = p?.specialFx || char;
@@ -380,7 +388,7 @@ export class Game {
     o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
     const at = { x: o.x - dir * 36, y: hit.y };
     if ((x + dir * gap - wall) * dir >= 0) {   // pinned at the wall: the last hit, with the knockdown
-      this.hurt(o, Math.max(1, hit.dmg - c.dealt), dir * hit.kb, hit.up, hit.stun, hit.f, true, at); hit.final?.(at); return true;
+      this.hurt(o, Math.max(1, hit.dmg - c.dealt), dir * hit.kb, hit.up, hit.stun, hit.f, true, { ...at, noPop: hit.noPop }); hit.final?.(at); return true;
     }
     if ((c.pulseT -= dt) <= 0) {
       c.pulseT = S.pulse;
@@ -503,9 +511,10 @@ export class Game {
 
   // Inna's yoga mat (FGDF-33, t153u): she pushes a rolled-up yoga mat and it UNROLLS along the floor toward the rival at the shared
   // speed to the arena edge (the jump rule: only the rolling front hits, a rival in the air is missed; the flat mat behind it is harmless).
-  // A grounded rival is carried on the front to the wall (pulses, the last hit + knockdown) and flipped UPSIDE DOWN (flipT) through the
-  // carry and the knockdown. Inna holds a yoga tree pose while it is out; then the mat rolls back up to her and vanishes in a sparkle.
-  // Inna hit or KO'd: the mat lets the rival go and rolls straight back.
+  // A grounded rival is carried on the front to the wall (pulses, the last hit + knockdown) and ROLLED in a full 360 (rollA) as the mat
+  // turns them: the spin is paced to finish exactly at the wall so they land upright. If the carry is short or Inna lets go mid-roll,
+  // the last of the spin finishes on its own (~0.45 s). Inna holds a yoga tree pose while it is out; then the mat rolls back up and vanishes.
+  // Inna hit or KO'd: the mat lets the rival go and rolls straight back (the rival finishes their spin upright).
   spawnMat(f, m, target = this.nearestEnemy(f)) {
     const S = SPECIAL_RULE, dir = this.sideOf(f, target), x0 = clamp(f.x + dir * m.spawnX, LEFT - 40, RIGHT + 40), half = m.r * 0.7 + 48;
     f.face = dir;
@@ -517,21 +526,21 @@ export class Game {
       update: (e, dt) => {
         e.pt += dt; e.vx = 0; e.vy = 0;
         f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
-        if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
+        if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
         if (e.phase === "out") {
           const hit = { f, dmg: m.dmg, kb: m.kb, up: m.up, stun: m.stun, y: GROUND - 70,
             pulse: (at) => { this.parts.push({ type: "pburst", x: at.x + rand(-16, 16), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
-            final: (at) => { const o = e.carry.o; o.flipT = m.flip; this.boom(at.x, at.y, cols);
+            final: (at) => { const o = e.carry.o; this.advanceRoll(o, 1, 0); this.boom(at.x, at.y, cols);   // snap any leftover of the 360 so they land upright
               this.pops.push({ text: m.pop || "FLIP!", x: at.x, y: at.y - 140, t: 0, color: m.popColor || "#9a62e0", big: true }); } };
           if (e.carry) {
-            const o = e.carry.o; o.flipT = Math.max(o.flipT || 0, 0.3);
-            const nx = e.x + dir * S.speed * dt;
-            if (this.ruleCarry(e.carry, nx, dir, half, dt, hit)) toRest(e); else e.x = nx;
+            const o = e.carry.o, nx = e.x + dir * S.speed * dt;
+            this.advanceRoll(o, dt, Math.abs((dir > 0 ? RIGHT : LEFT) - (nx + dir * half)) / S.speed);
+            if (this.ruleCarry(e.carry, nx, dir, half, dt, hit)) { o.rollHeld = false; toRest(e); } else e.x = nx;
             return;
           }
           const nx = e.x + dir * S.speed * dt, o = this.ruleVictim(f, e.x, nx, half, dir);
           if (o && o.inv > 0 && e.hold < S.holdMax) { e.hold += dt; return; }   // waits on an invulnerable rival
-          if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; o.flipT = 0.3; if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) toRest(e); return; }
+          if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; this.startRoll(o, dir); if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) { o.rollHeld = false; toRest(e); } return; }
           e.x = nx;
           if ((e.x - this.ruleEnd(dir)) * dir >= 0) toRest(e);
           return;
@@ -607,7 +616,7 @@ export class Game {
     };
     const cols = p.burst || ["#fff", "#ffd23f"];
     const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
-    const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118),
+    const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118), noPop: !!p.pop,   // Ally B (FGDF-37 / t159u): SOLD! is the only callout; no generic POW beside it
       pulse: (at) => { crumbs(at, 5); this.parts.push({ type: "pburst", x: at.x + rand(-20, 20), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
       final: (at) => {
         crumbs(at, 16);
@@ -706,7 +715,9 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt);
+      if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
+      f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.meter < 100) f.spCue = false;
       else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
@@ -1056,7 +1067,8 @@ export class Game {
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     if (f.squashT > 0) { const s = f.squashT / 0.4; c.scale(1 + 0.3 * s, 1 - 0.32 * s); }   // BOINK squash
-    if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }   // Inna's mat: upside down (head on the floor line)
+    if (f.rollA) { const h = bodyExtent(at).h; c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat: a full 360 as they are rolled, ending upright
+    else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
