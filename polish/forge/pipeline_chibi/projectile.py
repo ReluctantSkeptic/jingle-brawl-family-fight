@@ -70,11 +70,29 @@ It flies LOW through the air toward the RIGHT, seen from the side, wobbling like
 In every frame: one big white shine highlight at its top left, and two or three small paint droplets of its colours trailing to the LEFT behind it.
 The same object, about the same size and same position in every cell; it fills about 55% of each cell's width, centred, with empty space around it.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+CRITTER = """Art direction for one game sprite sheet image: a small walking creature for a 2D pixel-art fighting game.
+Request aspect 2:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who builds it, in the final style: match its pixel size and outline weight exactly.
+Draw 8 frames in 2 rows x 4 columns (read left to right, top row first) of ONE creature: {obj}.
+It is seen from the side, facing and walking toward the RIGHT, standing on the bottom of the cell. The same creature, same size and same position in every cell; it fills about 45% of each cell's width and about 80% of its height.
+Frames 0-3: a waddling walk cycle (frame 0 the front feet forward, frame 1 the body bobbing up, frame 2 the back feet forward, frame 3 the body bobbing up again), its fuse spark flickering.
+Frames 4-7: about to explode: it stops and puffs up a little (a little wider), the fuse spark big and bright; frames 5 and 7 flash almost all WHITE (the whole creature pale white with only the outline and face dark), frames 4 and 6 in its normal colours with a worried wide-eyed face.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+MIC = """Art direction for one game sprite sheet image: a flying stage microphone on its cord, for a 2D pixel-art fighting game.
+Request aspect 1:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who throws it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+It flies LOW toward the RIGHT, seen from the side, head first: the round mesh ball head in FRONT (on the right), the black handle behind it, and a short piece of its black cord coming out of the handle's end and leaving the cell at the LEFT edge at mid-height.
+It wobbles a little from frame to frame (frames 0-3 loop): frame 0 level, frame 1 tilted slightly up, frame 2 level, frame 3 tilted slightly down; a tiny white shine on the mesh head in every frame.
+The same object, same size and same position in every cell; it fills about 60% of each cell's width, with empty space above and below.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
 def gen(i, d, obj, kind="fly"):
     d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
     g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
     bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
-    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else MAT if kind == "mat" else BUBBLE if kind == "bubble" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
+    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else MAT if kind == "mat" else BUBBLE if kind == "bubble" else CRITTER if kind == "critter" else MIC if kind == "mic" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
     subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
     print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
 def key(im):
@@ -124,7 +142,7 @@ def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mi
 if __name__ == "__main__":
     a = sys.argv
     if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
-        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "mat" if "--mat" in a else "bubble" if "--bubble" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine", "--ball", "--mat", "--bubble")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
+        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "mat" if "--mat" in a else "bubble" if "--bubble" in a else "critter" if "--critter" in a else "mic" if "--mic" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine", "--ball", "--mat", "--bubble", "--critter", "--mic")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
         obj = " ".join(rest); obj = Path(obj[1:]).read_text(encoding="utf-8-sig").strip() if obj.startswith("@") else obj
         gen(a[2], a[3], obj, kind)
     else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52, tuple(map(int, a[a.index("--grid") + 1].split("x"))) if "--grid" in a else (2, 2),

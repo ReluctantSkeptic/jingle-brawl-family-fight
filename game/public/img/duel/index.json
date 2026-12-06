@@ -611,7 +611,7 @@
       "hp": 2.451,
       "lk": 2.171,
       "hk": 1.762,
-      "sp": 1.784,
+      "sp": 1.936,
       "_old": {
         "lp": 107,
         "hp": 125,
@@ -812,6 +812,7 @@
   },
   "sp_rows": [
     "abby",
+    "ares",
     "em",
     "esther",
     "esty",
@@ -846,6 +847,9 @@
     ],
     "slavic": [
       "fx/slavic_golf"
+    ],
+    "ares": [
+      "fx/ares_buddy"
     ]
   }
 }

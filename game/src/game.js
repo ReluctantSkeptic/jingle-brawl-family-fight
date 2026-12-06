@@ -324,6 +324,13 @@ export class Game {
     const dur = proj?.startup ?? SPECIAL_CAST;
     f.cast = { f, char: f.char, name: f.name, t: 0, dur, target: this.nearestEnemy(f) };
     this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, dur + 0.05); f.vx = 0;
+    if (proj?.build) {   // Ares (FGDF-36): the block buddy is built in front of him during the wind-up, one block per step (bottom, middle, top)
+      const dir = this.sideOf(f, f.cast.target), B = proj.build;
+      this.spawn({ kind: "build", team: f.team, owner: f, proj, sheet: proj.sheet, x: clamp(f.x + dir * proj.spawnX, LEFT - 40, RIGHT + 40), y: GROUND - proj.y, face: dir, vx: 0, vy: 0, life: dur, dmg: 0, n: 0,
+        update: (e) => { const n = Math.min(B.steps.length, 1 + Math.floor(B.steps.length * e.t / e.life));
+          if (n !== e.n) { e.n = n;
+            for (let i = 0; i < 7; i++) this.parts.push({ type: "crumb", x: e.x + rand(-30, 30), y: GROUND - 20 - n * 28, vx: rand(-260, 260), vy: rand(-420, -120), t: 0, life: rand(0.3, 0.6), r: rand(5, 8), c: proj.boom[i % proj.boom.length] }); } } });
+    }
     this.sfx.jingle();
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
@@ -411,15 +418,21 @@ export class Game {
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
+        if (p.explode) {   // Ares's block buddy: KA-BOOM at the wall
+          for (let k = 0; k < 2; k++) this.boom(e.x + rand(-20, 20), e.y - 30 - k * 40, p.boom);
+          for (let k = 0; k < 4; k++) this.after(k * 0.05, () => this.parts.push({ type: "pburst", x: e.x + rand(-40, 40), y: e.y - rand(0, 90), t: 0, life: 0.18, big: true, dir: e.face, cover: 0 }));
+          for (let k = 0; k < 3; k++) this.parts.push({ type: "smoke", x: e.x + rand(-40, 40), y: e.y - rand(0, 80), t: 0, life: 0.6 });
+          this.shake = Math.max(this.shake, 14); this.pops.push({ text: p.hitPop || "KA-BOOM!", x: clamp(e.x, LEFT + 220, RIGHT - 220), y: e.y - 260, t: 0, color: p.popColor || "#ff8a1f", big: true });
+        }
         if (p.paint && o) { o.paintT = p.paint.t; splat(o, 18); this.boom(e.x, e.y, p.paint.colors); }   // the big SPLAT at the wall: painted for p.paint.t s
         if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
           this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, k: e.k, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
           this.boom(e.x, e.y + 10, p.boom || ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
         }
       },
-      onEnd: (e) => this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }) }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
+      onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
   }
 
   // Faya's vine (FGDF-31): out low at the shared speed (jump-only: ruleVictim skips a rival in the air) to the arena edge; on a grounded
@@ -1132,12 +1145,18 @@ export class Game {
         else { c.fillStyle = cl[2]; c.beginPath(); c.arc(e.x, GROUND - e.proj.y * k, e.proj.r * k, 0, 7); c.fill(); }
         break;
       }
+      case "build": {   // Ares's block buddy being built: the full frame clipped from the feet up, one block more per step
+        const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char), s = at ? fighterScale(at) : FIGHT_SCALE, B = e.proj.build, fr = B.steps[Math.max(0, (e.n || 1) - 1)];
+        if (sh) { const top = (B.feet - fr * (B.feet - B.top) - sh.meta.pivot[1]) * s; c.save(); c.translate(Math.round(e.x), Math.round(e.y)); c.beginPath(); c.rect(-300, Math.round(top), 600, 600); c.clip(); drawFxFrame(c, sh, 0, e.face, s); c.restore(); }
+        break;
+      }
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
           if (sq) { c.translate(0, e.proj.y); c.scale(1 + 0.28 * sq, 1 - 0.32 * sq); c.translate(0, -e.proj.y); }
-          drawFxFrame(c, sh, Math.floor(e.t * (e.proj.fps || 12)), e.face, (at ? fighterScale(at) : FIGHT_SCALE) * (e.k || 1)); c.restore(); }
+          const P = e.proj, fi = P.walkN ? (e.carry ? P.walkN + Math.floor(e.t * 12) % P.fuseN : Math.floor(e.t * P.fps) % P.walkN) : Math.floor(e.t * (P.fps || 12));   // Ares's buddy: walk, then the fuse flashing on the carry
+          drawFxFrame(c, sh, fi, e.face, (at ? fighterScale(at) : FIGHT_SCALE) * (e.k || 1)); c.restore(); }
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }

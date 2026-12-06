@@ -375,3 +375,22 @@ test("Slavic's golf ball is jump-only even at full log size", () => {
   for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; kAtJump = g.ents.find((e) => e.kind === "projectile").k; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(kAtJump, 1, "full size when jumped"); assert.equal(b.hp, 100);
 });
+
+// Ares (FGDF-36): a block buddy built in three steps during the wind-up, then it waddles low across the yard, pushes the rival to the wall and explodes
+test("Ares's Block Buddy Boom: built in 3 steps, waddles low at the shared speed, carries the rival to the wall and explodes, 16 total", () => {
+  const P = BY_ID.ares.projectile; assert.equal(BY_ID.ares.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.equal(P.build.steps.length, 3);
+  const { g, a, b } = duel("ares", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); const steps = new Set(); let buddy = null, xs = [], boom = false, far = 0, built = null;
+  for (let i = 0; i < 600; i++) { g.step(T); const bl = g.ents.find((e) => e.kind === "build" && e.t < e.life); if (bl) { steps.add(bl.n); built = bl; }
+    buddy ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); boom ||= g.pops.some((p) => p.text === "KA-BOOM!"); far = Math.max(far, b.x);
+    if (buddy && buddy.t < buddy.life && !buddy.carry) { xs.push(buddy.x); assert.ok(GROUND - buddy.y < S.clear, "walks on the floor"); } }
+  assert.deepEqual([...steps].sort(), [1, 2, 3], "bottom, middle, top"); assert.ok(buddy, "it walks"); assert.ok(Math.abs(built.x - xs[0]) < 12, "walks off from where it was built");
+  const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - far < 40, "pushed to the wall"); assert.ok(boom, "KA-BOOM!");
+});
+test("Ares's block buddy is jump-only: a jumper is cleared", () => {
+  const { g, a, b } = duel("ares", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+  for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(b.hp, 100);
+});

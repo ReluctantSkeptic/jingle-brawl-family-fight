@@ -30,7 +30,22 @@
   "group": "kid",
   "who": "the boy Ares (about 7)",
   "facts": "a 7-year-old boy; spiky messy chestnut-brown hair; warm brown eyes; a light-grey short-sleeve t-shirt; charcoal-grey pants; dark shoes.",
-  "portrait": "polish/forge/ares_v1/refs/portrait.png"
+  "portrait": "polish/forge/ares_v1/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   4,
+   7
+  ],
+  "sp_poses": [
+   "GUARD",
+   "special: building magic: crouching, both hands held out low in front of him toward the RIGHT, palms down, fingers wiggling as if stacking invisible building blocks on the ground in front of him, tiny square pixel sparkles at his fingertips, an excited grin (nothing else drawn)",
+   "special: building magic: standing a little higher, both hands held out in front of him toward the RIGHT at waist height, palms down, as if placing an invisible block on a stack, tiny square pixel sparkles, tongue poking out in concentration (nothing else drawn)",
+   "special: building magic: on tiptoe, both hands held up in front of him toward the RIGHT at head height, palms down, as if placing the top block on a tall stack, tiny square pixel sparkles, a proud grin (nothing else drawn)",
+   "special: the command: pointing forward to the RIGHT with one arm fully stretched out, the other fist on his hip, shouting GO with an open mouth, a confident grin",
+   "special: bracing for the boom: crouched down, both hands pressed over his ears, eyes squeezed shut, a nervous excited grin",
+   "special: bracing for the boom again, crouched with both hands over his ears, one eye peeking open, giggling",
+   "special: celebrating: standing, both fists pumped up in the air, a huge happy grin"
+  ]
  },
  "alla_s": {
   "group": "adult",

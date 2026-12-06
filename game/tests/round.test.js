@@ -82,8 +82,8 @@ test("a charged move keeps its caster's fighter and a competing input keeps its 
   g.attack("b", "sp");
   b.char = "mars";
   assert.equal(a.meter, 100, "casting does not touch the other fighter's meter");
-  for (let i = 0; i < 40; i++) g.step(1 / 60);
-  assert.ok(g.ents.some(e => e.kind === "fruitcake"));
+  for (let i = 0; i < 50; i++) g.step(1 / 60);
+  assert.ok(g.ents.some(e => e.kind === "projectile" && e.proj.sheet === "fx/ares_buddy"), "the cast keeps Ares's own special (FGDF-36: his block buddy)");
 });
 
 test("only a late normal tap chains after recovery, and releasing the controller cancels it", () => {
@@ -174,7 +174,7 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   g.special(f); f.char = "mars"; f.name = "Mars";
   expect(fightAtlas("ares").img, "Ares"); // already decoded at the start
   for (let i = 0; i < 31; i++) g.step(1 / 60); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
-  for (let i = 0; i < 35; i++) g.step(1 / 60);
+  for (let i = 0; i < 60; i++) g.step(1 / 60); // the cast (incl. recovery) is over
   expect(fightAtlas("mars").img, "Mars");
 });
 

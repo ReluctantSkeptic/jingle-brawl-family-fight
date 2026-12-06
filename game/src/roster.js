@@ -69,6 +69,11 @@ export const PROJECTILES = {
   // grow.t s (y / r are the full size), then bowls the rival to the wall like Matt's log; a jump clears it even at full size (the jump rule)
   golf: { sheet: "fx/slavic_golf", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.7, recover: 0.6, spawnX: 90, y: 34, r: 56, fps: 14, breakAway: true,
     grow: { from: 0.22, t: 1.2 }, boom: ["#ffffff", "#d9dde6", "#e8364a", "#9aa3b0"], pop: "FORE!", popColor: "#2f9e44" },
+  // buddy (Ares, FGDF-36): a little orange BLOCK BUDDY (an original blocky critter with a fuse) built in front of him in three steps during
+  // the wind-up (build.steps = the visible share of its height, from the feet up; feet/top = its rows in the strip), then it waddles low at
+  // the shared speed, grabs the first grounded rival and pushes them to the wall hissing, fuse flashing (strip frames 4-7), and KA-BOOM
+  buddy: { sheet: "fx/ares_buddy", dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 0.75, recover: 0.6, spawnX: 110, y: 48, r: 46, fps: 12, walkN: 4, fuseN: 4,
+    build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#ff8a1f", "#ffd23f", "#ffffff", "#c8431a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
 };
@@ -99,7 +104,8 @@ export const CHARACTERS = {
   yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Naughty List Audit", desc: "Unrolls a mile-long naughty list. Every rival gets stamped NAUGHTY and zapped by holiday justice.", families: SHARED }),
   inna: C("inna", "Inna", { title: "Yoga Guru", special: "Yoga Mat Flip", desc: "Rolls out a yoga mat that unrolls across the yard, flips rivals upside down and carries them to the wall while she holds a perfect tree pose. Namaste!", specialFx: "mat", families: SHARED,
     mat: MATS.yoga }),
-  ares: C("ares", "Ares", { title: "Fruitcake Comet", special: "Fruitcake Comet", desc: "Calls down Great-Aunt's 1987 fruitcake from orbit. It is heavier than a planet and twice as chewy.", families: SHARED }),
+  ares: C("ares", "Ares", { title: "Block Builder", special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", families: SHARED,
+    projectile: PROJECTILES.buddy }),
   mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", families: SHARED,
     rush: RUSHES.thunder }),
 
