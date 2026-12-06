@@ -25,7 +25,7 @@ export const RUSHES = {
   // Em (FGDF-26): a cute ballerina twirl, a giant hand mixer in one hand and a big rolling pin in the other; flour and little cookies tumble off her
   pan: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 460, stun: 0.6, hover: 18, spinFps: 13, bursts: 4, pushBack: 240, maxT: 6,
     burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "FRESH BAKED!", popColor: "#ff7ae0", trail: "cookie" },
-  // Esty (FGDF-27): a glam slide with an oversized cartoon syringe out in front; sparkle burst, then a one-knee landing and stand-up
+  // Esty (FGDF-27): in cute pink scrubs, a glam slide with an extra-ginormous cartoon syringe out in front; sparkle burst, then a one-knee landing and stand-up
   // (sp row: 3-5 the slide loop, 6 the knee, 7 standing up)
   syringe: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
     burst: ["#ffffff", "#ff9ad5", "#ffd23f", "#c8f0ff"], pop: "FILLER UP!", popColor: "#ff9ad5", trail: "sparkle" },
@@ -141,7 +141,7 @@ export const CHARACTERS = {
     projectile: PROJECTILES.paint }),
   gracy: C("gracy", "Gracie", { title: "Cheer Captain", special: "Volleyball Spike Roll", desc: "Pops up a giant volleyball, jumps and SPIKES it into the floor, and it rolls across the yard bowling rivals over. Go team!", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.volleyball }),
-  esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Booster Shot Slide", desc: "Pulls out a giant cartoon syringe and glam-slides across the yard, syringe first, then strikes a pose on one knee.", specialFx: "rush", families: ["stasyuk"],
+  esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Booster Shot Slide", desc: "In her cute pink scrubs, pulls out an extra-ginormous cartoon syringe and glam-slides across the yard, syringe first, then strikes a pose on one knee.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.syringe }),
   roman: C("roman", "Roman", { title: "Coming Soon", special: "Laptop Hadouken", desc: "Pulls out a half-open laptop and hurls it across the yard like a fireball.", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.laptop }),

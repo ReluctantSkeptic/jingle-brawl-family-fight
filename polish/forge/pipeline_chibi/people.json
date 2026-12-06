@@ -118,7 +118,7 @@
  "esty": {
   "group": "kid",
   "who": "the girl Esty (about 11)",
-  "facts": "long brown hair in two braids, a beige belted trench coat, brown boots",
+  "facts": "EXACTLY the same girl as her own approved sprite (Reference 4): the same face, the same eyes, the same smile and skin tone, and the same hair: long dark chocolate-brown hair parted in the middle and worn in TWO long braids over her shoulders; NEW OUTFIT: really cute, feminine medical SCRUBS: a soft blush-pink short-sleeved V-neck scrub top with a tiny white heart on the chest pocket, matching blush-pink scrub pants, a little white-and-pink stethoscope around her neck, white sneakers",
   "portrait": "polish/forge/pipeline_chibi/kit/portraits/esty.png",
   "sp_kind": "rush",
   "sp_strike": [
@@ -127,15 +127,17 @@
   ],
   "sp_poses": [
    "GUARD",
-   "special: PROP appears with a tiny sparkle, held up proudly in her hands like a prize, a confident glam smile; still in her fighting stance",
-   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other holding the SYRINGE up beside her face, a wink, braids swinging, tiny sparkles",
-   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids and her trench coat flowing back behind her, little sparkles and speed streaks behind her; slide phase 1 of 3",
-   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids and her trench coat flowing back behind her, little sparkles and speed streaks behind her; slide phase 2 of 3: braids flowing higher, more sparkles trailing",
-   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids and her trench coat flowing back behind her, little sparkles and speed streaks behind her; slide phase 3 of 3 (the impact): the SYRINGE thrust furthest forward, a small sparkle-star burst at its blunt tip",
-   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the SYRINGE held upright beside her, a glam pose, braids settling",
-   "special: standing up from the knee: rising elegantly back toward her guard, the SYRINGE lowered at her side, a satisfied smile"
+   "special: the PROP appears with a tiny sparkle, held up proudly in both hands like a prize (it is HUGE, almost too big for her), a confident glam smile; still in her fighting stance",
+   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other hugging the EXTRA-GINORMOUS SYRINGE upright beside her, a wink, braids swinging, tiny sparkles",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 1 of 3",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 2 of 3: braids flowing higher, more sparkles trailing",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 3 of 3 (the impact): the SYRINGE thrust furthest forward, a big sparkly pink drop and a sparkle-star burst at its blunt tip",
+   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the EXTRA-GINORMOUS SYRINGE held upright beside her taller than her head, a glam pose, braids settling",
+   "special: standing up from the knee: rising elegantly back toward her guard, the giant SYRINGE resting on her shoulder, a satisfied smile"
   ],
-  "sp_prop": "an oversized cartoon doctor's SYRINGE (as long as her arm: a clear barrel with pink liquid and measuring marks, a white plunger, a short blunt cartoon tip; cute, not scary)"
+  "sp_prop": "an EXTRA-GINORMOUS, funny-looking cartoon doctor's SYRINGE about as long as she is tall: a fat clear barrel full of bubbly pink liquid with big measuring marks, a huge round cartoon plunger with a big white thumb ring, a short blunt rounded cartoon tip with one big sparkly pink drop on it; silly and cute, never scary",
+  "style_ref": "polish/forge/_pipeline_chibi_runs/esty_v2/own_style.png",
+  "style_ref_note": "is THIS character's own approved chibi sprite: copy her FACE and HAIR from it EXACTLY (the same face rendering, eye size and shape, smile, skin tone, hair colour, middle part and the two long braids, the same head-to-body proportions); change ONLY her clothes to the scrubs in the identity facts (no trench coat, no boots)."
  },
  "elizabeth": {
   "group": "kid",
