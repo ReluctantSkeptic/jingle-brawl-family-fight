@@ -271,7 +271,11 @@ export class Game {
       if (combo.n >= 3) this.shake = Math.max(this.shake, 5 + combo.n);
     }
     if (capped) this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: 0.3, big: true, dir: direction || 1, cover: (at?.cover || 0) + 20 });
-    if ((heavy || dmg >= 9) && !at?.noPop) { this.shake = Math.max(this.shake, heavy ? 14 : 8); this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color }); }
+    if (heavy || dmg >= 9) this.shake = Math.max(this.shake, heavy ? 14 : 8);
+    if ((heavy || dmg >= 9) && !at?.noPop) this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color });
+    // FGDF-42 impact juice (visual only, damage untouched): a big hit shakes the rival up/down/side to side with a mild wiggle; a knockdown
+    // or KO tumbles them (an exaggerated tilt through the air). Specials add the same wiggle every tick of the carry (ruleCarry).
+    if (heavy || finisher) this.juice(target, finisher ? 0.34 : 0.18, finisher ? 1.7 : 1.1, finisher || (heavy && !direction) ? Math.sign(kbx) || direction || 1 : 0);
     this.sfx.hit(heavy || dmg >= 9, dmg);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
     if (target.hp <= 0) {
@@ -283,6 +287,12 @@ export class Game {
     }
     if (this.spCtx && target === this.spCtx.target) this.spCtx.dealt += dealt;
     return true;
+  }
+
+  // FGDF-42: visual jitter on a struck fighter. t: seconds, amp: strength; tumble: +-1 sends them tilting back through the air for 0.7 s
+  juice(o, t, amp, tumble = 0) {
+    o.jitT = Math.max(o.jitT || 0, t); o.jitA = Math.max(o.jitA || 0, amp);
+    if (tumble && !o.rollA && !o.rolling) { o.tumbleT = 0.7; o.tumbleDir = tumble; }
   }
 
   bodyHit(o, x, y, r) {
@@ -392,13 +402,15 @@ export class Game {
     const wall = dir > 0 ? RIGHT : LEFT;
     o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
     const at = { x: o.x - dir * 36, y: hit.y };
+    this.juice(o, 0.1, 1);   // FGDF-42: shoved along, they jitter up/down/side to side
     if ((x + dir * gap - wall) * dir >= 0) {   // pinned at the wall: the last hit, with the knockdown
+      const stop = this.time + 0.1; o.hitStopUntil = Math.max(o.hitStopUntil, stop);   // FGDF-42: a short hitstop on the rival for the big one (the caster's recovery timing is untouched)
       this.hurt(o, Math.max(1, hit.dmg - c.dealt), dir * hit.kb, hit.up, hit.stun, hit.f, true, { ...at, noPop: hit.noPop }); hit.final?.(at); return true;
     }
     if ((c.pulseT -= dt) <= 0) {
       c.pulseT = S.pulse;
       const d = Math.min(Math.max(1, Math.round(hit.dmg * S.pulseShare)), Math.floor(hit.dmg * S.pulseCap) - c.dealt);
-      if (d > 0 && this.hurt(o, d, 0, 0, 0.45, hit.f, false, at)) { c.dealt += d; hit.pulse?.(at); }
+      if (d > 0 && this.hurt(o, d, 0, 0, 0.45, hit.f, false, at)) { c.dealt += d; hit.pulse?.(at); this.shake = Math.max(this.shake, 3); }
     }
     return false;
   }
@@ -609,9 +621,11 @@ export class Game {
     const o = m.carry ? null : this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
+    if (p.stride) { const k = Math.floor(m.t * p.spinFps / 2); if (k !== m.lastStep) { m.lastStep = k; this.dust(f.x - dir * 20 + dir * (k % 2 ? 24 : -8), GROUND - 6, -dir, 2); this.parts.push({ type: "puff", x: f.x - dir * 30, y: GROUND - 10, vx: -dir * rand(60, 160), vy: rand(-70, -20), nograv: true, t: 0, life: 0.35, s: 0.7 }); } }   // a footfall puff every stride
     if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
       const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
       if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
+      else if (p.trail === "cookie") { if (Math.random() < 0.6) this.parts.push({ type: "cookie", kind: (Math.random() * 3) | 0, x: f.x + rand(-40, 40), y: f.y - rand(60, 170), vx: -dir * rand(20, 120) + rand(-60, 60), vy: rand(-380, -120), spin: rand(-9, 9), rot: rand(0, 6), t: 0, life: 1.1 }); }   // Em (FGDF-26): little cookies tumble off her as she twirls
       else if (p.trail === "speed") { this.parts.push({ type: "streak", x: f.x - dir * rand(40, 90), y: f.y - rand(20, 200), dir, len: rand(90, 200), t: 0, life: 0.22 });
         if (Math.random() < 0.5) this.dust(f.x - dir * 30, GROUND - 6, -dir, 1); }
       else if (p.trail === "zap") this.parts.push({ type: "bolt", x1: x, y1: y, x2: x - dir * rand(40, 110), y2: y + rand(-50, 50), t: 0, life: 0.12 });
@@ -624,9 +638,9 @@ export class Game {
     const cols = p.burst || ["#fff", "#ffd23f"];
     const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
     const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118), noPop: !!(p.pop || p.startPop),   // FGDF-41 / Ally B: themed callout only, no generic POW beside it
-      pulse: (at) => { crumbs(at, 5); this.parts.push({ type: "pburst", x: at.x + rand(-20, 20), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
+      pulse: (at) => { crumbs(at, 5); this.parts.push({ type: "pburst", x: at.x + rand(-20, 20), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); if (p.steam && m.carry) m.carry.o.steamT = Math.max(m.carry.o.steamT || 0, 0.5); },
       final: (at) => {
-        crumbs(at, 16);
+        crumbs(at, 16); if (p.steam && m.carry) m.carry.o.steamT = 1.6;   // Vasily: the rival steams for a moment after the venik hit
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
         if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
       } };
@@ -722,7 +736,8 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt);
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); if (!f.jitT) f.jitA = 0;
+      if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
@@ -1074,6 +1089,16 @@ export class Game {
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     if (f.squashT > 0) { const s = f.squashT / 0.4; c.scale(1 + 0.3 * s, 1 - 0.32 * s); }   // BOINK squash
+    if (f.mode?.type === "rush" && f.mode.cfg.stride && !f.spPoseT) {   // Esther (FGDF-30 / t162u): exaggerated strides: every frame swaps the leading leg, with a big bounce and lean on each footfall
+      const ph = f.mode.t * f.mode.cfg.spinFps / 2, hop = Math.abs(Math.sin(Math.PI * ph)), h = bodyExtent(at).h;
+      c.translate(0, -hop * 26); c.translate(0, -h / 2); c.rotate(f.face * (0.06 + 0.05 * Math.sin(Math.PI * ph))); c.translate(0, h / 2);
+    }
+    if (f.jitT > 0 && !f.ko) {   // FGDF-42 jitter: up/down/side to side + a mild wiggle about the body middle
+      const A = f.jitA || 1, T = this.time, h = bodyExtent(at).h;
+      c.translate(Math.sin(T * 95) * 5 * A, Math.cos(T * 120) * 4 * A);
+      if (!f.rollA) { c.translate(0, -h / 2); c.rotate(Math.sin(T * 60) * 0.07 * A); c.translate(0, h / 2); }
+    }
+    if (f.tumbleT > 0 && !f.rollA && !f.flipT) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
     if (f.rollA) { const h = bodyExtent(at).h; c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat: a full 360 as they are rolled, ending upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
@@ -1082,6 +1107,25 @@ export class Game {
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
+  }
+
+  // Em's little cookies (FGDF-26, t163u): 0 chocolate chip, 1 pink-frosted sugar cookie with sprinkles, 2 gingerbread man; chunky outlined pixel art
+  drawCookie(c, x, y, kind, rot) {
+    c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(rot);
+    const R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(a, b, w, h); };
+    if (kind === 2) {   // gingerbread man
+      R("#3b1d0a", -9, -17, 18, 16); R("#3b1d0a", -22, -5, 44, 12); R("#3b1d0a", -17, 3, 14, 18); R("#3b1d0a", 3, 3, 14, 18); R("#3b1d0a", -9, -3, 18, 14);
+      R("#b5702f", -6, -14, 12, 10); R("#b5702f", -19, -2, 38, 6); R("#b5702f", -14, 4, 8, 14); R("#b5702f", 6, 4, 8, 14); R("#b5702f", -6, -2, 12, 10);
+      R("#ffffff", -4, -11, 3, 3); R("#ffffff", 2, -11, 3, 3); R("#ffffff", -3, -6, 6, 2); R("#ff5a7a", -2, 2, 4, 4); R("#ffffff", -19, 0, 4, 2); R("#ffffff", 15, 0, 4, 2); R("#ffffff", -14, 14, 6, 2); R("#ffffff", 8, 14, 6, 2);
+    } else {
+      c.fillStyle = "#4a2a14"; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
+      c.fillStyle = kind === 1 ? "#e8b878" : "#d9a15a"; c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fill();
+      if (kind === 1) { c.fillStyle = "#ff9ad5"; c.beginPath(); c.arc(0, -1, 11, 0, 7); c.fill(); c.fillStyle = "#ffc2e6"; c.beginPath(); c.arc(-3, -4, 5, 0, 7); c.fill();
+        for (const [a, b, col] of [[-6, -2, "#ffffff"], [3, -6, "#ffd23f"], [5, 3, "#7fe0d0"], [-3, 5, "#ffffff"], [-8, 4, "#ffd23f"]]) R(col, a, b, 3, 3); }
+      else { c.fillStyle = "#b9803e"; c.beginPath(); c.arc(4, 5, 8, 0, 7); c.fill();
+        for (const [a, b] of [[-7, -6], [2, -8], [6, 0], [-4, 2], [1, 7], [-10, 3]]) R("#3a1d0c", a, b, 5, 5); }
+    }
+    c.restore();
   }
 
   // Abby's paint (FGDF-34): the fighter's own frame redrawn off-screen and covered in chunky paint blobs and drips (source-atop, so only
@@ -1141,14 +1185,19 @@ export class Game {
         const V = e.proj, o = e.owner, d = e.face;
         if (V.inHand && (e.phase === "bonk" || e.phase === "fling")) break;   // Grandpa: the mic is back in his hand (his own sp frames)
         const sc = (() => { const at = fightAtlas(o.char); return at ? fighterScale(at) : FIGHT_SCALE; })();
-        const hx = o.x + d * (V.hand?.[0] ?? 70), hy = GROUND - (V.hand?.[1] ?? 92), tx = e.x - d * (V.tail != null ? V.tail * sc : 34), ty = e.y, len = Math.abs(tx - hx);
-        if (V.cord && len > 4 && (tx - hx) * d > 0) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
+        // FGDF-31 (t162u): ONE continuous line from her hand to the grabber at all times. The stem starts at the tip of the vine she holds in
+        // the sp frame in use (V.anchors: cell px from the pivot, per sp frame: lash 3, reel 4, bonk 5/6) and ends at the cell end of the head strip
+        // (V.tail, cell px), so there is no gap at either end in any phase, even when the head is almost back in her hand.
+        const fi = e.phase === "reel" ? 4 : e.phase === "bonk" ? (e.pt < V.bonkAt * 0.6 ? 5 : 6) : e.phase === "fling" ? 6 : 3, an = V.anchors?.[fi];
+        const hx = an ? o.x + d * an[0] * sc : o.x + d * (V.hand?.[0] ?? 70), hy = an ? o.y + an[1] * sc : GROUND - (V.hand?.[1] ?? 92);
+        const tx = e.x - d * (V.tail != null ? V.tail * sc : 34), ty = e.y, len = Math.abs(tx - hx), fwd = V.anchors ? len > 1 : (tx - hx) * d > 0;
+        if (V.cord && len > 4 && fwd) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
           const n = Math.max(2, Math.round(len / 12)), sag = Math.min(34, len * 0.06), pts = [];
           for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4)) / 2) * 2]); }
           c.save(); c.lineCap = "round"; c.lineJoin = "round";
           for (const [w, col] of [[8, "#0b0b0e"], [4, "#34343c"], [1.5, "#5c5c66"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
           c.restore();
-        } else if (!V.cord && len > 4 && (tx - hx) * d > 0) {
+        } else if (!V.cord && len > 1 && fwd) {
           const n = Math.max(2, Math.round(len / 14)), pts = [];
           for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI)) / 2) * 2]); }
           c.save(); c.lineCap = "square"; c.lineJoin = "miter";
@@ -1220,6 +1269,9 @@ export class Game {
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }
       else if (p.type === "heart") { c.save(); c.globalAlpha = 1 - k; fx.heart(c, p.x, p.y, 2); c.restore(); }
+      else if (p.type === "cookie") { c.save(); c.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1; this.drawCookie(c, p.x, p.y, p.kind, p.rot + p.t * p.spin); c.restore(); }
+      else if (p.type === "steam") { c.save(); const r = p.r * (0.6 + k * 0.9); c.globalAlpha = (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8) * 0.8; c.fillStyle = "#ffffff"; c.strokeStyle = "#8fb8e0"; c.lineWidth = 5;
+        const x = Math.round((p.x + Math.sin(p.t * 6 + p.ph) * 10) / 4) * 4, y = Math.round((p.y - k * p.rise) / 4) * 4; c.beginPath(); c.arc(x, y, r, 0, 7); c.arc(x - r * 0.7, y + r * 0.3, r * 0.7, 0, 7); c.arc(x + r * 0.7, y + r * 0.3, r * 0.65, 0, 7); c.stroke(); c.fill(); c.restore(); }
       else if (p.type === "smoke") fx.smokePuff(c, p.x, p.y, 60 + k * 60, 1 - k);
       else if (p.type === "stamp") fx.stamp(c, p.x, p.y, 1.4 - Math.min(0.4, p.t * 3), Math.min(1, (1 - k) * 3));
       else if (p.type === "streak") { c.save(); c.globalAlpha = (1 - k) * 0.85; c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.dir * p.len * (1 - k * 0.5), p.y); c.stroke(); c.restore(); }
@@ -1227,7 +1279,9 @@ export class Game {
     }
     for (const p of this.pops) {
       const k = p.t / 0.9; const s = p.big ? 1.6 : p.small ? 0.6 : 1;
-      c.save(); c.translate(p.x, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
+      // long callouts (НАПАРИЛСЯ!, PERSONAL BEST!) stay inside the screen at either wall
+      c.save(); c.font = /[Ѐ-ӿ]/.test(p.text) ? "700 56px Nunito, sans-serif" : "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif";
+      const hw = c.measureText(p.text).width * s / 2 + 30, px = clamp(p.x, hw, W - hw); c.translate(px, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
       c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
       // Luckiest Guy is Latin-only; Nunito (already loaded) covers Cyrillic callouts like Vasily's НАПАРИЛСЯ! (FGDF-41 / t162u).
       c.font = /[Ѐ-ӿ]/.test(p.text) ? "700 56px Nunito, sans-serif" : "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif";

@@ -21,10 +21,10 @@ const PLACEHOLDER = "placeholder";
 // there is no per-special speed. y / hover: height above the floor (kept low so a normal jump clears it).
 export const RUSHES = {
   venik: { dmg: 16, startup: 0.5, recover: 0.45, kb: 700, up: 420, stun: 0.6, hover: 26, spinFps: 14, bursts: 4, pushBack: 260, maxT: 6,
-    burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"], pop: "НАПАРИЛСЯ!", popColor: "#cfe8ff" },
-  // Em (FGDF-26): a cute ballerina twirl, frying pan in one hand and rolling pin in the other; CLANG with flour and sparkles
+    burst: ["#2f7d2a", "#5cae38", "#9bd155", "#7a5430"], pop: "НАПАРИЛСЯ!", popColor: "#cfe8ff", steam: true },
+  // Em (FGDF-26): a cute ballerina twirl, a giant hand mixer in one hand and a big rolling pin in the other; flour and little cookies tumble off her
   pan: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 460, stun: 0.6, hover: 18, spinFps: 13, bursts: 4, pushBack: 240, maxT: 6,
-    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "FRESH BAKED!", popColor: "#ff7ae0", trail: "heart" },
+    burst: ["#ffffff", "#f6efe2", "#ffc8e6", "#ffd23f", "#c9cdd6"], pop: "FRESH BAKED!", popColor: "#ff7ae0", trail: "cookie" },
   // Esty (FGDF-27): a glam slide with an oversized cartoon syringe out in front; sparkle burst, then a one-knee landing and stand-up
   // (sp row: 3-5 the slide loop, 6 the knee, 7 standing up)
   syringe: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
@@ -41,7 +41,7 @@ export const RUSHES = {
     burst: ["#fff7a0", "#ffd23f", "#ffffff", "#8fe3ff"], pop: "ZAP!", popColor: "#ffd23f", trail: "zap" },
   // Esther (FGDF-30): a track-star speed-run tackle. A ~1 s cartoon feet-spin wind-up in one spot (sp 1-2 = the leg-blur wheel, with
   // dust and smoke puffs), then a sprint across with huge exaggerated strides (sp 3-6) and speed lines, tackling the rival along; 7 = skid stop
-  sprint: { dmg: 16, startup: 1.0, recover: 0.5, kb: 820, up: 520, stun: 0.7, hover: 0, spinFps: 12, bursts: 4, pushBack: 150, maxT: 6, hitY: 110,
+  sprint: { dmg: 16, startup: 1.0, recover: 0.5, kb: 820, up: 520, stun: 0.7, hover: 0, spinFps: 16, stride: true, bursts: 4, pushBack: 150, maxT: 6, hitY: 110,
     wind: [1, 2], windFps: 16, windDust: true, burst: ["#ffffff", "#d9d2c5", "#ff5a4e", "#b9ff3a"], pop: "PERSONAL BEST!", popColor: "#ff5a4e", trail: "speed" },
 };
 
@@ -49,7 +49,8 @@ export const RUSHES = {
 // her, she boinks them on the top of the head (slapstick, squash + stars) and they skid back ~4 fighter widths. The one special that
 // PULLS instead of carrying through (t149u). dmg = total (the wrap tick + the boink).
 export const VINES = {
-  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3, grabPop: "MINE!", pop: "JUST ONE MORE!", popColor: "#4f9a2a" },
+  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3, grabPop: "MINE!", pop: "JUST ONE MORE!", popColor: "#4f9a2a",
+    tail: 48, anchors: { 3: [95, -46], 4: [95, -76], 5: [31, -151], 6: [22, -111] } },   // FGDF-31: the stem runs from the vine tip in her hands (cell px from the pivot, per sp frame) to the head strip end
   // Grandpa St (FGDF-38): Faya's yank with a giant dynamic microphone thrown on its cord; the cable runs from his hand the whole time
   // (cord: black cable, no leaves; tail = the cable end of the strip in cell px; inHand: in the bonk and the skid the mic is the one drawn
   // in his own sp row, so the thrown one is hidden; sp row: 0-2 wind-up, 3 lash, 4 reel, 5-6 the bonk, 7 a crooner bow)
@@ -148,7 +149,7 @@ export const CHARACTERS = {
     vine: VINES.grab }),
   matt: C("matt", "Matt", { title: "Coming Soon", special: "Timber Tumble", desc: "Shoves a big rolling log across the yard that bowls rivals right off their feet.", specialFx: "projectile", families: ["kibitskiy"],
     projectile: PROJECTILES.log }),
-  em: C("em", "Em", { title: "Silent Sidekick", special: "Rolling Pin Pirouette", desc: "Twirls across the yard like a ballerina, frying pan in one hand and rolling pin in the other. CLANG!", specialFx: "rush", families: ["kibitskiy"],
+  em: C("em", "Em", { title: "Silent Sidekick", special: "Rolling Pin Pirouette", desc: "Twirls across the yard like a ballerina, a giant hand mixer in one hand and a big rolling pin in the other, and little cookies tumble off her. FRESH BAKED!", specialFx: "rush", families: ["kibitskiy"],
     rush: RUSHES.pan }),
   phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Squishy Dumpling Cartwheel", desc: "Cartwheels across the yard like a ballerina gymnast and squishes rivals with a giant pink dumpling toy.", specialFx: "rush", families: ["kibitskiy"],
     rush: RUSHES.dumpling }),

@@ -467,3 +467,49 @@ test("FGDF-41: every fighter's special shows its themed callout once, and no gen
     assert.deepEqual(surprise, [], `${id}: unexpected callouts ${surprise} (${texts})`);
   }
 });
+
+// FGDF-42 (t160u): impact juice on shoves and big hits: jitter, wiggle, hitstop, small shake, tumble; damage unchanged
+test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, the last hit has a short hitstop and a tumble; damage still 16", () => {
+  const { g, a, b } = duel("matt", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1);
+  let jit = 0, shake = 0, stop = false, tumble = false, minX = 1e9, maxX = -1e9;
+  for (let i = 0; i < 600; i++) {
+    g.step(T);
+    if (b.jitT > 0) jit++;
+    shake = Math.max(shake, g.shake); stop ||= g.time < b.hitStopUntil; tumble ||= b.tumbleT > 0;
+  }
+  assert.ok(jit > 20, `jitters while carried (${jit})`); assert.ok(shake >= 3, "small screen shake"); assert.ok(stop, "hitstop on the last hit"); assert.ok(tumble, "knockdown tumble");
+  assert.equal(100 - b.hp, 16, "damage unchanged");
+});
+test("FGDF-42: hitstop and jitter fade out (the rival is upright and still afterwards)", () => {
+  const { g, a, b } = duel("matt", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); for (let i = 0; i < 900; i++) g.step(T);
+  assert.equal(b.jitT, 0); assert.equal(b.tumbleT, 0); assert.ok(b.jitA === 0);
+});
+
+// t162u / t163u polish: Esther's strides, Faya's continuous vine, Vasily's steam, Em's cookies
+test("Esther's sprint (FGDF-30): exaggerated strides: a fast leg swap, a footfall puff every stride, speed lines", () => {
+  const R = BY_ID.esther.rush; assert.equal(R.stride, true); assert.ok(R.spinFps >= 14, "legs swap fast");
+  const { g, a, b } = duel("esther", "remi", [300, 1500]); a.meter = 100; g.attack("a", "sp", 1);
+  let steps = new Set(), puffs = 0, lastP = 0;
+  for (let i = 0; i < 420; i++) { g.step(T); if (a.mode?.cfg?.stride) { steps.add(a.mode.lastStep); puffs = Math.max(puffs, g.parts.filter((p) => p.type === "puff").length); } }
+  assert.ok(steps.size >= 8, `many strides (${steps.size})`); assert.ok(puffs >= 1, "footfall puffs"); void lastP; void b;
+});
+test("Faya's vine (FGDF-31): the stem is anchored on the vine in her hands for every sp frame it is drawn with, to the head strip end", () => {
+  const V = BY_ID.faya.vine; assert.ok(V.tail > 40, "tail = the cell end of the head strip");
+  for (const k of [3, 4, 5, 6]) { assert.ok(Array.isArray(V.anchors[k]), `anchor for sp frame ${k}`); }
+  assert.equal(BY_ID.grandpa_st.vine.anchors, undefined, "Grandpa keeps his own cord anchor");
+});
+test("Vasily's venik (FGDF-23): steam rises off the rival while carried and for a moment after; НАПАРИЛСЯ! once", () => {
+  assert.equal(BY_ID.vasily.rush.steam, true);
+  const { g, a, b } = duel("vasily", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let steam = 0, steamAfter = 0, hit = false;
+  for (let i = 0; i < 700; i++) { g.step(T); steam = Math.max(steam, g.parts.filter((p) => p.type === "steam").length); if (b.hp < 100) hit = true; if (hit && b.steamT > 0) steamAfter++; }
+  assert.ok(steam >= 6, `steam puffs (${steam})`); assert.ok(steamAfter > 10, "steams after the hit");
+});
+test("Em's pirouette (FGDF-26): little cookies of three kinds tumble off her (no hearts); damage still 16", () => {
+  const { g, a, b } = duel("em", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  const kinds = new Set(); let hearts = 0;
+  for (let i = 0; i < 400; i++) { g.step(T); for (const p of g.parts) { if (p.type === "cookie") kinds.add(p.kind); if (p.type === "heart") hearts++; } }
+  assert.deepEqual([...kinds].sort(), [0, 1, 2], "chocolate chip, pink-frosted sugar, gingerbread"); assert.equal(hearts, 0); assert.equal(100 - b.hp, 16);
+});
