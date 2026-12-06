@@ -82,7 +82,7 @@ export const PROJECTILES = {
   // the wind-up (build.steps = the visible share of its height, from the feet up; feet/top = its rows in the strip), then it waddles low at
   // the shared speed, grabs the first grounded rival and pushes them to the wall hissing, fuse flashing (strip frames 4-7), and KA-BOOM
   buddy: { sheet: "fx/ares_buddy", dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 0.75, recover: 0.6, spawnX: 110, y: 48, r: 46, fps: 12, walkN: 4, fuseN: 4,
-    build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#ff8a1f", "#ffd23f", "#ffffff", "#c8431a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
+    build: { steps: [0.35, 0.56, 1], feet: 95, top: 8 }, explode: true, boom: ["#5d9c3f", "#ffd23f", "#ffffff", "#3f6f2a", "#5a5a5a"], hitPop: "KA-BOOM!", popColor: "#ff8a1f" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
 };

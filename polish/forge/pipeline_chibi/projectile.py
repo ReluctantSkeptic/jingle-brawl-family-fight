@@ -77,7 +77,7 @@ Request aspect 2:1. Do not state pixel sizes.
 Draw 8 frames in 2 rows x 4 columns (read left to right, top row first) of ONE creature: {obj}.
 It is seen from the side, facing and walking toward the RIGHT, standing on the bottom of the cell. The same creature, same size and same position in every cell; it fills about 45% of each cell's width and about 80% of its height.
 Frames 0-3: a waddling walk cycle (frame 0 the front feet forward, frame 1 the body bobbing up, frame 2 the back feet forward, frame 3 the body bobbing up again), its fuse spark flickering.
-Frames 4-7: about to explode: it stops and puffs up a little (a little wider), the fuse spark big and bright; frames 5 and 7 flash almost all WHITE (the whole creature pale white with only the outline and face dark), frames 4 and 6 in its normal colours with a worried wide-eyed face.
+Frames 4-7: about to explode: it stops and puffs up a little (a little wider), the fuse spark big and bright; frames 5 and 7 flash almost all WHITE (the whole creature pale white with only the outline and face dark), frames 4 and 6 in its normal colours, the same dark creeper-style face as the walk (not a cartoon grin).
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
 MIC = """Art direction for one game sprite sheet image: a flying stage microphone on its cord, for a 2D pixel-art fighting game.
 Request aspect 1:1. Do not state pixel sizes.
