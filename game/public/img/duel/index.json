@@ -499,7 +499,7 @@
       "hp": 1.881,
       "lk": 1.222,
       "hk": 1.471,
-      "sp": 1.508,
+      "sp": 1.459,
       "_old": {
         "lp": 101,
         "hp": 111,
@@ -816,6 +816,7 @@
     "esty",
     "faya",
     "gracy",
+    "inna",
     "mars",
     "matt",
     "phoebe",
@@ -834,6 +835,9 @@
     ],
     "gracy": [
       "fx/gracy_volleyball"
+    ],
+    "inna": [
+      "fx/inna_mat"
     ]
   }
 }

@@ -18,7 +18,7 @@ function duel(caster, rival = "remi", xs = [600, 1300]) {
 }
 // the special in motion: its rule ent, or the caster mid-rush
 // (Faya's vine stays the mover while it reels, boinks and flings: only its outward run is a path)
-const mover = (g, a) => g.ents.find((e) => (e.rule || e.kind === "vine") && e.owner === a && e.t < e.life) || (a.mode?.rule ? a : null);
+const mover = (g, a) => g.ents.find((e) => (e.rule || e.kind === "vine" || e.kind === "mat") && e.owner === a && e.t < e.life) || (a.mode?.rule ? a : null);
 // cast and run until the special is spent (or `s` seconds); `each(i, m)` acts for the rival every tick
 function cast(g, a, b, { side = Math.sign(b.x - a.x) || 1, each = () => {}, s = 8 } = {}) {
   a.meter = 100; g.attack("a", "sp", side); assert.ok(a.cast, `${a.char} special starts`);
@@ -307,4 +307,31 @@ test("Gracie's volleyball is jump-only: a jumper is cleared", () => {
   a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
   for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(b.hp, 100);
+});
+
+// Inna (FGDF-33): the yoga mat unrolls along the floor, flips the rival upside down and carries them to the wall, rolls back up, she holds a tree pose
+test("Inna's Yoga Mat Flip: unrolls low at the shared speed, carries the rival upside down to the wall, 16 total, then rolls back up and vanishes", () => {
+  const M = BY_ID.inna.mat; assert.equal(BY_ID.inna.specialFx, "mat"); assert.equal(M.dmg, 16);
+  const { g, a, b } = duel("inna", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let mat = null, xs = [], flipped = false, back = false, pose = false, flipAfter = false, wasHit = false;
+  for (let i = 0; i < 900; i++) { g.step(T); mat ||= g.ents.find((e) => e.kind === "mat" && e.owner === a);
+    if (mat && mat.t < mat.life) { if (mat.phase === "out" && !mat.carry) xs.push(mat.x); if (mat.carry) flipped ||= b.flipT > 0; back ||= mat.phase === "back"; pose ||= a.matE === mat && a.spLock; }
+    if (b.hp === 84 && !wasHit) { wasHit = true; flipAfter = b.flipT > 0.5; } }
+  assert.ok(mat, "the mat is out"); const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - b.x < 260, "carried to the wall"); assert.ok(flipped && flipAfter, "upside down through the carry and the knockdown");
+  assert.ok(back, "rolls back up"); assert.ok(pose, "Inna holds her pose while it is out"); assert.equal(a.matE, null); assert.ok(mat.t >= mat.life, "gone");
+  assert.ok(g.pops.length >= 0);
+});
+test("Inna's mat is jump-only: a jumper clears the unrolling front and the mat goes on to the edge", () => {
+  const { g, a, b } = duel("inna", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false, far = 0;
+  for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); const m = g.ents.find((e) => e.kind === "mat"); if (m) far = Math.max(far, m.x); }
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.flipT || 0, 0); assert.ok(far > RIGHT - 10, "unrolled to the edge");
+});
+test("Inna's mat lets go and rolls back when Inna is hit", () => {
+  const { g, a, b } = duel("inna", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let m = null;
+  for (let i = 0; i < 400 && !(m && m.carry); i++) { g.step(T); m ||= g.ents.find((e) => e.kind === "mat"); }
+  assert.ok(m?.carry); a.stun = 0.5; g.step(T); assert.equal(m.phase, "back"); assert.equal(m.carry, null);
+  for (let i = 0; i < 200; i++) g.step(T); assert.equal(a.matE, null);
 });

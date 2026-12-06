@@ -44,24 +44,47 @@ Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). N
 BALL = """Art direction for one game sprite sheet image: a rolling ball projectile for a 2D pixel-art fighting game.
 Request aspect 2:1. Do not state pixel sizes.
 - Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
-- Reference 2 (own_guard.png) is the fighter who spikes it, in the final style: match its pixel size and outline weight exactly.
+- Reference 2 (own_guard.png) is the fighter who sends it, in the final style: match its pixel size and outline weight exactly.
 Draw 8 frames in 2 rows x 4 columns (read left to right, top row first) of ONE object: {obj}.
 It ROLLS along the ground toward the RIGHT, seen from the side: a perfect round ball, the same size in every frame.
 It rolls: from frame to frame the ball turns a further 45 degrees clockwise, so its curved panels and dark panel seams visibly rotate (frames 0-7 make one full turn, looping). Keep one small highlight at its top left in every frame (the light does not rotate).
 Frames 2, 3, 6, 7: two or three small white snow puffs kicked up behind it at the bottom left.
 It fills about 60% of each cell's width, centred low in the cell, with empty space around it.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+MAT = """Art direction for one game sprite sheet image: the rolling front of an unrolling yoga mat, for a 2D pixel-art fighting game.
+Request aspect 2:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who rolls it, in the final style: match its pixel size and outline weight exactly.
+Draw 8 frames in 2 rows x 4 columns (read left to right, top row first) of ONE object: {obj}.
+Seen exactly from the side, END-ON: the roll is a ROUND disc showing the SPIRAL of the rolled-up foam mat (three or four turns of the spiral, the mat's thickness visible as light and dark bands), the same size in every frame. It ROLLS along the ground toward the RIGHT.
+It rolls: from frame to frame the spiral turns a further 45 degrees clockwise, so the loose outer end of the mat and the spiral visibly rotate (frames 0-7 make one full turn, looping). Keep one small highlight at its top left in every frame (the light does not rotate).
+Frames 2, 3, 6, 7: two or three small white snow puffs kicked up at the bottom left.
+It fills about 55% of each cell's width, centred low in the cell, with empty space around it. Draw ONLY the round roll: no flat mat, no tail, no strap.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+BUBBLE = """Art direction for one game sprite sheet image: a paint-bubble projectile for a 2D pixel-art fighting game.
+Request aspect 1:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who flicks it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+It flies LOW through the air toward the RIGHT, seen from the side, wobbling like a big water balloon. Frame 0: round. Frame 1: squashed a little wider and flatter. Frame 2: round again, the swirl of colours turned a bit. Frame 3: stretched a little taller and narrower.
+In every frame: one big white shine highlight at its top left, and two or three small paint droplets of its colours trailing to the LEFT behind it.
+The same object, about the same size and same position in every cell; it fills about 55% of each cell's width, centred, with empty space around it.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
 def gen(i, d, obj, kind="fly"):
     d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
     g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
     bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
-    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
+    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else MAT if kind == "mat" else BUBBLE if kind == "bubble" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
     subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
     print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
 def key(im):
     a = np.asarray(im.convert("RGB")).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]
     mag = (r > 150) & (b > 150) & (g < 120) & (np.abs(r - b) < 90)
     al = ~ndi.binary_opening(mag, iterations=1) & ~mag; out = np.dstack([a.astype(np.uint8), (al * 255).astype(np.uint8)]); return Image.fromarray(out, "RGBA")
+def key_tight(im):
+    a = np.asarray(im.convert("RGB")).astype(int); d = np.sqrt(((a - [255, 0, 255]) ** 2).sum(-1))
+    soft = d < 130; lab, _ = ndi.label(soft); bg = soft & np.isin(lab, np.unique(lab[d < 45]))   # magenta-ish only where it is the background itself
+    return Image.fromarray(np.dstack([a.astype(np.uint8), ((~bg) * 255).astype(np.uint8)]), "RGBA")
 def outline(n, dark, cells=0):
     al = n[..., 3] > 0; edge = al & ~ndi.binary_erosion(al, structure=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool), border_value=0)
     L = 0.299 * n[..., 0] + 0.587 * n[..., 1] + 0.114 * n[..., 2]; r, b = n[..., 0].astype(int), n[..., 2].astype(int)
@@ -76,7 +99,7 @@ def outline(n, dark, cells=0):
             glow[sl] |= (L[sl] > 150) & (cols[sl] - k * cw < x0 + 1)
     n = n.copy(); n[edge & (L > 95) & ~glow, :3] = dark; return n
 def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mirror (keep e.g. a log's cut end on one side); minfrac: drop smaller bits
-    im = key(Image.open(Path(d) / "sheet_raw.png")); w, h = im.size; fr = []
+    im = (key_tight if "--tight" in sys.argv else key)(Image.open(Path(d) / "sheet_raw.png")); w, h = im.size; fr = []
     for r in range(RC[0]):
         for c in range(RC[1]):
             cell = im.crop((c * w // RC[1], r * h // RC[0], (c + 1) * w // RC[1], (r + 1) * h // RC[0])); a = np.asarray(cell)[..., 3] > 0
@@ -101,7 +124,7 @@ def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mi
 if __name__ == "__main__":
     a = sys.argv
     if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
-        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine", "--ball")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
+        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "mat" if "--mat" in a else "bubble" if "--bubble" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine", "--ball", "--mat", "--bubble")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
         obj = " ".join(rest); obj = Path(obj[1:]).read_text(encoding="utf-8-sig").strip() if obj.startswith("@") else obj
         gen(a[2], a[3], obj, kind)
     else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52, tuple(map(int, a[a.index("--grid") + 1].split("x"))) if "--grid" in a else (2, 2),

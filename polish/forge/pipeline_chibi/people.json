@@ -242,7 +242,23 @@
   "group": "adult",
   "who": "the woman Inna",
   "facts": "dark olive knit beanie, long wavy auburn hair, black crop top, black leggings, black-and-white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/inna.png"
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/inna.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   6
+  ],
+  "sp_prop": "YOGA MAT (a thick lavender-purple foam yoga mat rolled up into a tight cylinder about as long as her forearm, the spiral of the rolled mat visible at its end)",
+  "sp_poses": [
+   "GUARD",
+   "special: a rolled-up PROP appears with a tiny sparkle, held horizontally in both arms against her chest, a calm smile; still in her stance",
+   "special: kneeling down on one knee, setting the rolled-up PROP on the ground line in front of her front foot, both hands resting on top of the roll",
+   "special: release: still low on one knee, both arms pushed straight forward low along the ground toward the right, palms open, as if she just gave the roll a push; the PROP has LEFT her hands, draw NO prop in this pose",
+   "special: rising calmly: standing upright on both feet, palms pressed together in front of her chest (prayer hands), eyes closed, a serene smile, EMPTY hands (no prop)",
+   "special: YOGA TREE POSE: balanced on ONE straight leg on the ground line, the other knee bent out to the side with that foot pressed against the inner thigh of the standing leg, both arms raised straight above her head with the palms pressed together, eyes closed, a serene smile, EMPTY hands (no prop)",
+   "special: YOGA TREE POSE again (the same balance on one straight leg, the other foot against the inner thigh), breathing: the raised arms a tiny bit lower, palms still together above her head, a peaceful smile, two or three tiny sparkles around her, EMPTY hands (no prop)",
+   "special: finishing: standing on both feet on the ground line, a small calm bow with the palms pressed together at her chest (namaste), EMPTY hands (no prop)"
+  ]
  },
  "shiloh": {
   "group": "toddler",

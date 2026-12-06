@@ -48,6 +48,13 @@ export const VINES = {
   grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3 },
 };
 
+// Inna (FGDF-33): a yoga mat pushed along the floor UNROLLS toward the rival (the rolling front is the hit, the jump rule), carries them
+// to the wall upside down (flip = seconds upside down after the last hit), then rolls back up to her and vanishes; she holds a tree pose.
+export const MATS = {
+  yoga: { sheet: "fx/inna_mat", dmg: 16, kb: 760, up: 640, stun: 0.9, startup: 0.6, recover: 0.5, spawnX: 80, y: 36, r: 44, fps: 14, rest: 0.3, backSpeed: 1100, flip: 1.1,
+    colors: ["#170018", "#822398", "#c372dc"], boom: ["#c372dc", "#822398", "#ffffff", "#7fe0d0"], pop: "FLIP!", popColor: "#9a62e0" },
+};
+
 export const PROJECTILES = {
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true },
@@ -69,6 +76,7 @@ function C(id, name, opts) {
     projectile: opts.projectile || null,
     rush: opts.rush || null,
     vine: opts.vine || null,
+    mat: opts.mat || null,
     hobby: opts.hobby ?? null,
     families: opts.families,
     art: opts.art || FULL,
@@ -81,7 +89,8 @@ const SHARED = ["stasyuk", "kibitskiy"];
 // generic funny present toss until hobbies arrive.
 export const CHARACTERS = {
   yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Naughty List Audit", desc: "Unrolls a mile-long naughty list. Every rival gets stamped NAUGHTY and zapped by holiday justice.", families: SHARED }),
-  inna: C("inna", "Inna", { title: "Party Captain", special: "Beanie Bundle Bump", desc: "A giant cozy beanie drops over the nearest rivals and bunches them up like a holiday hug.", specialFx: "present", families: SHARED }),
+  inna: C("inna", "Inna", { title: "Yoga Guru", special: "Yoga Mat Flip", desc: "Rolls out a yoga mat that unrolls across the yard, flips rivals upside down and carries them to the wall while she holds a perfect tree pose. Namaste!", specialFx: "mat", families: SHARED,
+    mat: MATS.yoga }),
   ares: C("ares", "Ares", { title: "Fruitcake Comet", special: "Fruitcake Comet", desc: "Calls down Great-Aunt's 1987 fruitcake from orbit. It is heavier than a planet and twice as chewy.", families: SHARED }),
   mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", families: SHARED,
     rush: RUSHES.thunder }),
