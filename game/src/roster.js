@@ -33,9 +33,9 @@ export const RUSHES = {
   // (sp row: 3-5 the slide loop, 6 the one-knee landing with the sign planted, 7 standing up)
   forsale: { dmg: 16, startup: 0.5, recover: 0.6, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 12, bursts: 4, pushBack: 200, maxT: 6, hitY: 80,
     burst: ["#ffffff", "#e8203a", "#ffd23f", "#ff9ad5"], pop: "SOLD!", popColor: "#e8203a", trail: "sparkle" },
-  // Phoebe (FGDF-29): a graceful ballet/gymnastics cartwheel holding a giant pink squishy dumpling toy; SQUISH with a pink heart puff
-  dumpling: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 11, bursts: 4, pushBack: 220, maxT: 6, hitY: 100,
-    burst: ["#ffb3d9", "#ff7ac0", "#ffffff", "#ffd6ea"], pop: "SQUISH!", popColor: "#ff7ae0", trail: "heart" },
+  // Phoebe (FGDF-40): super cute gymnast cartwheels (no prop), twinkling gold/pink sparkles falling off her; a curtsy wind-up, a V-arms finish
+  cartwheel: { dmg: 16, startup: 0.5, recover: 0.5, kb: 700, up: 440, stun: 0.6, hover: 0, spinFps: 11, bursts: 4, pushBack: 220, maxT: 6, hitY: 100,
+    burst: ["#ffb3d9", "#ff7ac0", "#ffffff", "#ffe066", "#d9b8ff"], pop: "PERFECT 10!", popColor: "#ff7ae0", trail: "twinkle" },
   // Mars (FGDF-28): grows a lightning-bolt tail and spins in an electric hurricane kick; lightning burst at the contact
   thunder: { dmg: 16, startup: 0.5, recover: 0.45, kb: 760, up: 460, stun: 0.6, hover: 22, spinFps: 15, bursts: 4, pushBack: 250, maxT: 6,
     burst: ["#fff7a0", "#ffd23f", "#ffffff", "#8fe3ff"], pop: "ZAP!", popColor: "#ffd23f", trail: "zap" },
@@ -151,8 +151,8 @@ export const CHARACTERS = {
     projectile: PROJECTILES.log }),
   em: C("em", "Em", { title: "Silent Sidekick", special: "Rolling Pin Pirouette", desc: "Twirls across the yard like a ballerina, a giant hand mixer in one hand and a big rolling pin in the other, and little cookies tumble off her. FRESH BAKED!", specialFx: "rush", families: ["kibitskiy"],
     rush: RUSHES.pan }),
-  phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Squishy Dumpling Cartwheel", desc: "Cartwheels across the yard like a ballerina gymnast and squishes rivals with a giant pink dumpling toy.", specialFx: "rush", families: ["kibitskiy"],
-    rush: RUSHES.dumpling }),
+  phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Twinkle Toes Cartwheel", desc: "Cartwheels across the yard like a little gymnast, sparkles falling off her, and sticks the landing for a perfect 10.", specialFx: "rush", families: ["kibitskiy"],
+    rush: RUSHES.cartwheel }),
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Ho-Ho-Ho Belly Flop", desc: "Puts on the Santa hat, leaps to the rooftops and belly-flops down with a HO HO HO shockwave.", families: ["kibitskiy"] }),
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Cookie Cannon", desc: "A tin of still-warm cookies launches like cannonballs, then the tin itself bonks someone.", specialFx: "present", families: ["kibitskiy"] }),

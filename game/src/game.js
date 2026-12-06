@@ -25,7 +25,7 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // most pulseCap of it), and the last hit, when the rival is pinned at the wall, deals the rest with the knockdown. Total = the
 // special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
-// dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, dumpling 16). Balance comes later (t139u).
+// dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, grandpa: 20, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
@@ -624,7 +624,8 @@ export class Game {
     if (p.stride) { const k = Math.floor(m.t * p.spinFps / 2); if (k !== m.lastStep) { m.lastStep = k; this.dust(f.x - dir * 20 + dir * (k % 2 ? 24 : -8), GROUND - 6, -dir, 2); this.parts.push({ type: "puff", x: f.x - dir * 30, y: GROUND - 10, vx: -dir * rand(60, 160), vy: rand(-70, -20), nograv: true, t: 0, life: 0.35, s: 0.7 }); } }   // a footfall puff every stride
     if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
       const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
-      if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
+      if (p.trail === "twinkle") { for (let i = 0; i < 2; i++) this.parts.push({ type: "twinkle", x: f.x + rand(-70, 70), y: f.y - rand(20, 190), vx: -dir * rand(10, 70) + rand(-30, 30), vy: rand(-60, 40), g: 260, t: 0, life: rand(0.7, 1.1), r: rand(7, 13), ph: rand(0, 6), c: ["#ffe066", "#ff9ad5", "#ffffff", "#d9b8ff"][(Math.random() * 4) | 0] }); }   // Phoebe (FGDF-40): sparkles drift down off her cartwheels
+      else if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
       else if (p.trail === "cookie") { if (Math.random() < 0.6) this.parts.push({ type: "cookie", kind: (Math.random() * 3) | 0, x: f.x + rand(-40, 40), y: f.y - rand(60, 170), vx: -dir * rand(20, 120) + rand(-60, 60), vy: rand(-380, -120), spin: rand(-9, 9), rot: rand(0, 6), t: 0, life: 1.1 }); }   // Em (FGDF-26): little cookies tumble off her as she twirls
       else if (p.trail === "speed") { this.parts.push({ type: "streak", x: f.x - dir * rand(40, 90), y: f.y - rand(20, 200), dir, len: rand(90, 200), t: 0, life: 0.22 });
         if (Math.random() < 0.5) this.dust(f.x - dir * 30, GROUND - 6, -dir, 1); }
@@ -676,7 +677,7 @@ export class Game {
       else if ((this.hpLagHold[t] += dt) > 0.45) this.hpLag[t] = Math.max(hp, this.hpLag[t] - dt * 0.9);
     }
     if (this.dark) this.dark = Math.max(0, this.dark - dt);
-    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.nograv) { p.vx *= 1 - Math.min(1, dt * 4); p.vy *= 1 - Math.min(1, dt * 4); } else p.vy += 1600 * dt; } }
+    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.nograv) { p.vx *= 1 - Math.min(1, dt * 4); p.vy *= 1 - Math.min(1, dt * 4); } else p.vy += (p.g ?? 1600) * dt; } }
     this.parts = this.parts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
@@ -1268,6 +1269,9 @@ export class Game {
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }
+      else if (p.type === "twinkle") { const tw = 0.55 + 0.45 * Math.sin(p.t * 22 + p.ph), r = p.r * tw, x = Math.round(p.x / 4) * 4, y = Math.round(p.y / 4) * 4;   // a 4-point star that twinkles as it falls
+        c.save(); c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; c.fillStyle = p.c; c.strokeStyle = "#1a0b2e"; c.lineWidth = 3; c.beginPath();
+        c.moveTo(x, y - r * 1.6); c.lineTo(x + r * 0.35, y - r * 0.35); c.lineTo(x + r * 1.6, y); c.lineTo(x + r * 0.35, y + r * 0.35); c.lineTo(x, y + r * 1.6); c.lineTo(x - r * 0.35, y + r * 0.35); c.lineTo(x - r * 1.6, y); c.lineTo(x - r * 0.35, y - r * 0.35); c.closePath(); c.stroke(); c.fill(); c.restore(); }
       else if (p.type === "heart") { c.save(); c.globalAlpha = 1 - k; fx.heart(c, p.x, p.y, 2); c.restore(); }
       else if (p.type === "cookie") { c.save(); c.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1; this.drawCookie(c, p.x, p.y, p.kind, p.rot + p.t * p.spin); c.restore(); }
       else if (p.type === "steam") { c.save(); const r = p.r * (0.6 + k * 0.9); c.globalAlpha = (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8) * 0.8; c.fillStyle = "#ffffff"; c.strokeStyle = "#8fb8e0"; c.lineWidth = 5;

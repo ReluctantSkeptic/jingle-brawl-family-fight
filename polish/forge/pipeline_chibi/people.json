@@ -9,22 +9,27 @@
  "phoebe": {
   "group": "kid",
   "who": "the girl Phoebe (about 9), Em's younger sister",
-  "facts": "a 9-year-old girl with a pretty, cute, natural face exactly like her real photo: SMALL natural almond-shaped hazel-brown eyes (NOT big anime eyes; the same small eye size as her sister's sprite), soft round cheeks, a small nose and a wide friendly smile; long wavy light-brown hair with lighter sun-streaked ends, worn down past the shoulders with a small half-up ponytail tied with a bright pink SCRUNCHIE; a 1990s cool-kid outfit: an oversized light-wash DENIM JACKET with the sleeves pushed up, over a bright colorful tee (teal with a pink-and-yellow zigzag print), light-wash denim jeans with rolled cuffs, white high-top sneakers",
-  "portrait": "polish/forge/_pipeline_chibi_runs/phoebe_90s/photo/Phoebe2.png",
+  "facts": "a 7-year-old girl drawn to look EXACTLY like the girl in her photos: a sweet soft ROUND face with full rounded cheeks, a small chin, a small button nose, SMALL natural almond-shaped brown eyes with soft brows (NOT big anime eyes; the same small eye size as her sister's sprite), a gentle closed-lip or small toothy smile; LONG loose wavy hair worn DOWN past her shoulders, medium light-brown with lighter caramel-blonde sun-streaked lengths and ends, a soft middle part with wispy strands framing her face (NO ponytail, NO scrunchie, NO bangs); a 1990s cool-kid outfit: an oversized light-wash DENIM JACKET with the sleeves pushed up, over a bright colorful tee (teal with a pink-and-yellow zigzag print), light-wash denim jeans with rolled cuffs, white high-top sneakers",
+  "portrait": "polish/forge/_pipeline_chibi_runs/phoebe_v3/photo/refs3.png",
   "sp_kind": "rush",
   "sp_poses": [
    "GUARD",
-   "special: PROP appears in her front hand with a tiny sparkle and a squish (the toy squashed a little in her grip); still in fighting guard, a delighted smile",
-   "special: graceful ballet wind-up: up on tiptoe, one leg pointed out low behind her, the arm with the pink DUMPLING TOY raised gracefully over her head, the other arm extended out",
-   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 1 of 4: tipping sideways to the right, one hand reaching down to the ground, legs rising in a V",
-   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 2 of 4: upside down on one hand, legs straight up in a wide V with pointed toes, the other hand holding the dumpling toy out",
-   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 3 of 4: coming over, legs sweeping across in an arc, the dumpling toy swinging forward",
-   "special: GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine and ballet-like: pointed toes, straight legs spread in an elegant arc, long hair flowing, the giant pink squishy DUMPLING TOY held in ONE hand and squishing; cartwheel phase 4 of 4: landing on the first foot, body rising, the dumpling toy thrust forward to the RIGHT, squished flat",
-   "special: elegant landing: a ballet finish pose, both feet on the ground line, one arm raised gracefully, the DUMPLING TOY vanishing in a small pink puff of hearts"
+   "special: a cute curtsy: one foot crossed behind the other, both hands lifting the hem of her denim jacket a little, a sweet smile, two tiny pink sparkles beside her",
+   "special: graceful ballet wind-up: up on tiptoe, one leg pointed out low behind her, both arms raised in a pretty arc over her head, a happy smile, tiny sparkles",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 1 of 4: tipping sideways to the right, both hands reaching down toward the ground line, legs rising in a V",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 2 of 4: upside down on both hands on the ground line, legs straight up in a wide V with pointed toes, hair hanging down",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 3 of 4: coming over, one hand still on the ground line, legs sweeping across in an arc",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 4 of 4: landing on the first foot, body rising, arms sweeping up, sparkles trailing",
+   "special: elegant landing: a gymnast's finish pose, both feet together on the ground line, both arms raised up in a V, a big proud smile, a little burst of sparkles"
   ],
-  "sp_prop": "a giant pink squishy DUMPLING TOY (a soft squishy plush shaped like a big round dumpling with a pleated top, pastel pink, a cute little face, about as big as her head)",
+  "sp_prop": "a trail of little golden and pink twinkling SPARKLES",
   "style_ref": "polish/forge/_pipeline_chibi_runs/phoebe_90s/em_style.png",
-  "style_ref_note": "is the approved chibi sprite of her older SISTER Em: draw Phoebe in EXACTLY this drawing style (the same face rendering, the same SMALL eye size and eye shape, the same head-to-body proportions, outline and pixel shading) so the two sisters clearly belong together; Phoebe is a little younger and a little shorter. Do NOT copy Em's face, hair or clothes: Phoebe's face comes ONLY from her photo (Reference 3)."
+  "style_ref_note": "is the approved chibi sprite of her older SISTER Em: draw Phoebe in EXACTLY this drawing style (the same face rendering, the same SMALL eye size and eye shape, the same head-to-body proportions, outline and pixel shading) so the two sisters clearly belong together; Phoebe is a little younger and a little shorter. Do NOT copy Em's face, hair or clothes: Phoebe's face comes ONLY from her photo (Reference 3).",
+  "hair_ref": "polish/forge/_pipeline_chibi_runs/phoebe_v3/photo/studio.png",
+  "sp_strike": [
+   3,
+   6
+  ]
  },
  "ares": {
   "group": "kid",

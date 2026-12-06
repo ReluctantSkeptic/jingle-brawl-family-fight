@@ -186,7 +186,7 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
   }
 });
 
-for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "FRESH BAKED!"], ["esty", "Booster Shot Slide", "FILLER UP!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Squishy Dumpling Cartwheel", "SQUISH!"], ["esther", "Turbo Track Tackle", "PERSONAL BEST!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "FRESH BAKED!"], ["esty", "Booster Shot Slide", "FILLER UP!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Twinkle Toes Cartwheel", "PERFECT 10!"], ["esther", "Turbo Track Tackle", "PERSONAL BEST!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
   test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
     const R = BY_ID[id].rush;
     assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
@@ -423,6 +423,14 @@ test("Ares's block buddy is jump-only: a jumper is cleared", () => {
 });
 
 
+test("Phoebe's cartwheels (FGDF-40): twinkling sparkles fall off her (no dumpling hearts); jumpable; 16 dmg, PERFECT 10! once", () => {
+  const { g, a, b } = duel("phoebe", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let tw = 0, falling = 0, hearts = 0;
+  for (let i = 0; i < 400; i++) { g.step(T); for (const p of g.parts) { if (p.type === "twinkle") { tw++; if (p.vy > 0) falling++; } if (p.type === "heart") hearts++; } }
+  assert.ok(tw > 50 && falling > 20, `sparkles (${tw}, falling ${falling})`); assert.equal(hearts, 0); assert.equal(100 - b.hp, 16);
+  assert.equal(g.pops.filter((p) => p.text === "PERFECT 10!").length <= 1, true);
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
@@ -430,7 +438,7 @@ export const SPECIAL_CALLOUTS = {
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
-  em: "FRESH BAKED!", phoebe: "SQUISH!", remi: "EXTRA WHIP!", grandpa: "HO HO HO!",
+  em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "HO HO HO!",
   grandma_kb: "WARM COOKIES!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
   liliya: "RING-A-LING!",
 };
