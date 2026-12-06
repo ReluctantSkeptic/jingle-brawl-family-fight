@@ -200,7 +200,23 @@
   "group": "kid",
   "who": "the girl Abby (about 13)",
   "facts": "long straight brown hair, white t-shirt, light-blue jeans, white sneakers",
-  "portrait": "polish/forge/pipeline_chibi/kit/portraits/abby.png"
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/abby.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   7
+  ],
+  "sp_prop": "GIANT ARTIST'S PAINTBRUSH (as long as she is tall: a long wooden handle, a silver metal ferrule and a big fat bristle tip loaded with bright pink and blue paint)",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle, held upright in both hands like a staff, a drop of paint dripping from its bristle tip, an excited grin",
+   "special: batting stance like a baseball batter: the PROP held in both hands back over her rear shoulder like a bat, knees bent, eyes on a big round glossy PAINT BUBBLE (a wobbly ball of swirled bright pink, sky-blue and yellow paint, as big as her head) floating just in front of her at waist height",
+   "special: the SWING: the PROP swung around level in front of her at waist height like a baseball bat, the bristle tip flicking forward to the right with a splash of paint drops; the paint bubble has LEFT, draw NO bubble in this pose",
+   "special: follow-through: the PROP swung all the way around past her front shoulder, her body twisted toward the right, a few paint drops flying off the bristle tip",
+   "special: recovering: the PROP resting on her shoulder like a bat, a proud grin",
+   "special: artist flourish: holding the PROP up in one hand like a painter, the other hand on her hip, a few colourful paint splats on the ground at her feet",
+   "special: back toward guard: the PROP held down at her side in one hand, the other fist up, smiling"
+  ]
  },
  "slavic": {
   "group": "adult",

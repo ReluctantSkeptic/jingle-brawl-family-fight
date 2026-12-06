@@ -335,3 +335,23 @@ test("Inna's mat lets go and rolls back when Inna is hit", () => {
   assert.ok(m?.carry); a.stun = 0.5; g.step(T); assert.equal(m.phase, "back"); assert.equal(m.carry, null);
   for (let i = 0; i < 200; i++) g.step(T); assert.equal(a.matE, null);
 });
+
+// Abby (FGDF-34): a giant paintbrush swung like a bat flicks a paint bubble low across the yard; SPLAT, carry to the wall, painted ~1 s
+test("Abby's Paint Bubble Home Run: flies low at the shared speed, SPLATs the rival, carries them to the wall, 16 total, painted about a second", () => {
+  const P = BY_ID.abby.projectile; assert.equal(BY_ID.abby.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.paint);
+  const { g, a, b } = duel("abby", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let ball = null, xs = [], splat = false, paintedCarry = false, endT = null, paintEnd = 0;
+  for (let i = 0; i < 600; i++) { g.step(T); ball ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); splat ||= g.pops.some((p) => p.text === "SPLAT!");
+    if (ball && ball.t < ball.life) { if (!ball.carry) { xs.push(ball.x); assert.ok(GROUND - ball.y < S.clear, "flies low"); } else paintedCarry ||= b.paintT > 0.5; }
+    if (b.hp === 84 && endT === null) { endT = i; paintEnd = b.paintT; } }
+  const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
+  assert.equal(100 - b.hp, 16); assert.ok(RIGHT - b.x < 260, "carried to the wall"); assert.ok(splat, "SPLAT!"); assert.ok(paintedCarry, "painted through the carry");
+  assert.ok(Math.abs(paintEnd - P.paint.t) < 0.05 && P.paint.t >= 0.8 && P.paint.t <= 1.3, "painted ~1 s after the last hit");
+  assert.equal(b.paintT, 0, "the paint wears off");
+});
+test("Abby's paint bubble is jump-only: a jumper is cleared and stays clean", () => {
+  const { g, a, b } = duel("abby", "remi", [400, 1300]);
+  a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+  for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.ok(!(b.paintT > 0));
+});

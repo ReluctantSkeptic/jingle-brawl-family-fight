@@ -395,18 +395,22 @@ export class Game {
         if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, half, dt, hit)) e.life = 0; return; }   // pushing the rival along
         const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, half, dir);
         if (o && o.inv > 0 && e.hold < S.holdMax) { e.vx = 0; e.hold += dt; return; }   // waits on an invulnerable rival
-        if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) e.life = 0; return; }
+        if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; look.onCatch?.(e, o); if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) e.life = 0; return; }
         if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
       } }));
   }
   spawnProjectile(f, p, target = this.nearestEnemy(f)) {
     const dir = this.sideOf(f, target); f.face = dir;
     if (p.pop) this.pops.push({ text: p.pop, x: f.x + dir * 60, y: f.y - 300, t: 0, color: p.popColor || "#e8364a", big: true });
+    const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       tick: (e) => {   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4); }
+        if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onHit: (e) => {
+      onCatch: (e, o) => { if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onHit: (e, o) => {
+        if (p.paint && o) { o.paintT = p.paint.t; splat(o, 18); this.boom(e.x, e.y, p.paint.colors); }   // the big SPLAT at the wall: painted for p.paint.t s
         if (p.breakAway) {   // the log breaks away: bounces back up and fades, wood chips fly
           this.spawn({ kind: "fxbounce", team: f.team, owner: f, proj: p, sheet: p.sheet, x: e.x, y: e.y, face: -e.face, vx: -e.face * 320, vy: -760, grav: 2600, life: 0.7, dmg: 0 });
           this.boom(e.x, e.y + 10, p.boom || ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
@@ -685,7 +689,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.meter < 100) f.spCue = false;
       else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
@@ -1037,10 +1041,30 @@ export class Game {
     if (f.squashT > 0) { const s = f.squashT / 0.4; c.scale(1 + 0.3 * s, 1 - 0.32 * s); }   // BOINK squash
     if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }   // Inna's mat: upside down (head on the floor line)
     drawFightFrame(c, at, row, idx, f.face);
+    if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
+  }
+
+  // Abby's paint (FGDF-34): the fighter's own frame redrawn off-screen and covered in chunky paint blobs and drips (source-atop, so only
+  // the sprite's pixels are painted), drawn over the fighter at the current transform; fades in the last 0.25 s
+  drawPaint(c, f, at, row, idx) {
+    if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return;
+    const S = 512, cv = this.paintCv ||= (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S) : Object.assign(document.createElement("canvas"), { width: S, height: S }));
+    const o = cv.getContext("2d"), h = bodyExtent(at).h, P = BY_ID.abby?.projectile?.paint?.colors || ["#fb34ad", "#42b0fd", "#fee40a"];
+    o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.globalAlpha = 1; o.clearRect(0, 0, S, S);
+    o.translate(S / 2, S - 24); drawFightFrame(o, at, row, idx, f.face);
+    o.globalCompositeOperation = "source-atop"; o.globalAlpha = 0.88;
+    const q = (v) => Math.round(v / 4) * 4, drip = Math.min(1, (1.0 - f.paintT) * 2 + 0.35) * h * 0.35;
+    const blob = (x, y, rx, ry, col) => { o.fillStyle = col; o.beginPath(); o.ellipse(q(x), q(y), rx, ry, 0, 0, 7); o.fill(); };
+    blob(0, -h * 0.86, 78, 58, P[0]); blob(-26, -h * 0.62, 56, 34, P[1]); blob(30, -h * 0.5, 50, 30, P[2]); blob(-10, -h * 0.34, 62, 26, P[0]);
+    for (const [x, y, w, k] of [[-40, -h * 0.8, 12, 1], [-8, -h * 0.7, 8, 0.7], [22, -h * 0.75, 12, 1.2], [44, -h * 0.55, 8, 0.8], [-30, -h * 0.5, 12, 0.9], [10, -h * 0.4, 8, 1.1]]) {
+      o.fillStyle = P[(x + 64) % 3 | 0] || P[0]; o.fillRect(q(x), q(y), w, q(drip * k)); o.fillRect(q(x) - 2, q(y + drip * k) - 4, w + 4, 8);
+    }
+    o.globalAlpha = 1; o.globalCompositeOperation = "source-over"; o.setTransform(1, 0, 0, 1, 0, 0);
+    c.save(); c.globalAlpha = Math.min(1, f.paintT / 0.25); c.imageSmoothingEnabled = false; c.drawImage(cv, -S / 2, -(S - 24)); c.restore();
   }
 
   drawSnowmanDummy(c, f) {

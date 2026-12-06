@@ -61,6 +61,10 @@ export const PROJECTILES = {
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
   volleyball: { sheet: "fx/gracy_volleyball", dmg: 16, kb: 900, up: 760, stun: 0.8, startup: 0.6, recover: 0.54, spawnX: 90, y: 40, r: 50, fps: 14, breakAway: true,
     slam: { h: 190, t: 0.16 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
+  // paint (Abby, FGDF-34): a head-sized paint bubble flicked off a giant paintbrush swung like a bat; flies low, SPLAT on the contact, carries
+  // the rival to the wall dripping, and they stay covered in paint for paint.t s after the last hit
+  paint: { sheet: "fx/abby_bubble", dmg: 16, kb: 700, up: 520, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 100, y: 60, r: 42, fps: 10,
+    paint: { t: 1.0, colors: ["#fb34ad", "#42b0fd", "#fee40a", "#fda801"] }, hitPop: "SPLAT!", popColor: "#fb34ad" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12 },
 };
@@ -103,7 +107,8 @@ export const CHARACTERS = {
   ally_b: C("ally_b", "Ally B", { title: "Party Popper", special: "Party Popper Punch", desc: "A party popper explodes in a shower of streamers.", specialFx: "present", families: ["stasyuk"] }),
   esther: C("esther", "Esther", { title: "Track Star", special: "Turbo Track Tackle", desc: "Spins her feet in one spot like a cartoon until the smoke pours out, then sprints across the yard with giant strides and tackles rivals all the way to the wall.", specialFx: "rush", families: ["stasyuk"],
     rush: RUSHES.sprint }),
-  abby: C("abby", "Abby", { title: "Sunbeam Scout", special: "Twinkle Light Lasso", desc: "Whips a string of Christmas lights across the stage. Everyone it touches gets dazzled and twinkles helplessly.", families: ["stasyuk"] }),
+  abby: C("abby", "Abby", { title: "Little Artist", special: "Paint Bubble Home Run", desc: "Swings a giant paintbrush like a baseball bat and smacks a head-sized paint bubble across the yard. SPLAT! Rivals get covered in paint.", specialFx: "projectile", families: ["stasyuk"],
+    projectile: PROJECTILES.paint }),
   gracy: C("gracy", "Gracie", { title: "Cheer Captain", special: "Volleyball Spike Roll", desc: "Pops up a giant volleyball, jumps and SPIKES it into the floor, and it rolls across the yard bowling rivals over. Go team!", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.volleyball }),
   esty: C("esty", "Esty", { title: "Pocket Thunder", special: "Booster Shot Slide", desc: "Pulls out a giant cartoon syringe and glam-slides across the yard, syringe first, then strikes a pose on one knee.", specialFx: "rush", families: ["stasyuk"],
