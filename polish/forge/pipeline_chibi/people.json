@@ -348,9 +348,27 @@
  },
  "grandma_st": {
   "group": "elder",
-  "who": "the grandmother Grandma St (about 65)",
-  "facts": "chin-length wavy dark-brown bob with soft grey strands at the temples, an older grandmother's face with visible smile lines and crow's feet, soft fuller cheeks, a warm smile, a dusty-mauve knit cardigan, grey trousers, brown low shoes; a soft, slightly fuller, fully ADULT woman's figure, clearly a grandmother, never a girl or teenager",
-  "portrait": "polish/forge/grandma_st_v3/refs/portrait.png"
+  "who": "the grandmother Grandma St (a youthful grandmother, looks about 50)",
+  "facts": "a youthful, pretty woman who looks about 50, drawn to look EXACTLY like her portrait photo: a soft oval face with gently rounded cheeks, warm brown eyes, arched dark brows, a small nose and a big warm friendly smile showing teeth, only the faintest smile lines; voluminous chin-to-shoulder-length wavy DARK CHOCOLATE-BROWN hair with soft side-swept bangs and full bouncy waves (NO grey, NO silver, NO white streaks anywhere, the whole head of hair is dark brown); a dusty-mauve V-neck knit cardigan with small buttons, dark grey slim trousers, brown low shoes; a SLIM, slender adult woman's figure (as slim as the other grandma in the style reference), clearly a grown woman, never a girl or teenager",
+  "portrait": "polish/forge/grandma_st_v3/refs/portrait.png",
+  "style_ref": "polish/forge/_pipeline_chibi_runs/grandma_st_v4/kb_style.png",
+  "style_ref_note": "is the approved chibi sprite of the OTHER grandmother (Grandma KB): draw Grandma St in EXACTLY this drawing style and with this SLIM, youthful build and proportions (same head size, same slim adult body, same face rendering and eye size); do NOT copy her face, hair or clothes: Grandma St's face, hair and clothes come ONLY from her portrait (Reference 3) and the identity facts.",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   6
+  ],
+  "sp_prop": "a big wooden soup LADLE",
+  "sp_poses": [
+   "GUARD",
+   "special: a big wooden soup LADLE appears in her front hand with a tiny sparkle; still in her fighting stance, a mischievous smile",
+   "special: stirring: the LADLE held out in front of her, stirring a big circle in the air like stirring an invisible pot, a happy cook's grin, a little curl of steam",
+   "special: the summon: the LADLE raised high over her head in her front hand like a magic wand, the other arm out wide, chin up, a big confident smile, tiny red and gold sparkles",
+   "special: pointing the LADLE straight forward to the RIGHT at arm's length like a conductor, the other hand on her hip, a cheeky grin",
+   "special: holding the pose: the LADLE pointed forward to the RIGHT, the other hand cupped beside her mouth as if calling dinner is ready, an open happy mouth",
+   "special: proud: both hands on her hips, the LADLE tucked in her front fist, chin up, laughing with eyes closed",
+   "special: a gracious little bow, one hand on her chest, the LADLE held at her side, a warm smile"
+  ]
  },
  "grandpa_st": {
   "group": "elder",

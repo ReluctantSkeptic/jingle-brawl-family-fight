@@ -30,6 +30,8 @@ function cast(g, a, b, { side = Math.sign(b.x - a.x) || 1, each = () => {}, s = 
   return { need: g.specialHit(a.char), got: 100 - b.hp, path };
 }
 const IDS = Object.keys(BY_ID);
+// a summon (Grandma St's borscht, FGDF-43) rises at the far wall and comes BACK across toward the caster: its travel sign is flipped
+const WAY = (id) => (BY_ID[id].projectile?.summon ? -1 : 1);
 
 test("one shared rule: every special travels low at the same speed, from the caster toward the rival, most of the screen", () => {
   assert.ok(S.speed >= 450 && S.speed <= 550, "a little slow");
@@ -38,9 +40,9 @@ test("one shared rule: every special travels low at the same speed, from the cas
     b.inv = 99;   // untouchable, out of the way: watch the whole run
     b.x = RIGHT; const { path } = cast(g, a, b, { each: () => { b.y = GROUND - 300; b.vy = 0; } });
     assert.ok(path.length > 10, `${id}: something travels`);
-    const v = (path[path.length - 1] - path[0]) / ((path.length - 1) / 60);
+    const v = WAY(id) * (path[path.length - 1] - path[0]) / ((path.length - 1) / 60);
     assert.ok(Math.abs(v - S.speed) < S.speed * 0.06, `${id}: shared speed (${v | 0})`);
-    const run = path[path.length - 1] - path[0];
+    const run = WAY(id) * (path[path.length - 1] - path[0]);
     assert.ok(run > 0.8 * (RIGHT - LEFT), `${id}: crosses most of the arena (${run | 0} px)`);
   }
 });
@@ -88,7 +90,7 @@ test("rule: a well-timed jump clears it and it travels on, every fighter", () =>
     let jumped = false;
     const { got, path } = cast(g, a, b, { each: (i, m) => { if (m && !jumped && Math.abs(b.x - m.x) < 230) { jumped = true; g.jump("b"); } } });
     assert.ok(jumped, `${id}: the rival jumped`); assert.equal(got, 0, `${id}: jumped clean over it`);
-    assert.ok(path[path.length - 1] > b.x + 150, `${id}: it went on past the rival`);
+    assert.ok(WAY(id) * (path[path.length - 1] - b.x) > 150, `${id}: it went on past the rival`);
   }
 });
 
@@ -143,7 +145,7 @@ test("carry: a special that connects keeps going and pushes the rival to the wal
     assert.equal(total, need, `${id}: total damage capped at ${need} (got ${total})`);
     assert.ok(hits >= 3, `${id}: pulses through the whole run (${hits} hits)`);
     assert.ok(carried > 300, `${id}: the rival is carried along (${carried | 0} px)`);
-    assert.ok(RIGHT - b.x < 260, `${id}: all the way to the wall (${b.x | 0})`);
+    assert.ok((WAY(id) > 0 ? RIGHT - b.x : b.x - LEFT) < 260, `${id}: all the way to the wall (${b.x | 0})`);
   }
 });
 
@@ -425,16 +427,36 @@ test("Ares's block buddy is jump-only: a jumper is cleared", () => {
 
 test("Phoebe's cartwheels (FGDF-40): twinkling sparkles fall off her (no dumpling hearts); jumpable; 16 dmg, PERFECT 10! once", () => {
   const { g, a, b } = duel("phoebe", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
-  let tw = 0, falling = 0, hearts = 0;
-  for (let i = 0; i < 400; i++) { g.step(T); for (const p of g.parts) { if (p.type === "twinkle") { tw++; if (p.vy > 0) falling++; } if (p.type === "heart") hearts++; } }
+  let tw = 0, falling = 0, hearts = 0; const seen = new Set();
+  for (let i = 0; i < 400; i++) { g.step(T); for (const p of g.pops) seen.add(p); for (const p of g.parts) { if (p.type === "twinkle") { tw++; if (p.vy > 0) falling++; } if (p.type === "heart") hearts++; } }
   assert.ok(tw > 50 && falling > 20, `sparkles (${tw}, falling ${falling})`); assert.equal(hearts, 0); assert.equal(100 - b.hp, 16);
-  assert.equal(g.pops.filter((p) => p.text === "PERFECT 10!").length <= 1, true);
+  assert.deepEqual([...seen].map((p) => p.text), ["PERFECT 10!"]);
+});
+
+test("Grandma St's Served Borscht (FGDF-43): a person-sized pot rises at the far wall, tips, and the borscht crawls back low; the rival is burnt red with steam; 16, SERVED BORSCHT! once", () => {
+  const P = BY_ID.grandma_st.projectile; assert.equal(BY_ID.grandma_st.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.summon && P.y < S.clear);
+  const { g, a, b } = duel("grandma_st", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let pot = null, wave = null, red = 0, steam = 0; const seen = new Set();
+  for (let i = 0; i < 600; i++) {
+    g.step(T); for (const p of g.pops) seen.add(p); pot ||= g.ents.find((e) => e.kind === "pot"); wave ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    if (b.burnT > 0) red++; steam = Math.max(steam, g.parts.filter((p) => p.type === "steam").length);
+  }
+  assert.ok(pot && pot.x > RIGHT - 220 && pot.face === 1, "the pot rises at the far wall on the rival's side");
+  assert.ok(wave && wave.face === -1, "the borscht crawls back toward her"); assert.ok(!g.ents.includes(pot), "the pot sinks away when the soup is spent");
+  assert.ok(red > 60, `burnt red about a second and through the carry (${red})`); assert.ok(steam >= 6, `steam (${steam})`);
+  assert.equal(100 - b.hp, 16); assert.ok(b.x - LEFT < 260, "swept along to the wall behind her");
+  assert.deepEqual([...seen].map((p) => p.text), ["SERVED BORSCHT!"]);
+});
+test("Grandma St's borscht is jump-only: a jumper is cleared and stays clean", () => {
+  const { g, a, b } = duel("grandma_st", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
+  for (let i = 0; i < 600; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
+  assert.ok(jumped); assert.equal(b.hp, 100); assert.equal(b.burnT || 0, 0);
 });
 
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
-  grandpa_st: "ENCORE!", grandma_st: "SECRET SAUCE!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
+  grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",

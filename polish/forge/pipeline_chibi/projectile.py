@@ -88,11 +88,27 @@ It flies LOW toward the RIGHT, seen from the side, head first: the round mesh ba
 It wobbles a little from frame to frame (frames 0-3 loop): frame 0 level, frame 1 tilted slightly up, frame 2 level, frame 3 tilted slightly down; a tiny white shine on the mesh head in every frame.
 The same object, same size and same position in every cell; it fills about 60% of each cell's width, with empty space above and below.
 Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+POT = """Art direction for one game sprite sheet image: a giant soup pot for a 2D pixel-art fighting game.
+Request aspect 1:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who summons it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+Seen from the side at a slight three-quarter angle from above, so the round rim and the red soup inside it read. Frame 0: standing upright, full to the brim, steam curling up. Frame 1: tilting about 25 degrees to the LEFT, the red soup sloshing up to the left rim. Frame 2: tipped about 60 degrees to the LEFT, a thick stream of red soup pouring out over the left rim. Frame 3: lying on its side, the opening facing LEFT, the last red soup spilling out of it onto the ground at the left.
+The same pot, same size in every cell; it fills about 70% of each cell's height, standing on the bottom of the cell, with empty space around it.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
+WAVE = """Art direction for one game sprite sheet image: a low crawling wave of soup for a 2D pixel-art fighting game.
+Request aspect 2:1. Do not state pixel sizes.
+- Reference 1 (style_kit.png) shows the game's chibi pixel-art STYLE only: copy its pixel size, crisp hard pixel edges, dark 1-pixel outline and hard-edged shading.
+- Reference 2 (own_guard.png) is the fighter who sends it, in the final style: match its pixel size and outline weight exactly.
+Draw 4 frames in 2 rows x 2 columns (read left to right, top row first) of ONE object: {obj}.
+Seen from the side: a LOW, long puddle-wave flowing along the ground toward the RIGHT, about three times as long as it is tall, its rounded front curling forward on the RIGHT like a small breaking wave, its thin tail trailing off at the LEFT. It ripples from frame to frame (frames 0-3 loop): the curl rises and falls, the chunks bob, little round droplets splash up at the front.
+The same wave, same size and same position in every cell; it fills about 85% of each cell's width, flat along the bottom of the cell, with empty space above it.
+Background: one flat pure magenta #FF00FF everywhere (no gradient, no shadow). No text, labels, grid lines, ground line, shadows or checkerboard."""
 def gen(i, d, obj, kind="fly"):
     d = Path(d); d.mkdir(parents=True, exist_ok=True); shutil.copy(P / "kit/style_kit.png", d / "style_kit.png")
-    g = Image.open(Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
+    g = Image.open(Path(sys.argv[sys.argv.index("--guard") + 1]) if "--guard" in sys.argv else Path("_pipeline_chibi_runs/redo") / i / "anchor_guard.png").convert("RGBA"); g = g.crop(g.getbbox()); g = g.resize((g.width * 4, g.height * 4), Image.NEAREST)
     bg = Image.new("RGB", g.size, (255, 0, 255)); bg.paste(g, (0, 0), g); bg.save(d / "own_guard.png")
-    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else MAT if kind == "mat" else BUBBLE if kind == "bubble" else CRITTER if kind == "critter" else MIC if kind == "mic" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
+    (d / "prompt.txt").write_text((ROLL if kind == "roll" else BALL if kind == "ball" else MAT if kind == "mat" else BUBBLE if kind == "bubble" else CRITTER if kind == "critter" else MIC if kind == "mic" else POT if kind == "pot" else WAVE if kind == "wave" else VINE if kind == "vine" else PROMPT).format(obj=obj, n=4, rows=2, cols=2), encoding="utf-8")
     subprocess.run([sys.executable, str(FORGE / "luna_still.py"), str(d), str(d / "prompt.txt"), str(d / "style_kit.png"), str(d / "own_guard.png")], cwd=FORGE)
     print("ok" if (d / "sheet_raw.png").exists() else "FAILED")
 def key(im):
@@ -142,7 +158,7 @@ def build(d, out, W=52, RC=(2, 2), flip=(), minfrac=0.02):   # flip: cells to mi
 if __name__ == "__main__":
     a = sys.argv
     if a[1] == "gen":   # object text: the rest of argv joined, or a text file (@path) -- PowerShell splits quoted args
-        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "mat" if "--mat" in a else "bubble" if "--bubble" in a else "critter" if "--critter" in a else "mic" if "--mic" in a else "vine" if "--vine" in a else "fly"; rest = [x for x in a[4:] if x not in ("--roll", "--vine", "--ball", "--mat", "--bubble", "--critter", "--mic")]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
+        kind = "roll" if "--roll" in a else "ball" if "--ball" in a else "mat" if "--mat" in a else "bubble" if "--bubble" in a else "critter" if "--critter" in a else "mic" if "--mic" in a else "pot" if "--pot" in a else "wave" if "--wave" in a else "vine" if "--vine" in a else "fly"; rest = [x for k, x in enumerate(a[4:], 4) if x not in ("--roll", "--vine", "--ball", "--mat", "--bubble", "--critter", "--mic", "--pot", "--wave", "--guard") and a[k - 1] != "--guard"]   # --roll: 8-frame 2x4 rolling object (ROLL prompt)
         obj = " ".join(rest); obj = Path(obj[1:]).read_text(encoding="utf-8-sig").strip() if obj.startswith("@") else obj
         gen(a[2], a[3], obj, kind)
     else: build(a[2], a[3], int(a[a.index("--w") + 1]) if "--w" in a else 52, tuple(map(int, a[a.index("--grid") + 1].split("x"))) if "--grid" in a else (2, 2),

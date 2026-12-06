@@ -42,7 +42,6 @@ const LEGACY = {
   remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
   shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
   yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"], pop: "NAUGHTY!", popColor: "#e8364a" },
-  grandma_st: { kind: "present", r: 40, y: 40, spin: true, pop: "SECRET SAUCE!", popColor: "#e8364a" },
   alla_s: { kind: "present", r: 40, y: 40, spin: true, pop: "JINGLE!", popColor: "#ffd23f" },
   grandma_kb: { kind: "present", r: 40, y: 40, spin: true, pop: "WARM COOKIES!", popColor: "#e8a14b" },
   paul: { kind: "present", r: 40, y: 40, spin: true, pop: "STOMP!", popColor: "#e8364a" },
@@ -434,6 +433,7 @@ export class Game {
   }
   spawnProjectile(f, p, target = this.nearestEnemy(f)) {
     const dir = this.sideOf(f, target); f.face = dir;
+    if (p.summon) return this.spawnSummon(f, p, dir);
     const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
@@ -461,6 +461,30 @@ export class Game {
         }
       },
       onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
+  }
+
+  // Grandma St's borscht (FGDF-43): the pot (a plain ent, not the special itself) rises at the far wall on the rival's side and tips;
+  // at the pour frame the borscht (the rule ent: low, jump-only, carry) crawls back across toward her and beyond, to the other wall
+  spawnSummon(f, p, dir) {
+    const P = p.summon, wall = dir > 0 ? RIGHT : LEFT, x = wall - dir * P.inset, B = p.burn;
+    const burn = (o, t) => { o.burnT = Math.max(o.burnT || 0, t); o.steamT = Math.max(o.steamT || 0, t); };
+    const pot = this.spawn({ kind: "pot", team: f.team, owner: f, proj: p, sheet: P.sheet, x, y: GROUND, face: dir, vx: 0, vy: 0, life: 30, dmg: 0, sinkT: 0,
+      update: (e, dt) => {
+        if (e.t < P.rise) { if (Math.random() < 0.6) this.dust(e.x + rand(-90, 90), GROUND - 6, rand(-1, 1) < 0 ? -1 : 1, 1); if (e.t < 0.02) this.shake = Math.max(this.shake, 4); }
+        if (!e.wave && e.t >= P.rise + P.tip * P.pour / 3) {   // the pour frame: the soup leaves the pot
+          this.shake = Math.max(this.shake, 3);
+          e.wave = this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y, r: p.r, k: 1, hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, pop: p.pop, popColor: p.popColor,
+            tick: (w) => { if (Math.random() < 0.25) this.parts.push({ type: "steam", x: w.x + rand(-80, 80), y: GROUND - rand(40, 70), r: rand(10, 16), rise: rand(60, 110), ph: rand(0, 6), t: 0, life: rand(0.5, 0.8) });
+              if (w.carry) { burn(w.carry.o, B.t); if (Math.random() < 0.3) this.parts.push({ type: "crumb", x: w.carry.o.x + rand(-30, 30), y: GROUND - rand(20, 120), vx: rand(-300, 300), vy: rand(-500, -100), t: 0, life: rand(0.4, 0.7), r: rand(6, 10), c: p.boom[(Math.random() * 3) | 0] }); } },
+            onCatch: (w, o) => burn(o, B.t),
+            onHit: (w, o) => { if (o) burn(o, B.t + 0.1); this.boom(w.x, GROUND - 40, p.boom); },
+            onEnd: (w) => this.parts.push({ type: "smoke", x: w.x, y: w.y, t: 0, life: 0.4 }) }, -dir, wall - dir * 30);   // from the wall (a rival behind the pot is caught too) ...
+          e.wave.mouth = x - dir * P.mouth;   // ... but drawn only once it is out of the pot's mouth
+        }
+        if (e.wave && e.wave.t >= e.wave.life && !e.sinkT) e.sinkT = e.t;
+        if (e.sinkT && e.t - e.sinkT >= P.sink) e.life = 0;
+      } });
+    return pot;
   }
 
   // Faya's vine (FGDF-31): out low at the shared speed (jump-only: ruleVictim skips a rival in the air) to the arena edge; on a grounded
@@ -737,7 +761,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); if (!f.jitT) f.jitA = 0;
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
@@ -1104,6 +1128,7 @@ export class Game {
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
+    if (f.burnT > 0) this.drawBurn(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
@@ -1127,6 +1152,17 @@ export class Game {
         for (const [a, b] of [[-7, -6], [2, -8], [6, 0], [-4, 2], [1, 7], [-10, 3]]) R("#3a1d0c", a, b, 5, 5); }
     }
     c.restore();
+  }
+
+  // Grandma St's borscht (FGDF-43): "burnt" red: the fighter's own frame tinted red (source-atop), fading out over the last 0.3 s
+  drawBurn(c, f, at, row, idx) {
+    if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return;
+    const S = 512, cv = this.burnCv ||= (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S) : Object.assign(document.createElement("canvas"), { width: S, height: S }));
+    const o = cv.getContext("2d");
+    o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.globalAlpha = 1; o.clearRect(0, 0, S, S);
+    o.translate(S / 2, S - 24); drawFightFrame(o, at, row, idx, f.face);
+    o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-atop"; o.fillStyle = BY_ID.grandma_st?.projectile?.burn?.color || "#e8203a"; o.fillRect(0, 0, S, S); o.globalCompositeOperation = "source-over";
+    c.save(); c.globalAlpha = 0.55 * Math.min(1, f.burnT / 0.3) * (0.85 + 0.15 * Math.sin(this.time * 30)); c.imageSmoothingEnabled = false; c.drawImage(cv, -S / 2, -(S - 24)); c.restore();
   }
 
   // Abby's paint (FGDF-34): the fighter's own frame redrawn off-screen and covered in chunky paint blobs and drips (source-atop, so only
@@ -1229,10 +1265,19 @@ export class Game {
         if (sh) { const top = (B.feet - fr * (B.feet - B.top) - sh.meta.pivot[1]) * s; c.save(); c.translate(Math.round(e.x), Math.round(e.y)); c.beginPath(); c.rect(-300, Math.round(top), 600, 600); c.clip(); drawFxFrame(c, sh, 0, e.face, s); c.restore(); }
         break;
       }
+      case "pot": {   // Grandma St's borscht pot: rises out of the floor (clipped at the floor line), tips over frames 0-3, sinks back when the soup is spent
+        const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char), P = e.proj.summon, s = (at ? fighterScale(at) : FIGHT_SCALE) * P.k;
+        if (!sh) break;
+        const hgt = sh.meta.cell[1] * s, up = e.sinkT ? Math.max(0, 1 - (e.t - e.sinkT) / P.sink) : Math.min(1, e.t / P.rise), fi = Math.min(3, Math.max(0, Math.floor((e.t - P.rise) / (P.tip / 3)) + 1));
+        c.save(); c.beginPath(); c.rect(e.x - 400, 0, 800, GROUND + 4); c.clip();
+        c.translate(Math.round(e.x), Math.round(GROUND + 4 - (sh.meta.cell[1] - sh.meta.pivot[1]) * s + (1 - up) * hgt)); drawFxFrame(c, sh, e.t < P.rise ? 0 : fi, e.face, s); c.restore();
+        break;
+      }
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
-        if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life); c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
+        if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life);
+          if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth c.translate(Math.round(e.x), Math.round(e.y - (sl && e.t < sl.t ? (1 - e.t / sl.t) * sl.h : 0)));
           if (sq) { c.translate(0, e.proj.y); c.scale(1 + 0.28 * sq, 1 - 0.32 * sq); c.translate(0, -e.proj.y); }
           const P = e.proj, fi = P.walkN ? (e.carry ? P.walkN + Math.floor(e.t * 12) % P.fuseN : Math.floor(e.t * P.fps) % P.walkN) : Math.floor(e.t * (P.fps || 12));   // Ares's buddy: walk, then the fuse flashing on the carry
           drawFxFrame(c, sh, fi, e.face, (at ? fighterScale(at) : FIGHT_SCALE) * (e.k || 1)); c.restore(); }

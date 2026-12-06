@@ -537,11 +537,11 @@
    }
   },
   "grandma_st": {
-   "lp": 1.687,
-   "hp": 1.702,
-   "lk": 1.937,
-   "hk": 1.057,
-   "sp": 1.702,
+   "lp": 1.852,
+   "hp": 1.59,
+   "lk": 2.218,
+   "hk": 1.082,
+   "sp": 1.228,
    "_old": {
     "lp": 113,
     "hp": 97,
@@ -725,8 +725,8 @@
    161
   ],
   "grandma_st": [
-   40,
-   32,
+   38,
+   28,
    159
   ],
   "grandpa": [
@@ -819,6 +819,7 @@
   "esty",
   "faya",
   "gracy",
+  "grandma_st",
   "grandpa_st",
   "inna",
   "mars",
@@ -855,6 +856,10 @@
   ],
   "grandpa_st": [
    "fx/grandpast_mic"
+  ],
+  "grandma_st": [
+   "fx/grandmast_borscht",
+   "fx/grandmast_pot"
   ]
  }
 }

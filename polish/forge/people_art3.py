@@ -4,6 +4,8 @@ import json, sys
 from pathlib import Path
 CART = ("special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, "
         "her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; ")
+SLIDE = ("special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, "
+         "holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; ")
 E = {
  "phoebe": {
   "facts": ("a 7-year-old girl drawn to look EXACTLY like the girl in her photos: a sweet soft ROUND face with full rounded cheeks, a small chin, a small button nose, "
@@ -45,6 +47,24 @@ E = {
    "special: holding the pose: the LADLE pointed forward to the RIGHT, the other hand cupped beside her mouth as if calling dinner is ready, an open happy mouth",
    "special: proud: both hands on her hips, the LADLE tucked in her front fist, chin up, laughing with eyes closed",
    "special: a gracious little bow, one hand on her chest, the LADLE held at her side, a warm smile"],
+ },
+ "esty": {
+  "facts": ("EXACTLY the same girl as her own approved sprite (Reference 4): the same face, the same eyes, the same smile and skin tone, and the same hair: long dark chocolate-brown hair "
+            "parted in the middle and worn in TWO long braids over her shoulders; NEW OUTFIT: really cute, feminine medical SCRUBS: a soft blush-pink short-sleeved V-neck scrub top "
+            "with a tiny white heart on the chest pocket, matching blush-pink scrub pants, a little white-and-pink stethoscope around her neck, white sneakers"),
+  "style_ref": "polish/forge/_pipeline_chibi_runs/esty_v2/own_style.png",
+  "style_ref_note": "is THIS character's own approved chibi sprite: copy her FACE and HAIR from it EXACTLY (the same face rendering, eye size and shape, smile, skin tone, hair colour, middle part and the two long braids, the same head-to-body proportions); change ONLY her clothes to the scrubs in the identity facts (no trench coat, no boots).",
+  "sp_prop": ("an EXTRA-GINORMOUS, funny-looking cartoon doctor's SYRINGE about as long as she is tall: a fat clear barrel full of bubbly pink liquid with big measuring marks, "
+              "a huge round cartoon plunger with a big white thumb ring, a short blunt rounded cartoon tip with one big sparkly pink drop on it; silly and cute, never scary"),
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle, held up proudly in both hands like a prize (it is HUGE, almost too big for her), a confident glam smile; still in her fighting stance",
+   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other hugging the EXTRA-GINORMOUS SYRINGE upright beside her, a wink, braids swinging, tiny sparkles",
+   SLIDE + "slide phase 1 of 3",
+   SLIDE + "slide phase 2 of 3: braids flowing higher, more sparkles trailing",
+   SLIDE + "slide phase 3 of 3 (the impact): the SYRINGE thrust furthest forward, a big sparkly pink drop and a sparkle-star burst at its blunt tip",
+   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the EXTRA-GINORMOUS SYRINGE held upright beside her taller than her head, a glam pose, braids settling",
+   "special: standing up from the knee: rising elegantly back toward her guard, the giant SYRINGE resting on her shoulder, a satisfied smile"],
  },
 }
 p = Path("pipeline_chibi/people.json"); raw = p.read_bytes(); crlf = b"\r\n" in raw; d = json.loads(raw.decode("utf-8"))
