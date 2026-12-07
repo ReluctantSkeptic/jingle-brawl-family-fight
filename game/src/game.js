@@ -458,7 +458,7 @@ export class Game {
         e.vx = dir * S.speed;
         const hit = { f, dmg: look.hitDmg, kb: look.kb, up: look.up, stun: look.stun, y: look.hitY != null ? GROUND - look.hitY : e.y, pulseGap: look.pulseGap, maxPulses: look.maxPulses, noPop: !!(look.pop || look.hitPop || look.quiet),   // FGDF-41: themed callout only, no generic POW
           pulse: (at) => { this.parts.push({ type: "pburst", x: at.x, y: at.y + rand(-20, 20), t: 0, life: 0.15, big: false, dir, cover: 0 }); look.onPulse?.(e, at); },
-          final: (at) => { if (look.pop) this.pops.push({ text: look.pop, x: clamp((at || e).x, LEFT + 200, RIGHT - 200), y: (at || e).y - 80, t: 0, color: look.popColor || "#e8364a", big: true }); look.onHit?.(e, e.carry.o); } };
+          final: (at) => { if (look.pop) this.pops.push({ text: look.pop, x: look.popX ?? clamp((at || e).x, LEFT + 200, RIGHT - 200), y: (at || e).y - (look.popUp || 80), t: 0, color: look.popColor || "#e8364a", big: true }); look.onHit?.(e, e.carry.o); } };
         const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
         if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, hh, dt, hit)) e.life = 0; return; }   // pushing the rival along
         const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, hh, dir);
@@ -480,7 +480,7 @@ export class Game {
     if (p.cork) this.corkFire(f, p, dir);   // FGDF-53: the blunderbuss goes off (callout, smoke, recoil, the cap flies)
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : p.cork?.bullet ? p.cork.bullet.reach : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
-      pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
+      pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor, popX: p.popX, popUp: p.popUp,
       tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e); if (p.cork) this.corkTick(e, p); if (p.tower) this.waveTick(e, p, dir, dt);
         if (p.roll && e.carry) this.paceRoll(e.carry.o, e.x + dir * SPECIAL_RULE.speed * (dt || 0) + dir * (e.half ?? 76), dir, dt || 0);
         if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
