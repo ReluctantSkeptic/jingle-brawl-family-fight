@@ -814,6 +814,7 @@
   "abby",
   "ally_b",
   "ares",
+  "bella",
   "em",
   "esther",
   "esty",
@@ -873,6 +874,9 @@
   ],
   "yuriy": [
    "fx/yuriy_blocks"
+  ],
+  "bella": [
+   "fx/bella_hedgehog"
   ]
  }
 }

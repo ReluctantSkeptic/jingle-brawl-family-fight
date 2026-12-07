@@ -39,14 +39,13 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
-export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
+export const SPECIAL_HIT = { abby: 16, ares: 22, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
 const LEGACY = {
   abby: { kind: "lights", len: 180, y: 64, half: 90, boom: ["#ff4d6d", "#ffd23f", "#4dd2ff", "#7dff6a"], pop: "LIGHTS OUT!" },
   ares: { kind: "fruitcake", r: 44, y: 44, spin: true, boom: ["#7a4520", "#e8364a", "#22a35a", "#fff"], pop: "FRUITCAKE!" },
-  bella: { kind: "present", r: 40, y: 40, spin: true, hearts: true, pop: "SMOOCH!", popColor: "#ff7ae0" },
   elizabeth: { kind: "eggnog", h: 96, y: 0, half: 100, boom: ["#fff6e0", "#f2d8a0", "#fff"], pop: "NUTMEG!", popColor: "#f2d8a0" },
   esther: { kind: "snowman", r: 48, y: 48, spin: true, boom: ["#fff", "#cfe8ff"], pop: "FROSTY!" },
   gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true, pop: "GO TEAM!" },
@@ -359,6 +358,8 @@ export class Game {
     if (proj?.chord) this.spawnChordStage(f, proj);
     if (proj?.deliver) this.spawnHauler(f, proj);
     if (proj?.prompt) this.spawnPromptStage(f, proj);
+    if (proj?.poof) { const Z = proj.poof, poof = () => { this.boom(f.x, GROUND - 110, Z.colors); this.shake = Math.max(this.shake, 3); };
+      this.after(dur * Z.at, poof); this.after(dur + proj.recover * Z.back, poof); }   // Bella: poof into a hedgehog, and poof back
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -456,15 +457,18 @@ export class Game {
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
-      tick: (e) => { ch?.tick(e);   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
+      tick: (e) => { ch?.tick(e); if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
+   // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4);
           if (p.pop) this.pops.push({ text: p.pop, x: clamp(e.x, LEFT + 200, RIGHT - 200), y: e.y - 200, t: 0, color: p.popColor || "#ff5a4e", big: true }); }
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { ch?.catch(e, o); if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { ch?.catch(e, o); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
         ch?.hit(e, o);
+        if (p.spiky && o) o.spikeT = p.spiky.t + 0.7;   // the knockdown tumble first, then a full second of hopping with the spikes in
+
         if (p.explode) {   // Ares's block buddy: KA-BOOM at the wall
           for (let k = 0; k < 2; k++) this.boom(e.x + rand(-20, 20), e.y - 30 - k * 40, p.boom);
           for (let k = 0; k < 4; k++) this.after(k * 0.05, () => this.parts.push({ type: "pburst", x: e.x + rand(-40, 40), y: e.y - rand(0, 90), t: 0, life: 0.18, big: true, dir: e.face, cover: 0 }));
@@ -979,7 +983,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); if (!f.jitT) f.jitA = 0;
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
@@ -1346,10 +1350,15 @@ export class Game {
       const ph = this.time * 13.8, h = bodyExtent(at).h;
       c.translate(Math.sin(ph) * 16, -Math.abs(Math.sin(ph)) * 9); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.2); c.translate(0, h / 2);
     }
+    if (f.spikeT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-48: spikes in the bottom: OW! a code-only hop with a wobble (about a second)
+      const ph = this.time * 17, h = bodyExtent(at).h;
+      c.translate(Math.sin(ph * 0.5) * 7, -Math.abs(Math.sin(ph)) * 38); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.13); c.translate(0, h / 2);
+    }
     if (f.tumbleT > 0 && !f.rollA && !f.flipT) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
     if (f.rollA) { const h = bodyExtent(at).h; c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat: a full 360 as they are rolled, ending upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
+    if (f.spikeT > 0 && !f.ko) this.drawSpikes(c, f, bodyExtent(at).h);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
     if (f.burnT > 0) this.drawBurn(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
@@ -1358,6 +1367,19 @@ export class Game {
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
+  // Bella's hedgehog spikes (FGDF-48): a fan of little dark-brown spikes with pale tips stuck in the rival's bottom (behind them, low), popping in over 0.12 s;
+  // small enough never to cover the face, the body or the other fighters
+  drawSpikes(c, f, h) {
+    const s = Math.min(1, (f.spikeAge ?? 1) / 0.12 + 0.35), ox = -f.face * 24, oy = -h * 0.27;
+    c.save(); c.translate(ox, oy); c.scale(s, s); c.lineJoin = "round";
+    for (let i = 0; i < 7; i++) {
+      const wob = Math.sin(this.time * 24 + i) * 0.05, ang = (i - 3) * 0.34 + wob, L = 24 + (i % 2) * 7;
+      const bx = -f.face * 4, by = (i - 3) * 7, tx = bx - f.face * Math.cos(ang) * L, ty = by + Math.sin(ang) * L * 0.9;
+      c.fillStyle = "#4b2a14"; c.strokeStyle = "#1d0f07"; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by - 4.5); c.lineTo(tx, ty); c.lineTo(bx, by + 4.5); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#e8c48a"; c.beginPath(); c.arc(tx, ty, 2.2, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
   // Em's little cookies (FGDF-26, t163u): 0 chocolate chip, 1 pink-frosted sugar cookie with sprinkles, 2 gingerbread man; chunky outlined pixel art
   drawCookie(c, x, y, kind, rot) {
     c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(rot);

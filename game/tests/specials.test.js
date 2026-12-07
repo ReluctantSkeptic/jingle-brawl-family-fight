@@ -557,6 +557,43 @@ test("FGDF-47: nothing of Yuriy's special is drawn over the fight (rain + bubble
   assert.ok(order.lastIndexOf("E:promptfx") < order.indexOf("F"), "nothing of it after the fighters");
 });
 
+// FGDF-48 (Bella, Spiky Hug) / FGDF-49 (Elizabeth, Rodeo): a poof, a low roller / rider at the shared speed, carry-through (close) or travel (far), 16 dmg, full juice, one callout
+const rollRun = (id, rivalX, { dodge = false, face = 1, from = 500 } = {}) => {
+  const { g, a, b } = duel(id, "remi", [from, rivalX]); a.meter = 100; g.attack("a", "sp", face);
+  const r = { g, a, b, seen: [], jit: 0, shake: 0, stop: false, tumble: false, far: 0, jumped: false, spike: 0, hop: false, ent: null, xs: [], poofs: 0, parts: 0 };
+  for (let i = 0; i < 900; i++) {
+    if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
+    g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
+    r.ent ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (r.ent && r.ent.life > 0) r.xs.push([r.ent.t, r.ent.x]);
+    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0; r.far = Math.max(r.far, b.x); r.spike = Math.max(r.spike, b.spikeT || 0);
+    r.parts = Math.max(r.parts, g.parts.filter((q) => q.type === "ring" && q.owner === undefined && Math.abs(q.x - a.x) < 5).length);
+  }
+  return r;
+};
+const rollerChecks = (id, callout) => {
+  const P = BY_ID[id].projectile; assert.equal(BY_ID[id].specialFx, "projectile"); assert.equal(P.dmg, 16); assert.ok(P.y < S.clear && P.hitY <= 80 && P.half === undefined, "default contact: the usual jump window");
+  const far = rollRun(id, 1500); assert.equal(100 - far.b.hp, 16); assert.deepEqual(far.seen.map((p) => p.text), [callout], "the callout, once"); assert.ok(far.far > RIGHT - 60, "carried to the far wall");
+  assert.ok(far.jit > 30 && far.shake >= 6 && far.stop && far.tumble, `full juice: jitter ${far.jit}, shake ${far.shake}, hitstop ${far.stop}, tumble ${far.tumble}`);
+  const xs = far.xs, [t0, xa] = xs[4], [t1, xb] = xs[40]; assert.ok(Math.abs((xb - xa) / (t1 - t0) - S.speed) < 5, "500 px/s: it travels to reach a far rival");
+  const close = rollRun(id, 660); assert.equal(100 - close.b.hp, 16); assert.deepEqual(close.seen.map((p) => p.text), [callout]); assert.ok(close.far > RIGHT - 60, "a close rival is carried to the edge");
+  const dodged = rollRun(id, 1300, { dodge: true }); assert.ok(dodged.jumped); assert.equal(dodged.b.hp, 100, "a jumper is cleared (90 px)");
+  const left = rollRun(id, 700, { face: -1, from: 1400 }); assert.equal(100 - left.b.hp, 16, "also facing left");
+  return { far, close };
+};
+test("Bella's Spiky Hug (FGDF-48): poofs into a hedgehog ball that rolls low; spikes stick in the rival's bottom (hop for about a second); SPIKY HUG! once; she poofs back", () => {
+  const P = BY_ID.bella.projectile; assert.equal(P, PROJECTILES.hedgehog); assert.equal(BY_ID.bella.special, "Spiky Hug");
+  const { far, close } = rollerChecks("bella", "SPIKY HUG!");
+  for (const r of [far, close]) { assert.ok(r.spike >= P.spiky.t, "spikes in"); assert.ok(r.spike <= P.spiky.t + 0.75, "about a second of hopping, not longer"); assert.ok(r.parts >= 1, "poof sparkle ring"); assert.equal(r.b.spikeT, 0, "and the spikes are gone again"); }
+  const { g, a, b } = duel("bella", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); let poofAt = [];
+  for (let i = 0; i < 400; i++) { const n = g.parts.filter((q) => q.type === "ring" && q.t === 0 && Math.abs(q.x - a.x) < 5).length; g.step(T); if (n) poofAt.push(+g.time.toFixed(2)); }
+  assert.ok(poofAt.length >= 2, "a poof into the hedgehog and a poof back");
+  assert.equal(a.cast, null); assert.equal(a.x, 500, "she is rooted for the whole special");
+});
+test("FGDF-48: Bella's spikes are code-drawn and small (never cover the face, the fight or the HUD)", () => {
+  const { g, b } = duel("bella", "remi", [500, 700]); b.spikeT = 1; const calls = []; const noop = () => {}; const ctx = new Proxy(noop, { get: (t, k) => k === "measureText" ? () => ({ width: 10 }) : () => { calls.push(k); }, set: () => true, apply: noop });
+  g.drawSpikes(ctx, b, 200); assert.ok(calls.filter((k) => k === "lineTo").length >= 7 && !calls.includes("fillRect"), "a handful of small triangles, no wash over the screen");
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "THANKS, CHAT!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
@@ -565,7 +602,7 @@ export const SPECIAL_CALLOUTS = {
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
-  grandma_kb: "HALLELUJAH!", bella: "SMOOCH!", elizabeth: "NUTMEG!", paul: "STOMP!",
+  grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "NUTMEG!", paul: "STOMP!",
   liliya: "RING-A-LING!",
 };
 const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];

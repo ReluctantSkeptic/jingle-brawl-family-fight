@@ -108,6 +108,11 @@ export const PROJECTILES = {
   prompt: { sheet: "fx/yuriy_blocks", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.7, recover: 0.8, spawnX: 60, y: 0, r: 50, fps: 8, hitY: 70,
     prompt: { text: "Chat, how do I spell cat?", at: 0.6, dur: 0.9, back: 320, front: 140, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
     pop: "THANKS, CHAT!", popColor: "#39ff6a" },
+  // hedgehog (Bella, FGDF-48): she poofs into a chubby, funny hedgehog (poof at poof.at of the wind-up), curls into a spiky ball and rolls LOW at the shared speed
+  // (jump rule, carry-through to the wall, 16 dmg); on the catch little spikes stick in the rival's bottom (spiky.t s, a code-only hop / wiggle) and she poofs back
+  // (poof.back of the recovery). SPIKY HUG! once. sp row: 0 guard, 1 spin, 2 poof, 3 hedgehog, 4 curling | 5 dust, 6 poof, 7 hug.
+  hedgehog: { sheet: "fx/bella_hedgehog", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.9, spawnX: 70, y: 0, r: 46, fps: 14, hitY: 70,
+    spiky: { t: 1.0 }, poof: { at: 0.45, back: 0.3, colors: ["#ffffff", "#ffc7ec", "#ff7ae0", "#ffd23f"] }, pop: "SPIKY HUG!", popColor: "#ff7ae0" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -181,7 +186,7 @@ export const CHARACTERS = {
   remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Special Delivery", desc: "Whistles in a car-hauler that backs up behind him, drops its ramp and sends one honking car rolling across the yard. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.delivery }),
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
-  bella: C("bella", "Bella", { title: "Garden Giggle", special: "Mistletoe Mayhem", desc: "Mistletoe sprouts over every nearby rival. They freeze in a smooch panic while hearts rain down.", families: ["kibitskiy"] }),
+  bella: C("bella", "Bella", { title: "Garden Giggle", special: "Spiky Hug", specialFx: "projectile", projectile: PROJECTILES.hedgehog, desc: "Poofs into a chubby, funny hedgehog, curls into a spiky ball and rolls across the yard. Little spikes stick in the rival's bottom and they hop around. SPIKY HUG!", families: ["kibitskiy"] }),
   elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Royal Eggnog Tsunami", desc: "Summons a royal wave of eggnog that sweeps the whole floor. Nutmeg sold separately.", families: ["kibitskiy"] }),
   paul: C("paul", "Paul", { title: "Coming Soon", special: "Stocking Stomp", desc: "A giant stocking slams down like a boot.", specialFx: "present", families: ["kibitskiy"] }),
   liliya: C("liliya", "Liliya", { title: "Coming Soon", special: "Jingle Bell Bounce", desc: "Bounces in on a giant jingle bell that rings rivals silly.", specialFx: "present", families: ["kibitskiy"] }),
