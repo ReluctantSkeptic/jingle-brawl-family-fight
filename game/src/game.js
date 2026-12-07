@@ -1169,7 +1169,7 @@ export class Game {
       final: (at) => {
         crumbs(at, 16); if (p.steam && m.carry) m.carry.o.steamT = 1.6;   // Vasily: the rival steams for a moment after the venik hit
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
-        if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - (p.popUp || 80), t: 0, color: p.popColor || "#ff7ae0", big: true });
+        if (p.pop) this.pops.push({ text: p.pop, x: p.popX ?? clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - (p.popUp || 80), t: 0, color: p.popColor || "#ff7ae0", big: true });
         if (p.kick) this.flameKick(f, dir, at);
         if (p.fireTumble && m.carry) this.releaseBurn(m.carry.o);
       } };

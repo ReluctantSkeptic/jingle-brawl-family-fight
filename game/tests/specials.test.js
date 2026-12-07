@@ -912,7 +912,7 @@ test("FGDF-56 Ares's Brick Tower Topple: shared rule for the brick wave (500 px/
   assert.equal(BY_ID.ares.projectile, PROJECTILES.lego); rollerChecks("ares", "BRICKSLIDE!");
 });
 test("FGDF-56: the tower is built fast during the wind-up (bricks snap in, sparkles, a brick counter) up to the top of the screen, wobbles, topples toward the rival and crashes into the wave", () => {
-  const T_ = PROJECTILES.lego.tower; assert.ok(T_.rows * T_.rowH >= GROUND - 340, "as tall as the screen allows with Ares standing on top (his head stays under the HUD)");
+  const T_ = PROJECTILES.lego.tower; assert.ok(T_.rows * T_.rowH >= GROUND - 380, "as tall as the screen allows with Ares standing on top (his head stays under the HUD)");
   const r = towerRun(1400); assert.equal(r.maxN, T_.rows, "every row snapped in"); assert.deepEqual(r.phases.slice(0, 3), ["build", "wobble", "topple"], "build, wobble, topple");
   assert.ok(r.bumps >= 10, `counter bumps on the snaps (${r.bumps})`); assert.ok(r.twinkles >= 2, "sparkles on the snaps");
   assert.ok(r.ang.some((x) => x > 0 && x < 0.2) && Math.max(...r.ang) > 1.4, `it wobbles then topples toward the rival (+x): max ${Math.max(...r.ang).toFixed(2)} rad`);

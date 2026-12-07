@@ -122,7 +122,7 @@ export const PROJECTILES = {
   // 16 dmg with full juice, SUPERINTELLIGENCE ACHIEVED! once. prompt.back/front = how far the rain reaches behind / ahead of him; lead/gap = block spacing; hop = hop height.
   prompt: { sheet: "fx/yuriy_blocks", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.7, recover: 0.8, spawnX: 60, y: 0, r: 50, fps: 8, hitY: 70,
     prompt: { text: "GPT, how me spell cat", at: 0.6, dur: 0.9, size: 46, linger: 3, back: 320, front: 160, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
-    roll: { turns: 1.5, hop: 34 }, pop: "SUPER\nINTELLIGENCE\nACHIEVED!", popUp: 400, popColor: "#39ff6a" },   // FGDF-47: three stacked lines, above the fighters
+    roll: { turns: 1.5, hop: 34 }, pop: "SUPER\nINTELLIGENCE\nACHIEVED!", popUp: 400, popX: 960, popColor: "#39ff6a" },   // FGDF-47: three stacked lines, above the fighters
   // hedgehog (Bella, FGDF-48): she poofs into a chubby, funny hedgehog (poof at poof.at of the wind-up), curls into a spiky ball and rolls LOW at the shared speed
   // (jump rule, carry-through to the wall, 16 dmg); on the catch little spikes stick in the rival's bottom (spiky.t s, a code-only hop / wiggle) and she poofs back
   // (poof.back of the recovery). SPIKY HUG! once. sp row: 0 guard, 1 spin, 2 poof, 3 hedgehog, 4 curling | 5 dust, 6 poof, 7 hug.
@@ -137,7 +137,7 @@ export const PROJECTILES = {
   // topples toward the rival and crashes; the crash sends a LOW wave of bouncing bricks along the floor (the shared rule). sp2 row: 0 guard, 1 scoop, 2-4 building | 5 shove | 6 flinch, 7 proud.
   lego: { row: "sp2", castSeq: [1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4], castFps: 9, landSeq: [6, 6, 7, 7], dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 2.0, recover: 1.0, spawnX: 49, y: 40, r: 44, hitY: 60, fps: 1,
     roll: { turns: 1, hop: 14 }, pop: "BRICKSLIDE!", popColor: "#ffd23f",
-    tower: { rows: 30, rowH: 22, w: 58, build: 1.65, wobble: 0.75, jumpAt: 0.2, topple: 0.5, debris: 36, colors: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
+    tower: { rows: 28, rowH: 22, w: 58, build: 1.65, wobble: 0.75, jumpAt: 0.2, topple: 0.5, debris: 36, colors: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
     wave: { bricks: 12, amp: 34 }, boom: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
