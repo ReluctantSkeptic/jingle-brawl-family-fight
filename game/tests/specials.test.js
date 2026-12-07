@@ -686,8 +686,8 @@ export const SPECIAL_CALLOUTS = {
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
-  grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "YEEHAW!", paul: "STOMP!",
-  liliya: "RING-A-LING!",
+  grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "YEEHAW!", paul: "KA-BLAMMO!",
+  liliya: "CARDIO!",
 };
 const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
 // JINGLE! is Ally S's themed callout, so the generic list is only banned for everyone else.
@@ -767,4 +767,67 @@ test("Em's pirouette (FGDF-26): little cookies of three kinds tumble off her (no
   const kinds = new Set(); let hearts = 0;
   for (let i = 0; i < 400; i++) { g.step(T); for (const p of g.parts) { if (p.type === "cookie") kinds.add(p.kind); if (p.type === "heart") hearts++; } }
   assert.deepEqual([...kinds].sort(), [0, 1, 2], "chocolate chip, pink-frosted sugar, gingerbread"); assert.equal(hearts, 0); assert.equal(100 - b.hp, 16);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// FGDF-53: Paul's Blunderbuss Blam (a bouncing rubber cork, recoil onto his butt, the cap flies) / FGDF-54: Liliya's Treadmill Takeoff
+test("FGDF-53 Paul's Blunderbuss Blam: shared rule (500 px/s, jumpable at 90 px, close carried to the wall, far reached), 16 dmg, KA-BLAMMO! once, 360 on the hit, facing both ways", () => {
+  rollerChecks("paul", "KA-BLAMMO!");
+  assert.equal(BY_ID.paul.projectile, PROJECTILES.cork); assert.equal(BY_ID.paul.projectile.pop, "KA-BLAMMO!");
+});
+test("FGDF-53: the cork bounces low along the floor (several small bounces, well under the jump clearance), spinning, with dust on each landing", () => {
+  const { g, a } = duel("paul", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1);
+  let ent = null, maxLift = 0, lands = 0, dust = 0, minLift = 1e9, rot0 = null;
+  for (let i = 0; i < 400; i++) { g.step(T); ent ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    if (ent && ent.life > 0 && ent.t < ent.life) { const l = g.corkLift(ent); if (ent.t > 0.5) { maxLift = Math.max(maxLift, l); minLift = Math.min(minLift, l); } lands = Math.max(lands, g.corkLandings(ent)); } }
+  assert.ok(ent, "the cork flew"); assert.ok(maxLift < 60 && maxLift > 25, `bounces stay low (${maxLift.toFixed(0)} px)`); assert.ok(minLift < 3, "touches the floor between bounces");
+  assert.ok(lands >= 4, `several bounces (${lands})`); assert.ok(ent.lands >= 4, "each landing puffs dust and a tiny shake");
+  assert.equal(ent.y, GROUND - 55, "its hit position stays the grounded rule line");
+});
+test("FGDF-53: the recoil blasts Paul backwards (away from the rival, inside the arena), the cap flies off and lands behind him; his sit-down recovery locks him for ~1.5 s", () => {
+  for (const [xs, face] of [[[500, 1300], 1], [[1400, 500], -1], [[120, 700], 1], [[1480, 800], -1]]) {
+    const { g, a, b } = duel("paul", "remi", xs); a.meter = 100; g.attack("a", face); a.meter = 100; g.attack("a", "sp", face);
+    const x0 = a.x; let cap = null, capY = [], shake = 0, smoke = 0, locked = 0;
+    for (let i = 0; i < 360; i++) { g.step(T); cap ||= g.ents.find((e) => e.kind === "cap"); if (cap) capY.push(cap.y); shake = Math.max(shake, g.shake); smoke = Math.max(smoke, g.parts.filter((p) => p.type === "smoke").length); if (g.recovering(a)) locked++;
+      assert.ok(a.x >= LEFT && a.x <= RIGHT, `Paul stays in the arena (${a.x})`); }
+    assert.ok(cap, "the cap flies"); assert.ok(Math.min(...capY) < GROUND - 400, "the cap pops up high"); assert.ok(Math.abs(cap.y - (GROUND - 22)) < 2 || cap.t >= cap.life, "and comes to rest on the floor");
+    assert.ok(shake >= 8 && smoke >= 3, `blast juice: shake ${shake}, smoke ${smoke}`); assert.ok(locked >= 80, `he sits dazed for a while (${locked} ticks)`);
+    if (xs[0] > 150 && xs[0] < 1450) { const moved = (x0 - a.x) * face; assert.ok(moved > 60 && moved <= 171, `blasted backwards ${moved.toFixed(0)} px`); }
+    assert.equal(a.face, face, "still facing the rival, upright"); assert.equal(a.slide, null);
+  }
+});
+test("FGDF-53: Paul's cork does the shared 360: the carried rival spins once and lands upright; the callout is the blast, not the hit", () => {
+  const far = rollRun("paul", 1500); assert.ok(far.tumble); assert.ok(!far.b.rolling && !far.b.rollA, "upright after");
+  const t = far.seen[0]; assert.equal(far.seen.length, 1); assert.equal(t.text, "KA-BLAMMO!"); assert.ok(Math.abs(t.x - far.a.x) < 400, "shouted at the gun, not at the wall");
+});
+
+const treadRun = (rivalX, { dodge = false, face = 1, from = 500 } = {}) => {
+  const { g, a, b } = duel("liliya", "remi", [from, rivalX]); a.meter = 100; g.attack("a", "sp", face);
+  const r = { g, a, b, seen: [], stages: new Set(), xs: [], scramble: 0, rolled: false, rollMax: 0, jumped: false, sweat: 0, jog: false, back: false, slam: 0, ent: null, gone: false, pose: true, finalAt: null };
+  for (let i = 0; i < 1100; i++) {
+    if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
+    g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
+    r.slam = Math.max(r.slam, g.shake); r.ent ||= g.ents.find((e) => e.kind === "mat" && e.owner === a);
+    const e = r.ent; if (e && e.t < e.life) { if (e.phase === "out" && !e.carry) r.xs.push([e.t, e.x]); if (e.stage !== undefined) r.stages.add(e.stage); r.jog ||= a.matE === e && a.spLock; r.back ||= e.phase === "back"; }
+    if (b.scrambleT > 0) r.scramble++; if (b.rolling || b.rollA > 0) { r.rolled = true; r.rollMax = Math.max(r.rollMax, b.rollA || 0); }
+    r.sweat = Math.max(r.sweat, g.parts.filter((p) => p.type === "crumb" && p.c === "#9fe3ff").length);
+  }
+  r.gone = !!r.ent && r.ent.t >= r.ent.life; return r;
+};
+test("FGDF-54 Liliya's Treadmill Takeoff: the belt runs low at 500 px/s (far rival reached), a close rival is carried to the wall, CARDIO! once, 16 total, jumpable, facing both ways", () => {
+  const M = BY_ID.liliya.mat; assert.equal(BY_ID.liliya.specialFx, "mat"); assert.equal(M.dmg, 16); assert.ok(M.y < S.clear && M.belt);
+  const far = treadRun(1500); assert.equal(100 - far.b.hp, 16); assert.deepEqual(far.seen.map((p) => p.text), ["CARDIO!"], "one callout"); assert.ok(far.b.x > RIGHT - 300, "carried to the far wall");
+  const xs = far.xs, [t0, xa] = xs[4], [t1, xb] = xs[40]; assert.ok(Math.abs((xb - xa) / (t1 - t0) - S.speed) < 5, "500 px/s");
+  const close = treadRun(660); assert.equal(100 - close.b.hp, 16); assert.deepEqual(close.seen.map((p) => p.text), ["CARDIO!"]); assert.ok(close.scramble > 30, "a close rival is carried (scrambling) to the wall");
+  const dodged = treadRun(1300, { dodge: true }); assert.ok(dodged.jumped); assert.equal(dodged.b.hp, 100, "a jumper clears the belt (90 px)");
+  const left = treadRun(700, { face: -1, from: 1400 }); assert.equal(100 - left.b.hp, 16, "also facing left"); assert.ok(left.b.x < LEFT + 300, "carried to the left wall");
+});
+test("FGDF-54: she slams the treadmill (shake), jogs in place on it while sweat flies and the readout climbs 6.0 -> 9.0 -> 12.0!, then the belt retracts", () => {
+  const r = treadRun(1500); assert.ok(r.slam >= 8, `slam shake ${r.slam}`); assert.ok(r.jog, "she jogs on it (locked in the jog pose)");
+  assert.deepEqual([...r.stages].sort(), [0, 1, 2], "the readout climbs through all three speeds"); assert.deepEqual(BY_ID.liliya.mat.speeds, ["6.0", "9.0", "12.0!"]);
+  assert.ok(r.sweat >= 3, `sweat drops fly (${r.sweat})`); assert.ok(r.back, "the belt retracts"); assert.ok(r.gone && r.a.matE === null, "and vanishes"); assert.equal(Math.abs(r.a.x - 500) < 1, true, "she never leaves her spot");
+});
+test("FGDF-54: the carried rival scrambles along the belt (code-only wiggle) and is flung off the end into a 360 that lands upright", () => {
+  const r = treadRun(700); assert.ok(r.scramble > 60, `scrambling legs while carried (${r.scramble} ticks)`); assert.ok(r.rolled && r.rollMax > 1, "a 360 on the fling");
+  assert.ok(!r.b.rolling && !r.b.rollA && !(r.b.scrambleT > 0), "upright and still at the end"); assert.ok(r.b.y >= GROUND - 1);
 });

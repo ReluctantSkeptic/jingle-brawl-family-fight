@@ -826,8 +826,10 @@
   "grandpa",
   "grandpa_st",
   "inna",
+  "liliya",
   "mars",
   "matt",
+  "paul",
   "phoebe",
   "roman",
   "slavic",
@@ -881,6 +883,9 @@
   ],
   "elizabeth": [
    "fx/elizabeth_capybara"
+  ],
+  "paul": [
+   "fx/paul_cork"
   ]
  }
 }

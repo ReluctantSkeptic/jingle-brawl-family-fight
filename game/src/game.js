@@ -58,13 +58,12 @@ const LEGACY = {
   remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
   shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
   alla_s: { kind: "present", r: 40, y: 40, spin: true, pop: "JINGLE!", popColor: "#ffd23f" },
-  paul: { kind: "present", r: 40, y: 40, spin: true, pop: "STOMP!", popColor: "#e8364a" },
-  liliya: { kind: "present", r: 40, y: 40, spin: true, pop: "RING-A-LING!", popColor: "#ffd23f" },
   present: { kind: "present", r: 40, y: 40, spin: true, pop: "SURPRISE!", popColor: "#e8364a" },
 };
 // Fighter-travel specials without a roster rush config: Grandpa belly-slides in his Santa hat.
 const RIDERS = {
 };
+const S_BELT = 500;   // the treadmill belt's chevrons scroll at the special's speed
 const SPECIAL_CAST = 0.5;   // wind-up before the special lands; only the caster is held (no global freeze)
 const axis = (input) => Number(input.r) - Number(input.l);
 // The jump row is planted → lift → tuck → unfold → planted. The world
@@ -351,6 +350,10 @@ export class Game {
     const dur = proj?.startup ?? SPECIAL_CAST;
     f.cast = { f, char: f.char, name: f.name, t: 0, dur, target: this.nearestEnemy(f) };
     this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, dur + 0.05); f.vx = 0;
+    if (proj?.slamAt) {   // Liliya (FGDF-54): the treadmill comes down on the floor: shake and dust both ways
+      const dir = this.sideOf(f, f.cast.target);
+      this.after(proj.slamAt, () => { if (f.ko || !f.cast) return; this.shake = Math.max(this.shake, 9); this.boom(f.x + dir * 90, GROUND - 14, proj.boom); this.dust(f.x + dir * 60, GROUND - 6, -1, 5); this.dust(f.x + dir * 110, GROUND - 6, 1, 5); });
+    }
     if (proj?.build) {   // Ares (FGDF-36): the block buddy is built in front of him during the wind-up, one block per step (bottom, middle, top)
       const dir = this.sideOf(f, f.cast.target), B = proj.build;
       this.spawn({ kind: "build", team: f.team, owner: f, proj, sheet: proj.sheet, x: clamp(f.x + dir * proj.spawnX, LEFT - 40, RIGHT + 40), y: GROUND - proj.y, face: dir, vx: 0, vy: 0, life: dur, dmg: 0, n: 0,
@@ -469,13 +472,14 @@ export class Game {
     const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
-    const signed = !!(p.paint || p.explode || p.slam);
+    const signed = !!(p.paint || p.explode || p.slam || p.cork);
     const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : p.prompt ? this.promptHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
     if (p.deliver) this.pops.push({ text: p.pop, x: clamp(f.x, LEFT + 200, RIGHT - 200), y: GROUND - 340, t: 0, color: p.popColor, big: true });   // he points and shouts ПОЕХАЛИ! once
+    if (p.cork) this.corkFire(f, p, dir);   // FGDF-53: the blunderbuss goes off (callout, smoke, recoil, the cap flies)
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
-      tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e);
+      tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e); if (p.cork) this.corkTick(e, p);
         if (p.roll && e.carry) this.paceRoll(e.carry.o, e.x + dir * SPECIAL_RULE.speed * (dt || 0) + dir * (e.half ?? 76), dir, dt || 0);
         if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
    // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
@@ -504,6 +508,49 @@ export class Game {
       },
       onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.poofOff) this.boom(e.x, e.y - 50, p.poof.colors);   // Elizabeth's rodeo: the pair poofs off
  if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
+  }
+
+  // Paul's Blunderbuss Blam (FGDF-53). The cork is shot from the muzzle, drops to the floor and then bounces low along it (a code-only bounce:
+  // its hit position stays the rule's grounded line), spinning as it rolls. The recoil slides Paul back (away from the rival, inside the arena).
+  corkLift(e) {
+    const C = e.proj.cork, t0 = Math.sqrt(2 * C.drop / C.g);
+    if (e.t < t0) return C.drop - 0.5 * C.g * e.t * e.t;
+    const tau = e.t - t0, A = C.amp * (0.62 + 0.38 * Math.exp(-tau * 1.1)), u = (tau / C.per) % 1;
+    return A * 4 * u * (1 - u);
+  }
+  corkLandings(e) { const C = e.proj.cork, t0 = Math.sqrt(2 * C.drop / C.g); return e.t < t0 ? 0 : 1 + Math.floor((e.t - t0) / C.per); }
+  corkTick(e, p) {
+    if (e.sx === undefined) e.sx = e.x;
+    const n = this.corkLandings(e);
+    if (n > (e.lands || 0)) { e.lands = n; this.dust(e.x, GROUND - 6, -e.face, 3); this.shake = Math.max(this.shake, 2.5); }
+  }
+  corkFire(f, p, dir) {
+    const C = p.cork, mx = f.x + dir * C.muzzleX, my = GROUND - C.muzzleY;
+    this.shake = Math.max(this.shake, C.shake); this.boom(mx, my, C.boom);
+    for (let k = 0; k < 4; k++) this.after(k * 0.04, () => this.parts.push({ type: "pburst", x: mx + rand(-30, 30), y: my + rand(-30, 30), t: 0, life: 0.2, big: true, dir, cover: 0 }));
+    for (let k = 0; k < 3; k++) this.parts.push({ type: "smoke", x: mx - dir * rand(10, 80), y: my - rand(20, 80), t: 0, life: rand(0.35, 0.55) });   // a few small puffs up and behind the gun, never over the cork
+    this.dust(f.x, GROUND - 6, -dir, 7); this.dust(f.x - dir * 40, GROUND - 6, -dir, 5);
+    this.pops.push({ text: p.pop, x: clamp(f.x + dir * 160, LEFT + 220, RIGHT - 220), y: GROUND - 380, t: 0, color: p.popColor, big: true });
+    f.slide = { x0: f.x, x1: clamp(f.x - dir * C.slide, LEFT + 50, RIGHT - 50), t: 0, dur: C.slideT };
+    // the hunting cap pops off his head, flips through the air and bounces to rest behind him
+    this.spawn({ kind: "cap", team: f.team, owner: f, x: f.x - dir * 6, y: GROUND - 250, vx: -dir * 230, vy: -1100, grav: 2600, life: 2.4, rot: 0, spin: -dir * 11, dmg: 0, face: dir,
+      update: (c, dt) => { c.rot += (c.spin || 0) * dt;
+        if (c.grav && c.y >= GROUND - 22 && c.vy > 0) { c.y = GROUND - 22; if (c.vy > 380) { c.vy *= -0.4; c.vx *= 0.65; c.spin *= 0.6; this.dust(c.x, GROUND - 6, Math.sign(c.vx) || 1, 2); } else { c.vy = 0; c.vx = 0; c.grav = 0; c.spin = 0; c.rot = Math.round(c.rot / Math.PI) * Math.PI; } }
+        c.x = clamp(c.x, LEFT, RIGHT); } });
+  }
+  drawCork(e, sh, at) {
+    const c = this.ctx, C = e.proj.cork, s = at ? fighterScale(at) : FIGHT_SCALE, lift = this.corkLift(e), t0 = Math.sqrt(2 * C.drop / C.g);
+    const tau = e.t - t0, sq = tau < 0 ? 0 : Math.max(0, 1 - Math.min(tau % C.per, C.per - (tau % C.per)) / 0.06);
+    const ang = e.face * ((e.x - (e.sx ?? e.x)) / e.proj.r);
+    c.save(); c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(Math.round(e.x), GROUND - 4, e.proj.r * (0.95 - Math.min(0.4, lift / 220)), 9, 0, 0, 7); c.fill(); c.restore();
+    c.save(); c.translate(Math.round(e.x), Math.round(e.y - lift));
+    c.translate(0, e.proj.r); c.scale(1 + 0.22 * sq, 1 - 0.2 * sq); c.translate(0, -e.proj.r);   // squash on touchdown (pivot at the floor)
+    c.rotate(ang); drawFxFrame(c, sh, Math.floor(Math.abs(ang) / Math.PI) % 2, 1, s); c.restore();
+  }
+  drawCap(e) {
+    const sh = fxSheet("fx/paul_cork"), at = fightAtlas(e.owner.char), c = this.ctx; if (!sh) return;
+    c.save(); c.globalAlpha = Math.min(1, (e.life - e.t) / 0.5); c.translate(Math.round(e.x), Math.round(e.y)); c.rotate(e.rot);
+    drawFxFrame(c, sh, 2 + (Math.floor(e.t * 8) % 2), 1, at ? fighterScale(at) : FIGHT_SCALE); c.restore();
   }
 
   // Grandma KB's Power Chord (FGDF-45): a rainbow music-note / sound-ring wave rolls along the floor (the standard jump rule, carry
@@ -836,21 +883,23 @@ export class Game {
       update: (e, dt) => {
         e.pt += dt; e.vx = 0; e.vy = 0;
         f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
-        if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
+        if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; e.carry.o.scrambleT = 0; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
         if (e.phase === "out") {
           const hit = { f, dmg: m.dmg, kb: m.kb, up: m.up, stun: m.stun, y: GROUND - 70, noPop: true,
             pulse: (at) => { this.parts.push({ type: "pburst", x: at.x + rand(-16, 16), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
-            final: (at) => { const o = e.carry.o; this.advanceRoll(o, 1, 0); this.boom(at.x, at.y, cols);   // snap any leftover of the 360 so they land upright
+            final: (at) => { const o = e.carry.o; if (m.belt) { o.scrambleT = 0; o.tumbleT = 0; this.startRoll(o, dir, 1, 26); o.rollHeld = false; this.shake = Math.max(this.shake, 8); } else this.advanceRoll(o, 1, 0); this.boom(at.x, at.y, cols);   // snap any leftover of the 360 so they land upright
               this.pops.push({ text: m.pop || "NAMASTE!", x: at.x, y: at.y - 140, t: 0, color: m.popColor || "#9a62e0", big: true }); } };
+          if (m.belt) this.beltTick(e, f, m, dir, dt);
           if (e.carry) {
             const o = e.carry.o, nx = e.x + dir * S.speed * dt;
+            if (m.belt) this.scrambleTick(e, o, dir, dt);
             this.advanceRoll(o, dt, Math.abs((dir > 0 ? RIGHT : LEFT) - (nx + dir * half)) / S.speed);
             if (this.ruleCarry(e.carry, nx, dir, half, dt, hit)) { o.rollHeld = false; toRest(e); } else e.x = nx;
             return;
           }
           const nx = e.x + dir * S.speed * dt, o = this.ruleVictim(f, e.x, nx, half, dir);
           if (o && o.inv > 0 && e.hold < S.holdMax) { e.hold += dt; return; }   // waits on an invulnerable rival
-          if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; this.startRoll(o, dir); if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) { o.rollHeld = false; toRest(e); } return; }
+          if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; if (!m.belt) this.startRoll(o, dir); if (this.ruleCarry(e.carry, e.x, dir, half, 0, hit)) { o.rollHeld = false; toRest(e); } return; }
           e.x = nx;
           if ((e.x - this.ruleEnd(dir)) * dir >= 0) toRest(e);
           return;
@@ -864,6 +913,38 @@ export class Game {
         }
       } });
     f.matE = e; return e;
+  }
+  // Liliya's treadmill belt (FGDF-54): sweat flies while she jogs, the readout stage follows how far the belt has run; the carried rival scrambles.
+  beltTick(e, f, m, dir, dt) {
+    e.sweatT = (e.sweatT || 0) - dt;
+    if (e.sweatT <= 0) { e.sweatT = 0.07; this.parts.push({ type: "crumb", x: f.x - dir * rand(0, 24), y: GROUND - rand(190, 270), vx: -dir * rand(80, 300), vy: rand(-460, -200), t: 0, life: rand(0.45, 0.8), r: rand(4, 7), c: "#9fe3ff" }); }
+    e.stage = e.phase !== "out" ? 2 : Math.min(2, Math.floor(3 * Math.abs(e.x - e.x0) / Math.max(1, Math.abs(this.ruleEnd(dir) - e.x0))));
+    if (e.stage !== e.lastStage) { e.lastStage = e.stage; e.stageT = 0; if (e.stage === 2) this.shake = Math.max(this.shake, 3); }
+    e.stageT = (e.stageT || 0) + dt;
+  }
+  scrambleTick(e, o, dir, dt) {
+    o.scrambleT = 0.25; o.scrambleDir = dir; e.dustT = (e.dustT || 0) - dt;
+    if (e.dustT <= 0) { e.dustT = 0.05; this.dust(o.x - dir * 10, GROUND - 6, -dir, 1); }
+  }
+  drawBelt(e) {
+    const c = this.ctx, d = e.face, m = e.proj, lead = (m.r * 0.7 + 48) - 20, fx0 = Math.round(e.x0), fx1 = Math.round(e.x + d * lead), a = Math.min(fx0, fx1), b = Math.max(fx0, fx1);
+    if (b - a > 6) {
+      c.save(); c.beginPath(); c.rect(a, GROUND - 40, b - a, 40); c.clip();
+      c.fillStyle = "#1d1a26"; c.fillRect(a, GROUND - 32, b - a, 28);                // outline
+      c.fillStyle = "#6c6880"; c.fillRect(a, GROUND - 30, b - a, 6);                 // top rail
+      c.fillStyle = "#2c2a38"; c.fillRect(a, GROUND - 24, b - a, 16);                // rubber belt
+      c.fillStyle = "#56526a"; c.fillRect(a, GROUND - 10, b - a, 4);                 // bottom rail
+      c.fillStyle = "#8bf06a"; const off = (e.t * S_BELT * d) % 40;                  // chevrons run along the belt, outward
+      for (let x = a - 40 + ((off % 40) + 40) % 40; x < b; x += 40) { c.beginPath(); c.moveTo(x, GROUND - 22); c.lineTo(x + 8 * d, GROUND - 16); c.lineTo(x, GROUND - 10); c.lineTo(x + 4 * d, GROUND - 10); c.lineTo(x + 12 * d, GROUND - 16); c.lineTo(x + 4 * d, GROUND - 22); c.closePath(); c.fill(); }
+      c.restore();
+      c.fillStyle = "#1d1a26"; c.beginPath(); c.arc(fx1, GROUND - 17, 15, 0, 7); c.fill(); c.fillStyle = "#8d89a3"; c.beginPath(); c.arc(fx1, GROUND - 17, 11, 0, 7); c.fill(); c.fillStyle = "#4a4660"; c.beginPath(); c.arc(fx1, GROUND - 17, 4, 0, 7); c.fill();
+      c.fillStyle = "#1d1a26"; for (let x = a + 30; x < b - 20; x += 180) c.fillRect(x, GROUND - 5, 22, 5);   // little feet
+    }
+    if (e.phase === "back" && b - a <= 6) return;
+    const o = e.owner, w = 104, h = 42, k = e.stageT < 0.15 ? 1 + 0.25 * (1 - e.stageT / 0.15) : 1, lab = m.speeds[Math.max(0, Math.min(2, e.stage || 0))], x = Math.round(o.x), y = GROUND - 372;   // LCD speed readout over her head
+    c.save(); c.translate(x, y); c.scale(k, k); c.globalAlpha = e.phase === "back" ? Math.max(0, 1 - e.pt / 0.3) : 1;
+    c.fillStyle = "#1d1a26"; c.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8); c.fillStyle = "#12331a"; c.fillRect(-w / 2, -h / 2, w, h);
+    c.fillStyle = e.stage === 2 ? "#e8ff6a" : "#7dff6a"; c.font = "bold 32px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(lab, 0, 2); c.restore();
   }
   // the roll's size: it gets smaller as the mat unrolls (and grows back as it rolls back up)
   matRoll(e) { return 1 - 0.35 * Math.min(1, Math.abs(e.x - e.x0) / 1400); }
@@ -1027,7 +1108,7 @@ export class Game {
   physics(dt, frozenInputs) {
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
@@ -1045,6 +1126,7 @@ export class Game {
       }
       // movement
       if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
+      if (f.slide) { const sl = f.slide; sl.t += dt; const k = Math.min(1, sl.t / sl.dur); f.x = sl.x0 + (sl.x1 - sl.x0) * (1 - (1 - k) * (1 - k)); f.vx = 0; if (k >= 1 || f.ko) f.slide = null; }   // FGDF-53: Paul's blunderbuss recoil
       if (f.spLock && f.spPoseT <= 0 && !f.ride) f.spLock = f.spLand = false;
       if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
@@ -1362,6 +1444,7 @@ export class Game {
     if (wind && f.cast.t > 0.12) return ["sp", wind[Math.floor(f.cast.t * this.rushOf(f.cast.char).windFps) % wind.length]];
     if (f.cast) { const n = this.vineOf(f.cast.char)?.castFrames || spStart; return ["sp", Math.min(n - 1, Math.floor(f.cast.t / f.cast.dur * n))]; }
     if (f.vineE) { const e = f.vineE; return ["sp", e.phase === "reel" ? 4 : e.phase === "bonk" ? (e.pt < e.proj.bonkAt * 0.6 ? 5 : 6) : e.phase === "fling" ? 6 : 3]; }   // Faya: lash 3, reel 4, bonk 5-6
+    if (f.matE?.proj.jog) return ["sp", f.matE.t < 0.1 ? 3 : 4 + Math.floor((f.matE.t - 0.1) * f.matE.proj.jog) % 4];   // Liliya: steps on (3), then jogs in place on the treadmill (4-7)
     if (f.matE) { const t = f.matE.t; return ["sp", t < 0.14 ? 3 : t < 0.4 ? 4 : 5 + (Math.floor((t - 0.4) / 0.7) % 2)]; }   // Inna: push 3, rise 4, tree pose 5-6
     if (f.mode?.type === "rodeo" || f.mode?.type === "flop") return ["sp", spEnd];
     if (f.mode?.type === "rush") return ["sp", spStart + Math.floor(f.mode.t * f.mode.cfg.spinFps) % (spEnd - spStart + 1)];   // the spin loop
@@ -1399,6 +1482,11 @@ export class Game {
     if (f.danceT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-45: the Power Chord's code-only wiggle dance on their own hit frame (side-to-side sway, rotation, a bob)
       const ph = this.time * 13.8, h = bodyExtent(at).h;
       c.translate(Math.sin(ph) * 16, -Math.abs(Math.sin(ph)) * 9); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.2); c.translate(0, h / 2);
+    }
+    if (f.scrambleT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-54: dragged along the treadmill belt: a code-only scramble (leaning back, a frantic bob, legs windmilling under them)
+      const ph = this.time * 26, h = bodyExtent(at).h, sd = f.scrambleDir || 1;
+      c.save(); c.lineCap = "round"; for (let i = 0; i < 2; i++) { const a = ph * 1.4 + i * Math.PI, sx = Math.cos(a) * 30, sy = Math.sin(a) * 14 - 12; c.strokeStyle = "#1d1a26"; c.lineWidth = 15; c.beginPath(); c.moveTo(0, -48); c.lineTo(sx, sy); c.stroke(); c.strokeStyle = "#47589e"; c.lineWidth = 9; c.beginPath(); c.moveTo(0, -48); c.lineTo(sx, sy); c.stroke(); c.fillStyle = "#fff"; c.strokeStyle = "#1d1a26"; c.lineWidth = 3; c.beginPath(); c.ellipse(sx + sd * 6, sy + 3, 13, 7, 0, 0, 7); c.fill(); c.stroke(); } c.restore();
+      c.translate(-sd * 6 + Math.sin(ph) * 5, -Math.abs(Math.sin(ph * 0.5)) * 12); c.translate(0, -h / 2); c.rotate(-sd * 0.22 + Math.sin(ph) * 0.05); c.translate(0, h / 2);
     }
     if (f.spikeT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-48: spikes in the bottom: OW! a code-only hop with a wobble (about a second)
       const ph = this.time * 17, h = bodyExtent(at).h;
@@ -1544,7 +1632,9 @@ export class Game {
         else { c.fillStyle = "#5fae2e"; c.beginPath(); c.arc(e.x, e.y, 22, 0, 7); c.fill(); }
         break;
       }
-      case "mat": {   // the flat mat laid on the floor behind the rolling front (chunky pixel band), then the roll strip, smaller as it unrolls
+      case "mat": {
+        if (e.proj.belt) { this.drawBelt(e); break; }
+        // the flat mat laid on the floor behind the rolling front (chunky pixel band), then the roll strip, smaller as it unrolls
         const d = e.face, k = this.matRoll(e), cl = e.proj.colors || ["#2a1840", "#7a52b8", "#b58be8"], a = Math.round(Math.min(e.x0, e.x) / 2) * 2, b = Math.round(Math.max(e.x0, e.x) / 2) * 2;
         if (b - a > 4) {
           c.save(); c.fillStyle = cl[0]; c.fillRect(a, GROUND - 12, b - a, 12); c.fillStyle = cl[1]; c.fillRect(a + 2, GROUND - 10, b - a - 4, 8); c.fillStyle = cl[2]; c.fillRect(a + 2, GROUND - 10, b - a - 4, 4);
@@ -1573,6 +1663,7 @@ export class Game {
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         if (sh && e.kind === "projectile" && e.proj.prompt) { this.drawBlocks(e, sh, at); break; }
+        if (sh && e.kind === "projectile" && e.proj.cork) { this.drawCork(e, sh, at); break; }
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life);
           if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth
@@ -1583,6 +1674,7 @@ export class Game {
         else fx.present(c, e.x, e.y, e.r, e.t * 8);
         break;
       }
+      case "cap": this.drawCap(e); break;
       case "chordfx": this.drawChordStage(e); break;
       case "hauler": this.drawHauler(e); break;
       case "promptfx": this.drawPromptBehind(e); break;

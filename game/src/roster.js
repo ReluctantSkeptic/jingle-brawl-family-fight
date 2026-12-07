@@ -63,9 +63,18 @@ export const VINES = {
 export const MATS = {
   yoga: { sheet: "fx/inna_mat", dmg: 16, kb: 760, up: 640, stun: 0.9, startup: 0.6, recover: 0.5, spawnX: 80, y: 36, r: 44, fps: 14, rest: 0.3, backSpeed: 1100, flip: 1.1,
     colors: ["#170018", "#822398", "#c372dc"], boom: ["#c372dc", "#822398", "#ffffff", "#7fe0d0"], pop: "NAMASTE!", popColor: "#9a62e0" },
+  // treadmill (Liliya, FGDF-54): she slams a treadmill down; its belt shoots out low across the floor like a conveyor (the travelling hitbox, the
+  // shared rule), she jogs in place on the deck, a speed readout climbs 6.0 / 9.0 / 12.0!, the carried rival scrambles along and is flung into a 360.
+  treadmill: { belt: true, jog: 12, slamAt: 0.8, dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.2, recover: 0.3, spawnX: 108, y: 36, r: 44, rest: 0.4, backSpeed: 1100,
+    boom: ["#7dff6a", "#ffffff", "#8fd8ff", "#ff7ac8"], pop: "CARDIO!", popColor: "#7dff6a", speeds: ["6.0", "9.0", "12.0!"] },
 };
 
 export const PROJECTILES = {
+  // cork (Paul, FGDF-53): a huge camo blunderbuss goes KA-BLAMMO!, the recoil sits Paul on his butt (his cap flies off) and a beach-ball-sized
+  // rubber cork bounces low along the floor; the carried rival does the shared 360 flip. The callout is the blast.
+  cork: { sheet: "fx/paul_cork", dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 120, y: 55, r: 55, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
+    pop: "KA-BLAMMO!", popColor: "#ff8a1f",
+    cork: { muzzleX: 95, muzzleY: 165, drop: 110, g: 2600, amp: 38, per: 0.36, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, roll: { turns: 2, hop: 28 }, pop: "TIMBER!", popColor: "#6b3f1f" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
@@ -193,8 +202,8 @@ export const CHARACTERS = {
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Spiky Hug", specialFx: "projectile", projectile: PROJECTILES.hedgehog, desc: "Poofs into a chubby, funny hedgehog, curls into a spiky ball and rolls across the yard. Little spikes stick in the rival's bottom and they hop around. SPIKY HUG!", families: ["kibitskiy"] }),
   elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Capybara Rodeo", specialFx: "projectile", projectile: PROJECTILES.capybara, desc: "Summons a giant, very calm capybara in a poof, hops on its back and rides it like a rodeo cowboy across the yard. YEEHAW!", families: ["kibitskiy"] }),
-  paul: C("paul", "Paul", { title: "Coming Soon", special: "Stocking Stomp", desc: "A giant stocking slams down like a boot.", specialFx: "present", families: ["kibitskiy"] }),
-  liliya: C("liliya", "Liliya", { title: "Coming Soon", special: "Jingle Bell Bounce", desc: "Bounces in on a giant jingle bell that rings rivals silly.", specialFx: "present", families: ["kibitskiy"] }),
+  paul: C("paul", "Paul", { title: "Outdoorsman", special: "Blunderbuss Blam", desc: "Hauls out a ridiculously huge camo blunderbuss with a wobbly scope and fires a beach-ball-sized rubber cork that bounces along the floor. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.cork, families: ["kibitskiy"] }),
+  liliya: C("liliya", "Liliya", { title: "Cardio Queen", special: "Treadmill Takeoff", desc: "Slams down a treadmill and jogs on it while the belt shoots across the yard like a conveyor, yanking rivals along with scrambling legs and flinging them into a spin. Jump it!", specialFx: "mat", mat: MATS.treadmill, families: ["kibitskiy"] }),
 };
 
 // Display order for each family party (do not alphabetize).
