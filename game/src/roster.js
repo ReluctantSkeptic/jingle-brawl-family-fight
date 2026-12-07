@@ -113,6 +113,11 @@ export const PROJECTILES = {
   // (poof.back of the recovery). SPIKY HUG! once. sp row: 0 guard, 1 spin, 2 poof, 3 hedgehog, 4 curling | 5 dust, 6 poof, 7 hug.
   hedgehog: { sheet: "fx/bella_hedgehog", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.9, spawnX: 70, y: 0, r: 46, fps: 14, hitY: 70,
     spiky: { t: 1.0 }, poof: { at: 0.45, back: 0.3, colors: ["#ffffff", "#ffc7ec", "#ff7ae0", "#ffd23f"] }, pop: "SPIKY HUG!", popColor: "#ff7ae0" },
+  // capybara (Elizabeth, FGDF-49): she summons a giant, deadpan, LOW and squat capybara in a poof, jumps on its back and rides it like a rodeo cowboy on a wild bull
+  // (bucking, one hand up, hat waving): the capybara charges LOW at the shared speed (jump rule, the hit is the capybara's 70 px, carry-through to the wall, 16 dmg),
+  // YEEHAW! once; at the wall the pair poofs off and she poofs back at the end of the recovery. sp row: 0 guard, 1 summon, 2 poof, 3 leap, 4 astride | 5 dust, 6 poof, 7 hat tip.
+  capybara: { sheet: "fx/elizabeth_capybara", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.3, recover: 0.9, spawnX: -20, y: 0, r: 60, fps: 10, hitY: 70,
+    poofOff: true, poof: { at: 0.4, back: 0.3, colors: ["#ffffff", "#f2e6c8", "#e8c48a", "#ffd23f"] }, pop: "YEEHAW!", popColor: "#ffd23f" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -187,7 +192,7 @@ export const CHARACTERS = {
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Special Delivery", desc: "Whistles in a car-hauler that backs up behind him, drops its ramp and sends one honking car rolling across the yard. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.delivery }),
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Spiky Hug", specialFx: "projectile", projectile: PROJECTILES.hedgehog, desc: "Poofs into a chubby, funny hedgehog, curls into a spiky ball and rolls across the yard. Little spikes stick in the rival's bottom and they hop around. SPIKY HUG!", families: ["kibitskiy"] }),
-  elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Royal Eggnog Tsunami", desc: "Summons a royal wave of eggnog that sweeps the whole floor. Nutmeg sold separately.", families: ["kibitskiy"] }),
+  elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Capybara Rodeo", specialFx: "projectile", projectile: PROJECTILES.capybara, desc: "Summons a giant, very calm capybara in a poof, hops on its back and rides it like a rodeo cowboy across the yard. YEEHAW!", families: ["kibitskiy"] }),
   paul: C("paul", "Paul", { title: "Coming Soon", special: "Stocking Stomp", desc: "A giant stocking slams down like a boot.", specialFx: "present", families: ["kibitskiy"] }),
   liliya: C("liliya", "Liliya", { title: "Coming Soon", special: "Jingle Bell Bounce", desc: "Bounces in on a giant jingle bell that rings rivals silly.", specialFx: "present", families: ["kibitskiy"] }),
 };

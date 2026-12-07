@@ -594,6 +594,16 @@ test("FGDF-48: Bella's spikes are code-drawn and small (never cover the face, th
   g.drawSpikes(ctx, b, 200); assert.ok(calls.filter((k) => k === "lineTo").length >= 7 && !calls.includes("fillRect"), "a handful of small triangles, no wash over the screen");
 });
 
+test("Elizabeth's Capybara Rodeo (FGDF-49): she summons a low, squat capybara and rides it; YEEHAW! once; it jumps over, carries when close, travels when far; the pair poofs off", () => {
+  const P = BY_ID.elizabeth.projectile; assert.equal(P, PROJECTILES.capybara); assert.equal(BY_ID.elizabeth.special, "Capybara Rodeo");
+  const { far, close } = rollerChecks("elizabeth", "YEEHAW!");
+  for (const r of [far, close]) assert.ok(r.parts >= 1, "a poof sparkle ring");
+  assert.equal(far.b.spikeT || 0, 0, "no spikes (that is Bella)");
+  const { g, a } = duel("elizabeth", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); let rings = 0;
+  for (let i = 0; i < 500; i++) { rings += g.parts.filter((q) => q.type === "ring" && q.t === 0 && Math.abs(q.x - a.x) < 5).length > 0 ? 1 : 0; g.step(T); }
+  assert.ok(rings >= 2, "a poof to summon the capybara and a poof back"); assert.equal(a.x, 500); assert.equal(a.cast, null);
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "THANKS, CHAT!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
@@ -602,7 +612,7 @@ export const SPECIAL_CALLOUTS = {
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
-  grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "NUTMEG!", paul: "STOMP!",
+  grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "YEEHAW!", paul: "STOMP!",
   liliya: "RING-A-LING!",
 };
 const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];

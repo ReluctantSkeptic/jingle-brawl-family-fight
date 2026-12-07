@@ -39,14 +39,13 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
-export const SPECIAL_HIT = { abby: 16, ares: 22, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
+export const SPECIAL_HIT = { abby: 16, ares: 22, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
   mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
 const LEGACY = {
   abby: { kind: "lights", len: 180, y: 64, half: 90, boom: ["#ff4d6d", "#ffd23f", "#4dd2ff", "#7dff6a"], pop: "LIGHTS OUT!" },
   ares: { kind: "fruitcake", r: 44, y: 44, spin: true, boom: ["#7a4520", "#e8364a", "#22a35a", "#fff"], pop: "FRUITCAKE!" },
-  elizabeth: { kind: "eggnog", h: 96, y: 0, half: 100, boom: ["#fff6e0", "#f2d8a0", "#fff"], pop: "NUTMEG!", popColor: "#f2d8a0" },
   esther: { kind: "snowman", r: 48, y: 48, spin: true, boom: ["#fff", "#cfe8ff"], pop: "FROSTY!" },
   gracy: { kind: "present", r: 40, y: 40, spin: true, giggle: true, pop: "GO TEAM!" },
   harper: { kind: "chestnut", r: 38, y: 38, boom: ["#ff6a1f", "#ffcf33"], pop: "HOT HOT HOT!", popColor: "#ff6a1f" },
@@ -481,7 +480,8 @@ export class Game {
           this.boom(e.x, e.y + 10, p.boom || ["#6b3f1f", "#a0703c", "#e8d3a0", "#ffffff"]);
         }
       },
-      onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
+      onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.poofOff) this.boom(e.x, e.y - 50, p.poof.colors);   // Elizabeth's rodeo: the pair poofs off
+ if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
   }
 
   // Grandma KB's Power Chord (FGDF-45): a rainbow music-note / sound-ring wave rolls along the floor (the standard jump rule, carry

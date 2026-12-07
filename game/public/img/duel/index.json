@@ -815,6 +815,7 @@
   "ally_b",
   "ares",
   "bella",
+  "elizabeth",
   "em",
   "esther",
   "esty",
@@ -877,6 +878,9 @@
   ],
   "bella": [
    "fx/bella_hedgehog"
+  ],
+  "elizabeth": [
+   "fx/elizabeth_capybara"
   ]
  }
 }
