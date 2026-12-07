@@ -24,6 +24,7 @@ test("Roman's special is a data-driven projectile with a dedicated sp row and it
   for (const [id, f] of Object.entries(BY_ID)) {
     if (f.specialFx !== "projectile") continue;
     assert.ok(index.sp_rows?.includes(id), `${id}: dedicated sp row listed in index.json sp_rows`);
+    if (!f.projectile.sheet) continue; // code-drawn (Ares's brick wave)
     assert.ok(index.fx?.[id]?.includes(f.projectile.sheet), `${id}: projectile strip preloaded with the fighter`);
     const meta = JSON.parse(await readFile(new URL(`../public/img/duel/${f.projectile.sheet}.json`, import.meta.url)));
     assert.equal(meta.version, 1); assert.ok(meta.frames.length >= 3 && meta.pivot.length === 2);

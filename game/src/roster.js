@@ -39,6 +39,11 @@ export const RUSHES = {
   // Mars (FGDF-28): grows a lightning-bolt tail and spins in an electric hurricane kick; lightning burst at the contact
   thunder: { dmg: 16, startup: 0.5, recover: 0.45, kb: 760, up: 460, stun: 0.6, hover: 22, spinFps: 15, bursts: 4, pushBack: 250, maxT: 6,
     burst: ["#fff7a0", "#ffd23f", "#ffffff", "#8fe3ff"], pop: "ZAP!", popColor: "#ffd23f", trail: "zap" },
+  // Mars (FGDF-55): a FIRE BREAKDANCE combo (sp2 row: 0 guard, 1 crouch | 2-3 windmill, 4 flare, 5 headspin | 6-7 flaming kicks). He spins low along the floor at the shared
+  // speed trailing fire (floor flames, ember sparks, flame rings), carries the rival to the wall with a burning, bouncing tumble (code-only), and finishes with flaming kicks.
+  breakdance: { row: "sp2", castSeq: [0, 1, 1], loop: [2, 3, 2, 3, 2, 3, 4, 4, 5, 5, 5, 5], loopFps: 12, landSeq: [6, 7, 7, 6, 7, 0], fire: true, kick: true, fireTumble: true,
+    dmg: 16, startup: 0.55, recover: 0.9, kb: 850, up: 760, stun: 0.8, hover: 0, spinFps: 12, bursts: 4, pushBack: 240, maxT: 6, hitY: 80,
+    burst: ["#ff3d1a", "#ff8a1f", "#ffd23f", "#fff2a8"], pop: "BREAK IT DOWN!", popColor: "#ff6a1f" },
   // Esther (FGDF-30): a track-star speed-run tackle. A ~1 s cartoon feet-spin wind-up in one spot (sp 1-2 = the leg-blur wheel, with
   // dust and smoke puffs), then a sprint across with huge exaggerated strides (sp 3-6) and speed lines, tackling the rival along; 7 = skid stop
   sprint: { dmg: 16, startup: 1.0, recover: 0.5, kb: 820, up: 520, stun: 0.7, hover: 0, spinFps: 16, stride: true, bursts: 4, pushBack: 150, maxT: 6, hitY: 110,
@@ -127,8 +132,27 @@ export const PROJECTILES = {
   // YEEHAW! once; at the wall the pair poofs off and she poofs back at the end of the recovery. sp row: 0 guard, 1 summon, 2 poof, 3 leap, 4 astride | 5 dust, 6 poof, 7 hat tip.
   capybara: { sheet: "fx/elizabeth_capybara", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.3, recover: 0.9, spawnX: -20, y: 0, r: 60, fps: 10, hitY: 70,
     ride: true, roll: { turns: 2, hop: 36 }, poofOff: true, poof: { at: 0.4, back: 0.3, colors: ["#ffffff", "#f2e6c8", "#e8c48a", "#ffd23f"] }, pop: "YEEHAW!", popColor: "#ffd23f" },
+  // lego (Ares, FGDF-56): he speed-builds a toy-brick tower in front of him (bricks snap in, sparkles, a brick counter) until it reaches the top of the screen, it wobbles,
+  // topples toward the rival and crashes; the crash sends a LOW wave of bouncing bricks along the floor (the shared rule). sp2 row: 0 guard, 1 scoop, 2-4 building | 5 shove | 6 flinch, 7 proud.
+  lego: { row: "sp2", castSeq: [1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4], castFps: 9, landSeq: [6, 6, 7, 7], dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 2.0, recover: 1.0, spawnX: 49, y: 40, r: 44, hitY: 60, fps: 1,
+    roll: { turns: 1, hop: 14 }, pop: "BRICKSLIDE!", popColor: "#ffd23f",
+    tower: { rows: 40, rowH: 22, w: 58, build: 1.65, wobble: 0.75, topple: 0.5, debris: 36, colors: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
+    wave: { bricks: 12, amp: 34 }, boom: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
+};
+
+// FGDF-55/56: Mars and Ares each have a NEW special; the previous ones stay in the code as inactive fallbacks (set SPECIAL_VARIANT.mars = "thunder" / .ares = "buddy" to bring them back).
+export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego" };
+export const SPECIAL_VARIANTS = {
+  mars: {
+    breakdance: { special: "Fire Breakdance", desc: "Breaks into a fire breakdance: windmills, flares and a headspin across the yard, trailing flames, embers and rings of fire, then flaming kicks. Rivals get carried away in a burning, bouncing tumble. Jump it!", specialFx: "rush", rush: RUSHES.breakdance },
+    thunder: { special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", rush: RUSHES.thunder },
+  },
+  ares: {
+    lego: { special: "Brick Tower Topple", desc: "Speed-builds a toy-brick tower to the top of the screen, then shoves it over: it crashes into a low wave of bouncing bricks that sweeps rivals away. Jump it!", specialFx: "projectile", projectile: PROJECTILES.lego },
+    buddy: { special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", projectile: PROJECTILES.buddy },
+  },
 };
 
 function C(id, name, opts) {
@@ -157,10 +181,8 @@ export const CHARACTERS = {
   yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Mission-Critical Prompt", desc: "Sits down and types furiously while green code rain pours off him, asks GPT how to spell cat, and three C-A-T blocks roll out and hit way too hard. Jump them!", specialFx: "projectile", families: SHARED, projectile: PROJECTILES.prompt }),
   inna: C("inna", "Inna", { title: "Yoga Guru", special: "Yoga Mat Flip", desc: "Rolls out a yoga mat that unrolls across the yard, flips rivals upside down and carries them to the wall while she holds a perfect tree pose. Namaste!", specialFx: "mat", families: SHARED,
     mat: MATS.yoga }),
-  ares: C("ares", "Ares", { title: "Block Builder", special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", families: SHARED,
-    projectile: PROJECTILES.buddy }),
-  mars: C("mars", "Mars", { title: "Orbit Oddball", special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", families: SHARED,
-    rush: RUSHES.thunder }),
+  ares: C("ares", "Ares", { title: "Block Builder", ...SPECIAL_VARIANTS.ares[SPECIAL_VARIANT.ares], families: SHARED }),
+  mars: C("mars", "Mars", { title: "Orbit Oddball", ...SPECIAL_VARIANTS.mars[SPECIAL_VARIANT.mars], families: SHARED }),
 
   // Stasyuk-only
   grandpa_st: C("grandpa_st", "Grandpa", { title: "Golden Crooner", special: "Mic Drop Boink", desc: "Swings a giant microphone on its cord across the yard, reels a rival in like a fish, BOINKs them on the head and takes a bow.", specialFx: "vine", families: ["stasyuk"],

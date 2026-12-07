@@ -3,7 +3,14 @@ import { test } from "node:test";
 import { Game, HIT_STOP, COMBO_CAP } from "../src/game.js";
 import { attackFrame, drawFightFrame, fightAtlas, fighterScale, tipOffset, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
 import { readFile } from "node:fs/promises";
-import { BY_ID, MOVES } from "../src/roster.js";
+import { BY_ID, MOVES, SPECIAL_VARIANTS } from "../src/roster.js";
+
+// FGDF-55/56: Mars and Ares have new specials; these older checks run against the inactive fallbacks (thunder / block buddy), put back afterwards.
+async function withOld(fn) {
+  const keep = { mars: { ...BY_ID.mars }, ares: { ...BY_ID.ares } };
+  for (const [id, v] of [["mars", "thunder"], ["ares", "buddy"]]) Object.assign(BY_ID[id], { projectile: null, rush: null, mat: null, vine: null }, SPECIAL_VARIANTS[id][v]);
+  try { return await fn(); } finally { Object.assign(BY_ID.mars, keep.mars); Object.assign(BY_ID.ares, keep.ares); }
+}
 
 const players = [{ pid: "a", name: "Alex", char: "nora", team: 0 }, { pid: "b", name: "Sam", char: "ares", team: 1 }];
 
@@ -76,7 +83,7 @@ test("a special in flight belongs to the round: a new round clears it", () => {
   assert.equal(g.ents.length, 0);
 });
 
-test("a charged move keeps its caster's fighter and a competing input keeps its meter", () => {
+test("a charged move keeps its caster's fighter and a competing input keeps its meter", () => withOld(() => {
   const g = fight(), a = g.get("a"), b = g.get("b");
   a.meter = b.meter = 100;
   g.attack("b", "sp");
@@ -84,7 +91,7 @@ test("a charged move keeps its caster's fighter and a competing input keeps its 
   assert.equal(a.meter, 100, "casting does not touch the other fighter's meter");
   for (let i = 0; i < 50; i++) g.step(1 / 60);
   assert.ok(g.ents.some(e => e.kind === "projectile" && e.proj.sheet === "fx/ares_buddy"), "the cast keeps Ares's own special (FGDF-36: his block buddy)");
-});
+}));
 
 test("only a late normal tap chains after recovery, and releasing the controller cancels it", () => {
   const g = fight(), a = g.get("a");
@@ -133,7 +140,7 @@ test("tapped aim persists at rest and in flight; auto-facing resumes when a riva
   b.x = 1200; g.step(1 / 60); assert.equal(a.face, 1);
 });
 
-test("a late picker, decoded duel sheet or live handoff cannot replace a body mid-action", async (t) => {
+test("a late picker, decoded duel sheet or live handoff cannot replace a body mid-action", async (t) => withOld(async () => {
   const g = fight(), f = g.get("a");
   let body, tag;
   g.ctx = new Proxy({ drawImage(image) { body = image; } }, { get: (c, k) => c[k] || (() => {}) });
@@ -176,9 +183,9 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   for (let i = 0; i < 31; i++) g.step(1 / 60); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
   for (let i = 0; i < 60; i++) g.step(1 / 60); // the cast (incl. recovery) is over
   expect(fightAtlas("mars").img, "Mars");
-});
+}));
 
-test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => {
+test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => withOld(async () => {
   const read = async (url) => JSON.parse(await readFile(new URL("../public" + url, import.meta.url), "utf8"));
   const index = await read("/img/duel/index.json");
   assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).sort());
@@ -230,7 +237,7 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
       f.spPoseT = 0;
     }
   }
-});
+}));
 
 test("connected normals chain Jab -> Kick -> Big Kick into one counted, scaled combo", () => {
   const g = fight(), a = g.get("a"), b = g.get("b");

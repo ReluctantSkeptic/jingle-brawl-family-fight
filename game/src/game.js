@@ -350,6 +350,7 @@ export class Game {
     const dur = proj?.startup ?? SPECIAL_CAST;
     f.cast = { f, char: f.char, name: f.name, t: 0, dur, target: this.nearestEnemy(f) };
     this.casts.push(f.cast); f.spPoseT = 0; f.inv = Math.max(f.inv, dur + 0.05); f.vx = 0;
+    if (proj?.tower) this.towerStart(f, proj, this.sideOf(f, f.cast.target));   // Ares (FGDF-56): the brick tower is built during the wind-up
     if (proj?.slamAt) {   // Liliya (FGDF-54): the treadmill comes down on the floor: shake and dust both ways
       const dir = this.sideOf(f, f.cast.target);
       this.after(proj.slamAt, () => { if (f.ko || !f.cast) return; this.shake = Math.max(this.shake, 9); this.boom(f.x + dir * 90, GROUND - 14, proj.boom); this.dust(f.x + dir * 60, GROUND - 6, -1, 5); this.dust(f.x + dir * 110, GROUND - 6, 1, 5); });
@@ -466,20 +467,21 @@ export class Game {
         if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
       } }));
   }
-  spawnProjectile(f, p, target = this.nearestEnemy(f)) {
-    const dir = this.sideOf(f, target); f.face = dir;
+  spawnProjectile(f, p, target = this.nearestEnemy(f), crashDir = 0) {
+    const dir = crashDir || this.sideOf(f, target); f.face = dir;
+    if (p.tower && !crashDir) return this.towerRelease(f, p, dir);   // FGDF-56: the tower topples first; its crash calls back here with crashDir for the brick wave
     if (p.summon) return this.spawnSummon(f, p, dir);
     const splat = (o, n) => { const cl = p.paint.colors; for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(60, 220), vx: rand(-380, 380), vy: rand(-520, -60), t: 0, life: rand(0.4, 0.8), r: rand(6, 12), c: cl[i % cl.length] }); };
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
-    const signed = !!(p.paint || p.explode || p.slam || p.cork);
+    const signed = !!(p.paint || p.explode || p.slam || p.cork || p.tower);
     const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : p.prompt ? this.promptHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
     if (p.deliver) this.pops.push({ text: p.pop, x: clamp(f.x, LEFT + 200, RIGHT - 200), y: GROUND - 340, t: 0, color: p.popColor, big: true });   // he points and shouts ПОЕХАЛИ! once
     if (p.cork) this.corkFire(f, p, dir);   // FGDF-53: the blunderbuss goes off (callout, smoke, recoil, the cap flies)
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
-      tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e); if (p.cork) this.corkTick(e, p);
+      tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e); if (p.cork) this.corkTick(e, p); if (p.tower) this.waveTick(e, p, dir, dt);
         if (p.roll && e.carry) this.paceRoll(e.carry.o, e.x + dir * SPECIAL_RULE.speed * (dt || 0) + dir * (e.half ?? 76), dir, dt || 0);
         if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
    // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
@@ -508,6 +510,85 @@ export class Game {
       },
       onEnd: (e) => { this.parts.push({ type: "smoke", x: e.x, y: e.y, t: 0, life: 0.4 }); if (p.poofOff) this.boom(e.x, e.y - 50, p.poof.colors);   // Elizabeth's rodeo: the pair poofs off
  if (p.explode) { this.boom(e.x, e.y - 30, p.boom); this.shake = Math.max(this.shake, 6); } } }, dir, clamp(f.x + dir * p.spawnX, LEFT - 40, RIGHT + 40));
+  }
+
+  // Ares's Brick Tower Topple (FGDF-56). The tower ent: build (bricks snap in, sparkles, a counter) during the wind-up -> wobble -> topple toward the rival -> crash, which
+  // sends the low brick wave (spawnProjectile with crashDir) along the floor at the shared speed. Ares is locked in his shove pose from the release until the crash.
+  towerStart(f, p, dir) {
+    const T = p.tower, x = clamp(f.x + dir * p.spawnX, LEFT + 50, RIGHT - 50), rows = [];
+    for (let i = 0; i < T.rows; i++) rows.push({ c: T.colors[(i * 5 + (i >> 1)) % T.colors.length], c2: T.colors[(i * 3 + 2) % T.colors.length], seam: ((i * 37) % 3 - 1) * 12 + (i % 2 ? 9 : -9), at: -1 });
+    const e = this.spawn({ kind: "tower", team: f.team, owner: f, proj: p, x, y: GROUND, face: dir, vx: 0, vy: 0, life: 40, dmg: 0, rows, n: 0, phase: "build", pt: 0, ang: 0, pose: 4, bump: 0, dir,
+      update: (e, dt) => this.towerTick(e, f, p, dir, dt) });
+    f.towerE = e; return e;
+  }
+  towerRelease(f, p, dir) { const e = f.towerE; f.spLock = true; if (!e) return this.spawnProjectile(f, p, null, dir); if (e.phase === "build") { e.phase = "wobble"; e.pt = 0; e.pose = 4; } return e; }
+  towerSnap(e) {
+    const T = e.proj.tower; e.bump = 1;
+    if (this.parts.length < 230) this.parts.push({ type: "twinkle", x: e.x + rand(-T.w / 2, T.w / 2), y: GROUND - e.n * T.rowH - rand(2, 14), vx: rand(-60, 60), vy: rand(-140, -30), g: 200, t: 0, life: rand(0.35, 0.6), r: rand(5, 9), ph: rand(0, 6), c: ["#ffe066", "#ffffff", "#8fe3ff", "#ff9ad5"][(Math.random() * 4) | 0] });
+  }
+  towerTick(e, f, p, dir, dt) {
+    const T = p.tower; e.pt += dt; e.bump = Math.max(0, e.bump - dt * 6);
+    if (f.ko) { e.life = 0; f.towerE = null; this.towerDebris(e, dir, p, 12, 300); return; }
+    f.vx = 0; f.face = dir;
+    if (e.phase !== "build") { f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1); }
+    if (e.phase === "build") {
+      const want = Math.min(T.rows, Math.floor(T.rows * Math.pow(Math.min(1, e.t / T.build), 1.15)));
+      while (e.n < want) { e.rows[e.n].at = e.t; e.n++; this.towerSnap(e); }
+    } else if (e.phase === "wobble") {
+      e.ang = dir * (0.01 + 0.07 * e.pt / T.wobble) * Math.sin(e.pt * 26); this.shake = Math.max(this.shake, 2 + 3 * e.pt / T.wobble);
+      if (Math.random() < 0.25) this.parts.push({ type: "brick", x: e.x + rand(-30, 30), y: GROUND - rand(200, 700), vx: rand(-120, 120), vy: rand(-200, 0), t: 0, life: 0.9, w: rand(20, 30), rot: rand(0, 6), spin: rand(-9, 9), bounce: 0.45, g: 2200, c: T.colors[(Math.random() * T.colors.length) | 0] });
+      if (e.pt >= T.wobble) { e.phase = "topple"; e.pt = 0; e.pose = 5; }
+    } else if (e.phase === "topple") {
+      const k = Math.min(1, e.pt / T.topple); e.ang = dir * (0.08 + (Math.PI / 2 - 0.08) * k * k);
+      if (k >= 1) this.towerCrash(e, f, p, dir);
+    }
+  }
+  towerDebris(e, dir, p, n, reach) {
+    const T = p.tower;
+    for (let i = 0; i < n; i++) this.parts.push({ type: "brick", x: e.x + dir * rand(30, reach), y: GROUND - rand(10, 70), vx: dir * rand(80, 520) + rand(-120, 120), vy: -rand(300, 900), t: 0, life: rand(1.0, 1.6), w: rand(24, 42), rot: rand(0, 6), spin: rand(-12, 12), bounce: 0.5, g: 2200, c: T.colors[i % T.colors.length] });
+  }
+  towerCrash(e, f, p, dir) {
+    const T = p.tower; e.phase = "done"; e.life = 0; f.towerE = null; this.shake = Math.max(this.shake, 18);
+    this.towerDebris(e, dir, p, T.debris, 700); this.boom(e.x + dir * 150, GROUND - 30, p.boom);
+    for (let k = 0; k < 5; k++) this.dust(e.x + dir * (60 + k * 110), GROUND - 6, dir, 3);
+    for (let k = 0; k < 3; k++) this.after(k * 0.05, () => this.parts.push({ type: "pburst", x: e.x + dir * rand(60, 360), y: GROUND - rand(10, 90), t: 0, life: 0.18, big: k === 2, dir, cover: 0 }));
+    this.pops.push({ text: p.pop, x: clamp(e.x + dir * 220, LEFT + 220, RIGHT - 220), y: GROUND - 420, t: 0, color: p.popColor, big: true });
+    f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spRow = { row: p.row, seq: p.landSeq };
+    this.spawnProjectile(f, p, null, dir);
+  }
+  waveTick(e, p, dir, dt) {
+    e.dustT = (e.dustT || 0) - (dt || 0);
+    if (e.dustT <= 0) { e.dustT = 0.09; this.dust(e.x - dir * rand(0, 120), GROUND - 6, -dir, 1);
+      if (Math.random() < 0.35 && this.parts.length < 230) this.parts.push({ type: "brick", x: e.x - dir * rand(0, 140), y: GROUND - 30, vx: -dir * rand(40, 200), vy: -rand(300, 600), t: 0, life: 0.8, w: rand(18, 26), rot: rand(0, 6), spin: rand(-9, 9), bounce: 0.45, g: 2200, c: p.tower.colors[(Math.random() * p.tower.colors.length) | 0] }); }
+  }
+  drawBrick(c, x, y, w, h, col) {   // one chunky toy brick with two studs on top (x,y = top-left)
+    c.fillStyle = "#1d1a26"; c.fillRect(x - 2, y - 2, w + 4, h + 4); c.fillStyle = col; c.fillRect(x, y, w, h);
+    c.fillStyle = "rgba(255,255,255,.38)"; c.fillRect(x, y, w, 4); c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(x, y + h - 4, w, 4);
+    const sw = Math.max(8, Math.min(14, w * 0.28)); for (const q of [0.28, 0.72]) { const sx = Math.round(x + w * q - sw / 2); c.fillStyle = "#1d1a26"; c.fillRect(sx - 2, y - 8, sw + 4, 8); c.fillStyle = col; c.fillRect(sx, y - 6, sw, 6); c.fillStyle = "rgba(255,255,255,.4)"; c.fillRect(sx, y - 6, sw, 2); }
+  }
+  drawTower(e) {
+    const c = this.ctx, T = e.proj.tower, d = e.face, w = T.w, h = T.rowH;
+    c.save(); c.translate(Math.round(e.x), GROUND); c.rotate(e.ang);
+    for (let i = 0; i < e.n; i++) {
+      const r = e.rows[i], k = Math.min(1, (e.t - r.at) / 0.07), x = -w / 2 - (1 - k) * d * 26, y = -(i + 1) * h - (1 - k) * 60, seam = Math.max(-w / 2 + 14, Math.min(w / 2 - 14, r.seam));
+      this.drawBrick(c, Math.round(x), Math.round(y), Math.round(w / 2 + seam), h, r.c); this.drawBrick(c, Math.round(x + w / 2 + seam), Math.round(y), Math.round(w / 2 - seam), h, r.c2);
+    }
+    c.restore();
+    if (e.phase === "build" || (e.phase === "wobble" && e.pt < 0.3)) {   // the build counter rides on top of the tower
+      const ty = Math.max(70, GROUND - e.n * h - 70), k = 1 + 0.3 * e.bump; c.save(); c.translate(Math.round(e.x - d * 8), Math.round(ty)); c.scale(k, k);
+      c.fillStyle = "#1d1a26"; c.fillRect(-58, -22, 116, 44); c.fillStyle = "#2a2f5a"; c.fillRect(-54, -18, 108, 36); c.fillStyle = "#ffe066"; c.font = "bold 30px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("x" + e.n * 2, 0, 2); c.restore();
+    }
+  }
+  drawBrickWave(e) {
+    const c = this.ctx, W = e.proj.wave, d = e.face, cols = e.proj.tower.colors;
+    for (let i = W.bricks - 1; i >= 0; i--) {
+      const x = e.x + d * (46 - i * 17 - (i % 3) * 5), lift = W.amp * Math.abs(Math.sin(e.t * 8.5 + i * 1.15)) * (i < 3 ? 0.7 : 1), sz = i < 3 ? 1.2 : 1;
+      c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(Math.round(x), GROUND - 3, 20 * sz * (1 - lift / 120), 6, 0, 0, 7); c.fill();
+      c.save(); c.translate(Math.round(x), Math.round(GROUND - 14 * sz - lift)); c.rotate(Math.sin(e.t * 7 + i) * 0.45 * d); this.drawBrick(c, -19 * sz, -12 * sz, 38 * sz, 24 * sz, cols[i % cols.length]); c.restore();
+    }
+  }
+  drawBrickPart(c, p, k) {
+    c.save(); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; c.translate(Math.round(p.x), Math.round(p.y)); c.rotate(p.rot); this.drawBrick(c, -p.w / 2, -9, p.w, 18, p.c); c.restore();
   }
 
   // Paul's Blunderbuss Blam (FGDF-53). The cork is shot from the muzzle, drops to the floor and then bounces low along it (a code-only bounce:
@@ -929,19 +1010,19 @@ export class Game {
   drawBelt(e) {
     const c = this.ctx, d = e.face, m = e.proj, lead = (m.r * 0.7 + 48) - 20, fx0 = Math.round(e.x0), fx1 = Math.round(e.x + d * lead), a = Math.min(fx0, fx1), b = Math.max(fx0, fx1);
     if (b - a > 6) {
-      c.save(); c.beginPath(); c.rect(a, GROUND - 40, b - a, 40); c.clip();
-      c.fillStyle = "#1d1a26"; c.fillRect(a, GROUND - 32, b - a, 28);                // outline
-      c.fillStyle = "#6c6880"; c.fillRect(a, GROUND - 30, b - a, 6);                 // top rail
-      c.fillStyle = "#2c2a38"; c.fillRect(a, GROUND - 24, b - a, 16);                // rubber belt
-      c.fillStyle = "#56526a"; c.fillRect(a, GROUND - 10, b - a, 4);                 // bottom rail
+      c.save(); c.beginPath(); c.rect(a, GROUND - 48, b - a, 48); c.clip();
+      c.fillStyle = "#1d1a26"; c.fillRect(a, GROUND - 44, b - a, 38);                // outline
+      c.fillStyle = "#6c6880"; c.fillRect(a, GROUND - 42, b - a, 7);                 // top rail
+      c.fillStyle = "#2c2a38"; c.fillRect(a, GROUND - 35, b - a, 21);                // rubber belt
+      c.fillStyle = "#56526a"; c.fillRect(a, GROUND - 14, b - a, 6);                 // bottom rail
       c.fillStyle = "#8bf06a"; const off = (e.t * S_BELT * d) % 40;                  // chevrons run along the belt, outward
-      for (let x = a - 40 + ((off % 40) + 40) % 40; x < b; x += 40) { c.beginPath(); c.moveTo(x, GROUND - 22); c.lineTo(x + 8 * d, GROUND - 16); c.lineTo(x, GROUND - 10); c.lineTo(x + 4 * d, GROUND - 10); c.lineTo(x + 12 * d, GROUND - 16); c.lineTo(x + 4 * d, GROUND - 22); c.closePath(); c.fill(); }
+      for (let x = a - 40 + ((off % 40) + 40) % 40; x < b; x += 40) { c.beginPath(); c.moveTo(x, GROUND - 33); c.lineTo(x + 9 * d, GROUND - 24); c.lineTo(x, GROUND - 16); c.lineTo(x + 5 * d, GROUND - 16); c.lineTo(x + 14 * d, GROUND - 24); c.lineTo(x + 5 * d, GROUND - 33); c.closePath(); c.fill(); }
       c.restore();
-      c.fillStyle = "#1d1a26"; c.beginPath(); c.arc(fx1, GROUND - 17, 15, 0, 7); c.fill(); c.fillStyle = "#8d89a3"; c.beginPath(); c.arc(fx1, GROUND - 17, 11, 0, 7); c.fill(); c.fillStyle = "#4a4660"; c.beginPath(); c.arc(fx1, GROUND - 17, 4, 0, 7); c.fill();
+      c.fillStyle = "#1d1a26"; c.beginPath(); c.arc(fx1, GROUND - 25, 19, 0, 7); c.fill(); c.fillStyle = "#8d89a3"; c.beginPath(); c.arc(fx1, GROUND - 25, 15, 0, 7); c.fill(); c.fillStyle = "#4a4660"; c.beginPath(); c.arc(fx1, GROUND - 25, 5, 0, 7); c.fill();
       c.fillStyle = "#1d1a26"; for (let x = a + 30; x < b - 20; x += 180) c.fillRect(x, GROUND - 5, 22, 5);   // little feet
     }
     if (e.phase === "back" && b - a <= 6) return;
-    const o = e.owner, w = 104, h = 42, k = e.stageT < 0.15 ? 1 + 0.25 * (1 - e.stageT / 0.15) : 1, lab = m.speeds[Math.max(0, Math.min(2, e.stage || 0))], x = Math.round(o.x), y = GROUND - 372;   // LCD speed readout over her head
+    const o = e.owner, w = 104, h = 42, k = e.stageT < 0.15 ? 1 + 0.25 * (1 - e.stageT / 0.15) : 1, lab = m.speeds[Math.max(0, Math.min(2, e.stage || 0))], x = Math.round(o.x), y = GROUND - 345;   // LCD speed readout over her head
     c.save(); c.translate(x, y); c.scale(k, k); c.globalAlpha = e.phase === "back" ? Math.max(0, 1 - e.pt / 0.3) : 1;
     c.fillStyle = "#1d1a26"; c.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8); c.fillStyle = "#12331a"; c.fillRect(-w / 2, -h / 2, w, h);
     c.fillStyle = e.stage === 2 ? "#e8ff6a" : "#7dff6a"; c.font = "bold 32px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(lab, 0, 2); c.restore();
@@ -992,6 +1073,7 @@ export class Game {
     const o = m.carry ? null : this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
+    if (p.fire) this.fireTick(f, dir, dt, m);
     if (p.stride) { const k = Math.floor(m.t * p.spinFps / 2); if (k !== m.lastStep) { m.lastStep = k; this.dust(f.x - dir * 20 + dir * (k % 2 ? 24 : -8), GROUND - 6, -dir, 2); this.parts.push({ type: "puff", x: f.x - dir * 30, y: GROUND - 10, vx: -dir * rand(60, 160), vy: rand(-70, -20), nograv: true, t: 0, life: 0.35, s: 0.7 }); } }   // a footfall puff every stride
     if (p.trail && Math.random() < 0.5) {   // travel flourish: Em's hearts, Esty's sparkles, Mars's electric arcs
       const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
@@ -1005,7 +1087,7 @@ export class Game {
     }
     const end = () => {
       f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
-      f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true;
+      f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true; if (p.row) f.spRow = { row: p.row, seq: p.landSeq };
     };
     const cols = p.burst || ["#fff", "#ffd23f"];
     const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
@@ -1015,10 +1097,61 @@ export class Game {
         crumbs(at, 16); if (p.steam && m.carry) m.carry.o.steamT = 1.6;   // Vasily: the rival steams for a moment after the venik hit
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
         if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
+        if (p.kick) this.flameKick(f, dir, at);
+        if (p.fireTumble && m.carry) this.releaseBurn(m.carry.o);
       } };
-    if (m.carry) { if (this.ruleCarry(m.carry, f.x + f.vx * dt, dir, reach, dt, hit)) end(); return; }   // carrying the rival to the wall
-    if (o) { m.carry = { o, dealt: 0, pulseT: 0 }; if (this.ruleCarry(m.carry, f.x, dir, reach, 0, hit)) end(); return; }
+    if (m.carry) { if (p.fireTumble && m.carry.o.burn) m.carry.o.burn.heldT = 0.15; if (this.ruleCarry(m.carry, f.x + f.vx * dt, dir, reach, dt, hit)) end(); return; }   // carrying the rival to the wall
+    if (o) { m.carry = { o, dealt: 0, pulseT: 0 }; if (p.fireTumble) this.startBurn(o, dir); if (this.ruleCarry(m.carry, f.x, dir, reach, 0, hit)) end(); return; }
     if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) end();
+  }
+
+  // Mars's Fire Breakdance (FGDF-55): floor flames, ember sparks and flame rings stream off him (small and low: they never cover the fight); the carried rival gets a NEW
+  // code-only reaction instead of the shared 360: a burning jump-and-roll tumble that bounces (about 2.7 bounces/s) all the way to the wall, flames licking off them; at the
+  // last hit they are flung off, finish the spin upright and the fire goes out.
+  fireTick(f, dir, dt, m) {
+    if (this.parts.length > 230) return;
+    for (let k = 0; k < 2; k++) this.parts.push({ type: "flame", x: f.x - dir * rand(10, 110), y: GROUND - rand(4, 28), vx: -dir * rand(60, 220), vy: rand(-140, -30), nograv: true, t: 0, life: rand(0.35, 0.6), s: rand(0.6, 1.1), ph: rand(0, 6) });
+    if (Math.random() < 0.7) this.parts.push({ type: "crumb", x: f.x + rand(-50, 50), y: GROUND - rand(20, 160), vx: -dir * rand(60, 320) + rand(-80, 80), vy: -rand(200, 560), t: 0, life: rand(0.5, 0.9), r: rand(2.5, 4.5), c: ["#ffd23f", "#ff8a1f", "#fff2a8"][(Math.random() * 3) | 0] });
+    m.fireT = (m.fireT || 0) - dt;
+    if (m.fireT <= 0) { m.fireT = 0.3; this.parts.push({ type: "fring", x: f.x, y: GROUND - 12, t: 0, life: 0.55, dir }); }
+  }
+  flameKick(f, dir, at) {
+    this.shake = Math.max(this.shake, 9); this.boom(at.x, at.y, ["#ff3d1a", "#ff8a1f", "#ffd23f", "#fff2a8"]);
+    for (let k = 0; k < 3; k++) this.after(k * 0.07, () => this.parts.push({ type: "slash", x: f.x + dir * rand(70, 120), y: f.y - rand(70, 170), dir, rot: rand(-0.6, 0.6), t: 0, life: 0.28, s: rand(0.9, 1.3) }));
+    for (let k = 0; k < 10; k++) this.parts.push({ type: "flame", x: at.x + rand(-60, 60), y: at.y + rand(-50, 60), vx: rand(-120, 120), vy: rand(-260, -60), nograv: true, t: 0, life: rand(0.4, 0.7), s: rand(0.9, 1.5), ph: rand(0, 6) });
+  }
+  startBurn(o, dir) { o.burn = { dir, t: 0, a: 0, heldT: 0.15, rel: false, relT: 0 }; }
+  releaseBurn(o) { if (!o?.burn || o.burn.rel) return; o.burn.rel = true; o.burn.relT = 0; o.tumbleT = 0; }
+  burnPose(b) {
+    const A = b.rel ? 66 * Math.max(0, 1 - b.relT / 0.5) : 66, ph = b.t * 2.7, lift = A * Math.abs(Math.sin(Math.PI * ph)) * (b.t < 0.37 ? 1.5 : 1), near = Math.abs(ph - Math.round(ph));
+    return { lift, sq: Math.max(0, 1 - near / 0.08) * (lift < 14 ? 1 : 0) };
+  }
+  burnStep(f, dt) {
+    const b = f.burn, TAU = Math.PI * 2; b.t += dt;
+    if (f.ko) { f.burn = null; return; }
+    if (!b.rel) { b.heldT -= dt; b.a += dt * 9.5; if (b.heldT <= 0) this.releaseBurn(f); }
+    else { b.relT += dt; const rem = Math.ceil(b.a / TAU - 1e-6) * TAU - b.a; b.a += Math.min(rem, dt * TAU / 0.4); if (rem <= 1e-4 && b.relT >= 0.5) { f.burn = null; return; } }
+    if (this.parts.length < 232 && Math.random() < 0.6) {
+      const { lift } = this.burnPose(b);
+      this.parts.push({ type: "flame", x: f.x + rand(-44, 44), y: f.y - rand(10, 190) - lift, vx: rand(-70, 70) - b.dir * 40, vy: -rand(70, 220), nograv: true, t: 0, life: rand(0.3, 0.5), s: rand(0.5, 0.9), ph: rand(0, 6) });
+      if (Math.random() < 0.4) this.parts.push({ type: "crumb", x: f.x + rand(-40, 40), y: f.y - rand(20, 180) - lift, vx: rand(-200, 200), vy: -rand(150, 420), t: 0, life: rand(0.4, 0.7), r: rand(2.5, 4), c: ["#ffd23f", "#ff8a1f"][(Math.random() * 2) | 0] });
+    }
+  }
+  drawFlame(c, x, y, s, k, ph) {   // a layered cartoon flame tongue (red / orange / yellow), standing on (x, y), sways and shrinks as it dies
+    const h = 54 * s * (1 - k * 0.55), w = 24 * s * (1 - k * 0.3), sway = Math.sin(ph) * 6 * s;
+    c.save(); c.globalAlpha = Math.min(1, (1 - k) * 1.6);
+    [["#ff3d1a", 1], ["#ff8a1f", 0.7], ["#ffd23f", 0.42]].forEach(([col, q]) => { c.fillStyle = col; c.beginPath(); c.moveTo(Math.round(x - w * q / 2), Math.round(y)); c.quadraticCurveTo(Math.round(x - w * q * 0.7), Math.round(y - h * q * 0.5), Math.round(x + sway * q), Math.round(y - h * q)); c.quadraticCurveTo(Math.round(x + w * q * 0.7), Math.round(y - h * q * 0.5), Math.round(x + w * q / 2), Math.round(y)); c.fill(); });
+    c.restore();
+  }
+  drawFireRing(c, p, k) {   // a flat ring of fire spreading across the floor (low alpha, never over the faces)
+    const rx = 40 + k * 190, ry = 8 + k * 30; c.save(); c.globalAlpha = 0.75 * (1 - k);
+    [["#ff3d1a", 12], ["#ff8a1f", 7], ["#ffd23f", 3]].forEach(([col, lw]) => { c.strokeStyle = col; c.lineWidth = lw * (1 - k * 0.5); c.beginPath(); c.ellipse(Math.round(p.x), Math.round(p.y), rx, ry, 0, 0, 7); c.stroke(); });
+    c.restore();
+  }
+  drawFireSlash(c, p, k) {   // a flaming crescent from a kick
+    c.save(); c.translate(Math.round(p.x), Math.round(p.y)); c.rotate(p.rot); c.scale(p.dir * p.s, p.s); c.globalAlpha = 1 - k;
+    [["#ff3d1a", 16], ["#ff8a1f", 9], ["#fff2a8", 3]].forEach(([col, lw]) => { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = "round"; c.beginPath(); c.arc(-30, 0, 70 + k * 40, -0.9, 0.9); c.stroke(); });
+    c.restore();
   }
 
   areaHit(e, x, radius, dmg, up, stun) {
@@ -1048,7 +1181,8 @@ export class Game {
       else if ((this.hpLagHold[t] += dt) > 0.45) this.hpLag[t] = Math.max(hp, this.hpLag[t] - dt * 0.9);
     }
     if (this.dark) this.dark = Math.max(0, this.dark - dt);
-    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.nograv) { p.vx *= 1 - Math.min(1, dt * 4); p.vy *= 1 - Math.min(1, dt * 4); } else p.vy += (p.g ?? 1600) * dt; } }
+    for (const p of this.parts) { p.t += dt; if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.nograv) { p.vx *= 1 - Math.min(1, dt * 4); p.vy *= 1 - Math.min(1, dt * 4); } else p.vy += (p.g ?? 1600) * dt; }
+      if (p.type === "brick") { p.rot += p.spin * dt; if (p.y > GROUND - 10 && p.vy > 0) { p.y = GROUND - 10; p.vy *= -p.bounce; p.vx *= 0.85; p.spin *= 0.7; if (Math.abs(p.vy) < 140) p.vy = 0; } } }   // FGDF-56: toy bricks bounce on the floor
     this.parts = this.parts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
@@ -1110,6 +1244,7 @@ export class Game {
       if (this.time < f.hitStopUntil) continue;
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
+      if (f.burn) this.burnStep(f, dt);
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
@@ -1127,7 +1262,7 @@ export class Game {
       // movement
       if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
       if (f.slide) { const sl = f.slide; sl.t += dt; const k = Math.min(1, sl.t / sl.dur); f.x = sl.x0 + (sl.x1 - sl.x0) * (1 - (1 - k) * (1 - k)); f.vx = 0; if (k >= 1 || f.ko) f.slide = null; }   // FGDF-53: Paul's blunderbuss recoil
-      if (f.spLock && f.spPoseT <= 0 && !f.ride) f.spLock = f.spLand = false;
+      if (f.spLock && f.spPoseT <= 0 && !f.ride) { f.spLock = f.spLand = false; f.spRow = null; }
       if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
@@ -1387,7 +1522,7 @@ export class Game {
     const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * rankScale(fightAtlas(f.char))) : 70;
     c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, shadowW * (1 - (GROUND - f.y) / 1200), 14 * shadowW / 70, 0, 0, Math.PI * 2); c.fill();
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
-    const showingSpecial = f.cast || f.spPoseT > 0 || !!f.mode?.rule || f.mode?.type === "rodeo" || f.mode?.type === "flop";
+    const showingSpecial = f.cast || f.spPoseT > 0 || !!f.towerE || !!f.mode?.rule || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
     const at = held ? held.atlas : f.char && fightAtlas(f.char);
     if (at) { this.drawFighterAtlas(f, at, held?.name); return; }
@@ -1434,12 +1569,21 @@ export class Game {
 
 
   // --- hatch-pet extended atlas path (see fightAtlas.js) -------------------
+  sp2Pick(f) {
+    const cc = f.cast ? (this.rushOf(f.cast.char) || this.projectileOf(f.cast.char)) : null;
+    if (cc?.row) { const q = cc.castSeq; return [cc.row, cc.castFps ? q[Math.floor(f.cast.t * cc.castFps) % q.length] : q[Math.min(q.length - 1, Math.floor(f.cast.t / f.cast.dur * q.length))]]; }
+    if (f.towerE) return [f.towerE.proj.row, f.towerE.pose];
+    if (f.mode?.type === "rush" && f.mode.cfg.row) { const q = f.mode.cfg.loop; return [f.mode.cfg.row, q[Math.floor(f.mode.t * f.mode.cfg.loopFps) % q.length]]; }
+    if (f.spRow && f.spPoseT > 0 && !f.atk) { const q = f.spRow.seq, el = 1 - f.spPoseT / (f.spPoseDur || SPECIAL_RELEASE); return [f.spRow.row, q[Math.min(q.length - 1, Math.floor(el * q.length))]]; }
+    return null;
+  }
   atlasPick(f, at) {
     const rows = facingRows(at, f.face);
     if (f.ko) return ["fail", Math.min(rows.fail.frames.length - 1, Math.floor(f.koT * 9))];
     if (this.phase === "over") return this.winner === f.team ? ["wave", Math.floor(f.animT * 8) % rows.wave.frames.length] : ["fail", Math.min(rows.fail.frames.length - 1, 3 + Math.floor(f.animT * 3))];
     if (f.stun > 0) return ["hit", f.hitT < 0.09 ? 0 : f.hitT < 0.24 ? 1 : f.stun < 0.1 ? 3 : 2];
     const [spStart, spEnd] = at.meta.strike.sp;
+    const sp2 = this.sp2Pick(f); if (sp2) return sp2;   // FGDF-55/56: Mars's breakdance and Ares's tower use a second special row (the old specials keep the first)
     const wind = f.cast && this.rushOf(f.cast.char)?.wind;   // Esther: the feet-spin wheel frames loop through the wind-up
     if (wind && f.cast.t > 0.12) return ["sp", wind[Math.floor(f.cast.t * this.rushOf(f.cast.char).windFps) % wind.length]];
     if (f.cast) { const n = this.vineOf(f.cast.char)?.castFrames || spStart; return ["sp", Math.min(n - 1, Math.floor(f.cast.t / f.cast.dur * n))]; }
@@ -1492,7 +1636,9 @@ export class Game {
       const ph = this.time * 17, h = bodyExtent(at).h;
       c.translate(Math.sin(ph * 0.5) * 7, -Math.abs(Math.sin(ph)) * 38); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.13); c.translate(0, h / 2);
     }
-    if (f.tumbleT > 0 && !f.rollA && !f.flipT) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
+    if (f.burn && !f.ko) { const b = f.burn, h = bodyExtent(at).h, P = this.burnPose(b);   // FGDF-55: Mars's burning, bouncing tumble: hop, squash on each landing, rolling forward
+      c.translate(0, -P.lift); c.scale(1 + P.sq * 0.28, 1 - P.sq * 0.26); c.translate(0, -h / 2); c.rotate(b.dir * b.a); c.translate(0, h / 2); }
+    if (f.tumbleT > 0 && !f.rollA && !f.flipT && !f.burn) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
     if (f.rollA) { const h = bodyExtent(at).h, target = (f.rollTurns || 1) * Math.PI * 2, k = Math.min(1, f.rollA / Math.max(1e-6, target)), hops = Math.max(1, Math.round((f.rollTurns || 1) * 2));
       c.translate(0, -((f.rollHop || 0) * Math.abs(Math.sin(k * hops * Math.PI)))); c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat / FGDF-52 rolling specials: they spin and hop, and land upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
@@ -1664,6 +1810,7 @@ export class Game {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         if (sh && e.kind === "projectile" && e.proj.prompt) { this.drawBlocks(e, sh, at); break; }
         if (sh && e.kind === "projectile" && e.proj.cork) { this.drawCork(e, sh, at); break; }
+        if (e.kind === "projectile" && e.proj.tower) { this.drawBrickWave(e); break; }
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life);
           if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth
@@ -1675,6 +1822,7 @@ export class Game {
         break;
       }
       case "cap": this.drawCap(e); break;
+      case "tower": this.drawTower(e); break;
       case "chordfx": this.drawChordStage(e); break;
       case "hauler": this.drawHauler(e); break;
       case "promptfx": this.drawPromptBehind(e); break;
@@ -1705,6 +1853,10 @@ export class Game {
       if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover);
       else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s);
       else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24);
+      else if (p.type === "flame") this.drawFlame(c, p.x, p.y, p.s, k, p.ph + p.t * 14);
+      else if (p.type === "fring") this.drawFireRing(c, p, k);
+      else if (p.type === "slash") this.drawFireSlash(c, p, k);
+      else if (p.type === "brick") this.drawBrickPart(c, p, k);
       else if (p.type === "flake") { c.save(); c.globalAlpha = 1 - k; fx.snowflake(c, p.x, p.y, p.r, p.rot + p.t * 6, p.gold ? "#ffe066" : "#fff"); c.restore(); }
       else if (p.type === "crumb") { c.globalAlpha = 1 - k; c.fillStyle = p.c; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1; }
       else if (p.type === "ring") { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = "#fff"; c.lineWidth = 10; c.beginPath(); c.ellipse(p.x, p.y, 40 + k * 300, 10 + k * 60, 0, 0, 7); c.stroke(); c.restore(); }

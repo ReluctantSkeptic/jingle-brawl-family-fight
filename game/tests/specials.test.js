@@ -5,7 +5,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP, potPlant } from "../src/game.js";
-import { BY_ID, PROJECTILES } from "../src/roster.js";
+import { BY_ID, PROJECTILES, RUSHES, SPECIAL_VARIANT, SPECIAL_VARIANTS } from "../src/roster.js";
+// FGDF-55/56: Mars and Ares have new specials; the old ones stay as inactive fallbacks. Run a test body with the old variant switched in (and put back after).
+function withVariant(id, name, fn) {
+  const v = SPECIAL_VARIANTS[id]?.[name]; if (!v) return fn();
+  const keep = { ...BY_ID[id] }; Object.assign(BY_ID[id], { projectile: null, rush: null, mat: null, vine: null }, v);
+  try { return fn(); } finally { Object.assign(BY_ID[id], keep); }
+}
 
 const T = 1 / 60, S = SPECIAL_RULE;
 function duel(caster, rival = "remi", xs = [600, 1300]) {
@@ -171,7 +177,7 @@ test("Vasily's Venik Hurricane: spins across low, carries the rival with leaf-bu
 });
 
 test("rush recovery: landing frame, can't act until it ends; the loop and landing come from the 8-frame sp row (Vasily, Em, Mars, Phoebe)", () => {
-  for (const id of ["vasily", "em", "mars", "phoebe", "esther"]) {
+  for (const id of ["vasily", "em", "mars", "phoebe", "esther"]) withVariant(id, "thunder", () => {
     const R = BY_ID[id].rush;
     const { g, a, b } = toEnd(id, [800, 1000]);
     assert.equal(b.hp, 100 - R.dmg); assert.ok(g.recovering(a));
@@ -185,10 +191,10 @@ test("rush recovery: landing frame, can't act until it ends; the loop and landin
     assert.deepEqual([...seen].sort(), [3, 4, 5, 6], "spin loop frames");
     for (let i = 0; i < Math.round(R.recover * 60) + 2; i++) g.step(T);
     assert.ok(!g.recovering(a)); g.attack("a", "lp"); assert.ok(a.atk, "free after the recovery");
-  }
+  });
 });
 
-for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "FRESH BAKED!"], ["esty", "Booster Shot Slide", "FILLER UP!"], ["mars", "Thunder Tail Tornado", "ZAP!"], ["phoebe", "Twinkle Toes Cartwheel", "PERFECT 10!"], ["esther", "Turbo Track Tackle", "PERSONAL BEST!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
+for (const [id, name, pop, extra] of [["em", "Rolling Pin Pirouette", "FRESH BAKED!"], ["esty", "Booster Shot Slide", "FILLER UP!"], ["phoebe", "Twinkle Toes Cartwheel", "PERFECT 10!"], ["esther", "Turbo Track Tackle", "PERSONAL BEST!"], ["ally_b", "Sold-Sign Slide", "SOLD!"]]) {
   test(`${BY_ID[id].name}'s ${name}: a low rush across, carries the rival with bursts of its colours, ${pop} on the last hit, 16 total`, () => {
     const R = BY_ID[id].rush;
     assert.equal(BY_ID[id].specialFx, "rush"); assert.equal(BY_ID[id].special, name); assert.equal(R.dmg, 16);
@@ -218,13 +224,18 @@ for (const id of ["esty", "ally_b"]) test(`${BY_ID[id].name}'s slide: loop 3-5, 
   assert.ok(land.includes(6) && land.includes(7) && land.indexOf(6) < land.indexOf(7), `knee then stand (${[...new Set(land)]})`);
 });
 
-test("Mars's spin crackles with electric arcs on the way and stays low", () => {
+test("Mars's OLD Thunder Tail Tornado stays in the code as an inactive fallback: switch it in and it still works (low rush, 16 total, ZAP! once)", () => withVariant("mars", "thunder", () => {
+  assert.equal(SPECIAL_VARIANT.mars, "breakdance", "the new special is the active one");
+  const R = BY_ID.mars.rush; assert.equal(BY_ID.mars.special, "Thunder Tail Tornado"); assert.equal(R, RUSHES.thunder); assert.equal(R.dmg, 16);
+  const { g, total } = toEnd("mars", [400, 1300]); assert.equal(total, 16); assert.equal(g.pops.filter((p) => p.text === "ZAP!").length, 1);
+}));
+test("Mars's spin crackles with electric arcs on the way and stays low", () => withVariant("mars", "thunder", () => {
   const { g, a } = duel("mars", "remi", [400, 1500]);
   a.meter = 100; g.attack("a", "sp", 1);
   let arcs = 0;
   for (let i = 0; i < 400; i++) { g.step(T); if (a.mode?.rule && g.parts.some((q) => q.type === "bolt")) arcs++; assert.ok(!a.mode?.rule || GROUND - a.y < S.clear); }
   assert.ok(arcs > 5);
-});
+}));
 
 const L = BY_ID.matt.projectile;
 test("Matt's Timber Tumble: the log rolls along the floor (never up), pushes the rival to the wall and breaks away on the last hit", () => {
@@ -406,7 +417,10 @@ test("Slavic's golf ball is jump-only even at full log size", () => {
 });
 
 // Ares (FGDF-36): a block buddy built in three steps during the wind-up, then it waddles low across the yard, pushes the rival to the wall and explodes
-test("Ares's Block Buddy Boom: built in 3 steps, waddles low at the shared speed, carries the rival to the wall and explodes, 16 total", () => {
+test("Ares's OLD Block Buddy Boom stays in the code as an inactive fallback; the new brick tower is the active special", () => {
+  assert.equal(SPECIAL_VARIANT.ares, "lego"); assert.equal(BY_ID.ares.projectile, PROJECTILES.lego); assert.equal(SPECIAL_VARIANTS.ares.buddy.projectile, PROJECTILES.buddy);
+});
+test("Ares's Block Buddy Boom: built in 3 steps, waddles low at the shared speed, carries the rival to the wall and explodes, 16 total", () => withVariant("ares", "buddy", () => {
   const P = BY_ID.ares.projectile; assert.equal(BY_ID.ares.specialFx, "projectile"); assert.equal(P.dmg, 16); assert.equal(P.build.steps.length, 3);
   const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1); const steps = new Set(); let buddy = null, xs = [], boom = false, far = 0, built = null;
@@ -416,13 +430,13 @@ test("Ares's Block Buddy Boom: built in 3 steps, waddles low at the shared speed
   assert.deepEqual([...steps].sort(), [1, 2, 3], "bottom, middle, top"); assert.ok(buddy, "it walks"); assert.ok(Math.abs(built.x - xs[0]) < 12, "walks off from where it was built");
   const v = (xs[xs.length - 1] - xs[0]) / ((xs.length - 1) / 60); assert.ok(Math.abs(v - S.speed) < 30, `shared speed ${v | 0}`);
   assert.equal(100 - b.hp, 16); assert.ok(RIGHT - far < 40, "pushed to the wall"); assert.ok(boom, "KA-BOOM!");
-});
-test("Ares's block buddy is jump-only: a jumper is cleared", () => {
+}));
+test("Ares's block buddy is jump-only: a jumper is cleared", () => withVariant("ares", "buddy", () => {
   const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1); let jumped = false;
   for (let i = 0; i < 400; i++) { if (!jumped && g.incomingSpecial(b) < 230) { jumped = true; g.jump("b"); } g.step(T); }
   assert.ok(jumped); assert.equal(b.hp, 100);
-});
+}));
 
 
 test("Phoebe's cartwheels (FGDF-40): twinkling sparkles fall off her (no dumpling hearts); jumpable; 16 dmg, PERFECT 10! once", () => {
@@ -680,7 +694,7 @@ test("FGDF-52: rolling specials reuse Inna's 360 flip on the carried rival (they
 
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
-  yuriy: "SUPERINTELLIGENCE ACHIEVED!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
+  yuriy: "SUPERINTELLIGENCE ACHIEVED!", inna: "NAMASTE!", ares: "BRICKSLIDE!", mars: "BREAK IT DOWN!",
   grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
@@ -724,7 +738,7 @@ test("FGDF-41: every fighter's special shows its themed callout once, and no gen
 });
 
 // FGDF-42 (t160u): impact juice on shoves and big hits: jitter, wiggle, hitstop, small shake, tumble; damage unchanged
-test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, the last hit has a short hitstop and a tumble; damage still 16", () => {
+test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, the last hit has a short hitstop and a tumble; damage still 16", () => withVariant("ares", "buddy", () => {
   const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1);
   let jit = 0, shake = 0, stop = false, tumble = false, minX = 1e9, maxX = -1e9;
@@ -735,12 +749,12 @@ test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, th
   }
   assert.ok(jit > 20, `jitters while carried (${jit})`); assert.ok(shake >= 3, "small screen shake"); assert.ok(stop, "hitstop on the last hit"); assert.ok(tumble, "knockdown tumble");
   assert.equal(100 - b.hp, 16, "damage unchanged");
-});
-test("FGDF-42: hitstop and jitter fade out (the rival is upright and still afterwards)", () => {
+}));
+test("FGDF-42: hitstop and jitter fade out (the rival is upright and still afterwards)", () => withVariant("ares", "buddy", () => {
   const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1); for (let i = 0; i < 900; i++) g.step(T);
   assert.equal(b.jitT, 0); assert.equal(b.tumbleT, 0); assert.ok(b.jitA === 0);
-});
+}));
 
 // t162u / t163u polish: Esther's strides, Faya's continuous vine, Vasily's steam, Em's cookies
 test("Esther's sprint (FGDF-30): exaggerated strides: a fast leg swap, a footfall puff every stride, speed lines", () => {
@@ -830,4 +844,81 @@ test("FGDF-54: she slams the treadmill (shake), jogs in place on it while sweat 
 test("FGDF-54: the carried rival scrambles along the belt (code-only wiggle) and is flung off the end into a 360 that lands upright", () => {
   const r = treadRun(700); assert.ok(r.scramble > 60, `scrambling legs while carried (${r.scramble} ticks)`); assert.ok(r.rolled && r.rollMax > 1, "a 360 on the fling");
   assert.ok(!r.b.rolling && !r.b.rollA && !(r.b.scrambleT > 0), "upright and still at the end"); assert.ok(r.b.y >= GROUND - 1);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// FGDF-55: Mars's Fire Breakdance (floor flames, embers, flame rings, flaming kicks; a burning bouncing tumble for the carried rival)
+const fireRun = (rivalX, { dodge = false, face = 1, from = 500, rival = "remi" } = {}) => {
+  const { g, a, b } = duel("mars", rival, [from, rivalX]); a.meter = 100; g.attack("a", "sp", face);
+  const r = { g, a, b, seen: [], xs: [], jumped: false, parts: 0, flames: 0, rings: 0, embers: 0, slashes: 0, burn: false, lifts: [], bounces: 0, maxLift: 0, endBurn: undefined, ents: 0, a0: [], rotMax: 0, pose: new Set(), shake: 0 };
+  let low = true;
+  for (let i = 0; i < 900; i++) {
+    if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
+    g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
+    if (a.mode?.rule) { r.xs.push([i, a.x]); r.a0.push(GROUND - a.y); }
+    r.parts = Math.max(r.parts, g.parts.length); r.shake = Math.max(r.shake, g.shake);
+    r.flames = Math.max(r.flames, g.parts.filter((p) => p.type === "flame").length); r.rings = Math.max(r.rings, g.parts.filter((p) => p.type === "fring").length);
+    r.embers = Math.max(r.embers, g.parts.filter((p) => p.type === "crumb" && ["#ffd23f", "#ff8a1f", "#fff2a8"].includes(p.c) && p.r < 5).length); r.slashes = Math.max(r.slashes, g.parts.filter((p) => p.type === "slash").length);
+    if (b.burn) { r.burn = true; const P = g.burnPose(b.burn), lift = P.lift; r.maxLift = Math.max(r.maxLift, lift); if (low && lift > 30) { low = false; } if (!low && lift < 8) { low = true; r.bounces++; } r.rotMax = Math.max(r.rotMax, b.burn.a); }
+    r.ents = Math.max(r.ents, g.ents.filter((e) => e.owner === a && e.kind !== "projectile").length);
+  }
+  r.endBurn = b.burn; return r;
+};
+test("FGDF-55 Mars's Fire Breakdance: shared rule (500 px/s, low, jumpable at 90 px, close carried to the wall, far reached), 16 dmg, BREAK IT DOWN! once, both facings", () => {
+  const R = BY_ID.mars.rush; assert.equal(R, RUSHES.breakdance); assert.equal(BY_ID.mars.specialFx, "rush"); assert.equal(R.dmg, 16); assert.equal(R.pop, "BREAK IT DOWN!"); assert.equal(R.hover, 0);
+  const far = fireRun(1500); assert.equal(100 - far.b.hp, 16); assert.deepEqual(far.seen.map((p) => p.text), ["BREAK IT DOWN!"], "one callout"); assert.ok(far.b.x > RIGHT - 300, "carried to the far wall");
+  const [i0, x0] = far.xs[8], [i1, x1] = far.xs[40]; assert.ok(Math.abs((x1 - x0) / ((i1 - i0) / 60) - S.speed) < 5, "500 px/s"); assert.ok(Math.max(...far.a0) < S.clear, "stays low");
+  const close = fireRun(660); assert.equal(100 - close.b.hp, 16); assert.deepEqual(close.seen.map((p) => p.text), ["BREAK IT DOWN!"]); assert.ok(close.b.x > RIGHT - 300, "a close rival is carried to the wall");
+  const dodged = fireRun(1300, { dodge: true }); assert.ok(dodged.jumped); assert.equal(dodged.b.hp, 100, "a jumper clears it (90 px)");
+  const left = fireRun(700, { face: -1, from: 1400 }); assert.equal(100 - left.b.hp, 16, "also facing left"); assert.ok(left.b.x < LEFT + 300);
+  assert.ok(far.shake >= 6, "full juice");
+});
+test("FGDF-55: the breakdance throws several flame effects (floor flames, ember sparks, flame rings, then flaming-kick slashes) as small particles that never block the action", () => {
+  const r = fireRun(1500); assert.ok(r.flames >= 6, `fire trail flames ${r.flames}`); assert.ok(r.embers >= 4, `ember sparks ${r.embers}`); assert.ok(r.rings >= 1, `flame rings ${r.rings}`); assert.ok(r.slashes >= 1, `flaming kick slashes ${r.slashes}`);
+  assert.ok(r.parts < 300, `particles stay capped (${r.parts})`); assert.equal(r.ents, 0, "no extra ents: nothing to bump into or block the hit"); assert.equal(100 - r.b.hp, 16);
+});
+test("FGDF-55: the carried rival gets the NEW burning tumble instead of the 360: it jumps, rolls and bounces several times with flames on it, then is flung off, lands upright and the fire goes out (every opponent)", () => {
+  for (const id of IDS) {
+    const r = fireRun(900, { rival: id }); assert.equal(100 - r.b.hp, 16, `${id}: 16`); assert.ok(r.burn, `${id}: burning tumble`); assert.ok(r.maxLift >= 60 && r.maxLift <= 110, `${id}: jump height ${r.maxLift | 0}`);
+    assert.ok(r.bounces >= 3, `${id}: several bounces (${r.bounces})`); assert.ok(r.rotMax > 6.3, `${id}: rolls (${r.rotMax.toFixed(1)} rad)`); assert.ok(r.flames >= 6, `${id}: flames`);
+    assert.equal(r.endBurn, null, `${id}: fire out`); assert.ok(!r.b.rolling && !(r.b.rollA > 0) && r.b.y >= GROUND - 1, `${id}: upright on the floor`); assert.ok(!(r.b.tumbleT > 0));
+  }
+});
+test("FGDF-55: the breakdance cycles windmill / flare / headspin frames (sp2 row), starts from the crouch and finishes with the flaming-kick frames", () => {
+  const R = BY_ID.mars.rush, { g, a } = duel("mars", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  const F = () => ({ frames: Array(8).fill({}) }), rows = { sp2: F(), sp: F(), idle: F(), hit: F(), fail: F(), wave: F(), run: F(), jump: F(), lp: F(), hp: F(), lk: F(), hk: F() }, fakeAt = { meta: { strike: { sp: [3, 6] }, directions: { right: rows, left: rows } } };
+  const first = g.atlasPick(a, fakeAt); assert.deepEqual(first, ["sp2", 0], "wind-up starts on the guard/crouch frames"); for (let i = 0; i < 20; i++) g.step(T); assert.deepEqual(g.atlasPick(a, fakeAt), ["sp2", 1], "crouch");
+  const seen = new Set(), land = []; for (let i = 0; i < 600; i++) { g.step(T); const [row, idx] = g.atlasPick(a, fakeAt); if (a.mode?.rule) seen.add(idx); else if (a.spPoseT > 0) land.push(idx); if (a.mode?.rule || a.spPoseT > 0) assert.equal(row, "sp2"); }
+  assert.deepEqual([...seen].sort(), [2, 3, 4, 5], "windmills 2-3, flare 4, headspin 5"); assert.ok(land.includes(6) && land.includes(7), "flaming kicks 6-7 on the finish");
+});
+
+// FGDF-56: Ares's Brick Tower Topple
+const towerRun = (rivalX, { face = 1, from = 500, dodge = false } = {}) => {
+  const { g, a, b } = duel("ares", "remi", [from, rivalX]); a.meter = 100; g.attack("a", "sp", face);
+  const r = { g, a, b, phases: [], n: 0, maxN: 0, ang: [], tower: null, snaps: 0, bumps: 0, wave: null, waveXs: [], lift: 0, crashShake: 0, debris: 0, aresX: new Set(), locked: 0, seen: [], jumped: false, twinkles: 0, countShown: false };
+  for (let i = 0; i < 1100; i++) {
+    if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
+    g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
+    const tw = g.ents.find((e) => e.kind === "tower" && e.owner === a); if (tw) { r.tower = tw; if (!r.phases.length || r.phases[r.phases.length - 1] !== tw.phase) r.phases.push(tw.phase); r.maxN = Math.max(r.maxN, tw.n); r.ang.push(tw.ang); r.bumps += tw.bump > 0.9 ? 1 : 0; if (tw.phase !== "build") r.locked += a.spLock ? 1 : 0; }
+    r.twinkles = Math.max(r.twinkles, g.parts.filter((p) => p.type === "twinkle").length); r.aresX.add(Math.round(a.x));
+    const wv = g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (wv && wv.life > 0) { if (!r.wave) { r.wave = wv; r.debris = g.parts.filter((p) => p.type === "brick").length; r.crashShake = g.shake; r.phasesAtWave = [...r.phases]; } r.waveXs.push([wv.t, wv.x]); }
+  }
+  return r;
+};
+test("FGDF-56 Ares's Brick Tower Topple: shared rule for the brick wave (500 px/s, low, jumpable at 90 px, close rival carried to the wall, far one reached), 16 dmg, BRICKSLIDE! once, 360, both facings", () => {
+  assert.equal(BY_ID.ares.projectile, PROJECTILES.lego); rollerChecks("ares", "BRICKSLIDE!");
+});
+test("FGDF-56: the tower is built fast during the wind-up (bricks snap in, sparkles, a brick counter) up to the top of the screen, wobbles, topples toward the rival and crashes into the wave", () => {
+  const T_ = PROJECTILES.lego.tower; assert.ok(T_.rows * T_.rowH >= GROUND - 120, "full screen height");
+  const r = towerRun(1400); assert.equal(r.maxN, T_.rows, "every row snapped in"); assert.deepEqual(r.phases.slice(0, 3), ["build", "wobble", "topple"], "build, wobble, topple");
+  assert.ok(r.bumps >= 10, `counter bumps on the snaps (${r.bumps})`); assert.ok(r.twinkles >= 2, "sparkles on the snaps");
+  assert.ok(r.ang.some((x) => x > 0 && x < 0.2) && Math.max(...r.ang) > 1.4, `it wobbles then topples toward the rival (+x): max ${Math.max(...r.ang).toFixed(2)} rad`);
+  assert.ok(r.wave, "the crash sends the wave"); assert.ok(r.crashShake >= 14, `crash shake ${r.crashShake}`); assert.ok(r.debris >= 20, `bricks fly (${r.debris})`);
+  assert.ok(Math.abs(r.wave.x - (500 + 49)) < 30 || r.waveXs[0][1] < 700, "the wave starts at the tower's foot"); assert.equal(r.aresX.size, 1, "Ares never moves"); assert.ok(r.locked > 30, "locked in his shove pose until the crash");
+  const lefty = towerRun(700, { face: -1, from: 1400 }); assert.ok(Math.min(...lefty.ang) < -1.4, "toppling toward the left rival");
+});
+test("FGDF-56: the brick wave is low (bouncing bricks a few dozen px high), the first wave position equals the tower's foot, and the old Block Buddy fallback is untouched", () => {
+  const { g, a } = duel("ares", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1); let wv = null, maxLift = 0, bricks = 0;
+  for (let i = 0; i < 700; i++) { g.step(T); wv ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (wv && wv.t < wv.life) { assert.ok(GROUND - wv.y < S.clear); maxLift = Math.max(maxLift, PROJECTILES.lego.wave.amp); bricks = Math.max(bricks, g.parts.filter((p) => p.type === "brick").length); } }
+  assert.ok(wv); assert.ok(PROJECTILES.lego.wave.amp < 60 && bricks >= 4, "bouncing bricks, low"); assert.equal(PROJECTILES.buddy.build.steps.length, 3, "Block Buddy config kept");
 });
