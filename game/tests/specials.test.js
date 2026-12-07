@@ -787,7 +787,8 @@ test("Em's pirouette (FGDF-26): little cookies of three kinds tumble off her (no
 // FGDF-53: Paul's Blunderbuss Blam (a bouncing rubber cork, recoil onto his butt, the cap flies) / FGDF-54: Liliya's Treadmill Takeoff
 test("FGDF-53 Paul's Blunderbuss Blam: shared rule (500 px/s, jumpable at 90 px, close carried to the wall, far reached), 16 dmg, KA-BLAMMO! once, 360 on the hit, facing both ways", () => {
   rollerChecks("paul", "KA-BLAMMO!");
-  assert.equal(BY_ID.paul.projectile, PROJECTILES.cork); assert.equal(BY_ID.paul.projectile.pop, "KA-BLAMMO!");
+  assert.equal(BY_ID.paul.projectile, PROJECTILES.machinegun, "t192u: the machine-gun version is active"); assert.equal(BY_ID.paul.projectile.pop, "KA-BLAMMO!");
+  assert.equal(SPECIAL_VARIANT.paul, "machinegun"); assert.equal(SPECIAL_VARIANTS.paul.blunderbuss.projectile, PROJECTILES.cork, "the old blunderbuss + angry bullet stays as the inactive fallback");
 });
 test("FGDF-53 (t191u): a mean black bullet (not a cork) flies straight and low at the shared speed; its boxing glove springs out of the nose as the rival nears and the PUNCH is the hit", () => {
   const B = PROJECTILES.cork.cork.bullet; assert.ok(B && B.h < S.clear, "the bullet is under the jump clearance"); assert.ok(B.reach > B.nose + B.glove / 2, "the glove reaches past the nose");

@@ -640,21 +640,62 @@ export class Game {
     this.dust(o.x, GROUND - 6, -dir, 4);
     this.pops.push({ text: p.pop, x: clamp(o.x - dir * 90, LEFT + 220, RIGHT - 220), y: GROUND - 400, t: 0, color: p.popColor, big: true });
   }
+  drawCuteFace(c, nose, K) {   // big sparkly happy eyes, rosy cheeks, a big open smile
+    for (const ex of [nose - 64, nose - 24]) {
+      c.fillStyle = K; c.beginPath(); c.ellipse(ex, -8, 17, 21, 0, 0, 7); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ex, -8, 14, 18, 0, 0, 7); c.fill();
+      c.fillStyle = "#2f7fe0"; c.beginPath(); c.ellipse(ex + 3, -5, 9, 12, 0, 0, 7); c.fill();
+      c.fillStyle = K; c.beginPath(); c.ellipse(ex + 4, -4, 5, 8, 0, 0, 7); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(ex + 7, -11, 4.5, 0, 7); c.fill(); c.beginPath(); c.arc(ex - 1, 1, 2.4, 0, 7); c.fill();
+    }
+    c.fillStyle = "rgba(255,110,140,.75)"; for (const bx of [nose - 84, nose - 4]) { c.beginPath(); c.ellipse(bx, 12, 9, 5.5, 0, 0, 7); c.fill(); }
+    c.fillStyle = K; c.beginPath(); c.moveTo(nose - 62, 12); c.quadraticCurveTo(nose - 44, 40, nose - 26, 12); c.closePath(); c.fill();
+    c.fillStyle = "#8a1d2b"; c.beginPath(); c.moveTo(nose - 58, 15); c.quadraticCurveTo(nose - 44, 36, nose - 30, 15); c.closePath(); c.fill();
+    c.fillStyle = "#ff7d8f"; c.beginPath(); c.ellipse(nose - 44, 27, 9, 5, 0, 0, 7); c.fill();
+    c.fillStyle = "#fff"; c.fillRect(nose - 58, 14, 28, 5);
+  }
+  drawUppercutArm(c, e, B, ext, pt, K) {   // a muscly arm pops out of the bullet's nose and throws an UPPERCUT at the hit
+    if (ext <= 0.02) return;
+    const skin = "#f6b98a", skinD = "#d98d5c", grow = Math.min(1, ext / 0.55);
+    const u = pt >= 0 ? Math.min(1, pt / 0.16) : 0, sw = u * u * (3 - 2 * u);   // 0 = fist cocked low, 1 = fist up
+    const sx = B.nose - 6, sy = 12;
+    const reach = (B.reach - B.nose) * 0.5;            // the fist's far edge stays inside the contact reach (98)
+    const ex = sx + (18 + reach * 0.55) * grow, ey = 26 - 6 * grow;
+    const fx = sx + (24 + reach * 0.85) * grow, fy = 14 - sw * 78 * grow;
+    const limb = (x1, y1, x2, y2, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+    // upper arm + forearm, dark outline then skin
+    limb(sx, sy, ex, ey, 30, K); limb(ex, ey, fx, fy, 24, K);
+    limb(sx, sy, ex, ey, 22, skin); limb(ex, ey, fx, fy, 16, skin);
+    // biceps bulge on the upper arm
+    const bx = (sx + ex) / 2 - 2, by = (sy + ey) / 2 - 13;
+    c.fillStyle = K; c.beginPath(); c.ellipse(bx, by, 17, 13, -0.3, 0, 7); c.fill(); c.fillStyle = skin; c.beginPath(); c.ellipse(bx, by, 14, 10, -0.3, 0, 7); c.fill();
+    c.fillStyle = skinD; c.beginPath(); c.ellipse(bx + 3, by + 4, 8, 4, -0.3, 0, 7); c.fill();
+    // fist
+    c.fillStyle = K; c.beginPath(); c.arc(fx, fy, 17, 0, 7); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(fx, fy, 13.5, 0, 7); c.fill();
+    c.strokeStyle = skinD; c.lineWidth = 2.5; for (const k of [-6, 0, 6]) { c.beginPath(); c.moveTo(fx + k, fy - 9); c.lineTo(fx + k, fy - 2); c.stroke(); }
+    c.fillStyle = skinD; c.beginPath(); c.ellipse(fx - 9, fy + 5, 5, 6, 0.4, 0, 7); c.fill();   // thumb
+    if (sw > 0.5) {   // little motion streaks under the rising fist
+      c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 3; for (const dx of [-14, 0, 14]) { c.beginPath(); c.moveTo(fx + dx, fy + 24); c.lineTo(fx + dx, fy + 40); c.stroke(); }
+    }
+  }
   drawBullet(e) {   // an original angry black bullet (not any existing character): rounded nose, glossy back, flame stub, big furious eyes, fangs, a boxing glove on a spring
     const c = this.ctx, B = e.proj.cork.bullet, lift = this.corkLift(e), K = "#0d0b14";
     const g = e.glove || 0, pt = e.punchT ?? -1, over = pt >= 0 && pt < 0.2 ? Math.sin(pt / 0.2 * Math.PI) * 0.1 : 0, ext = Math.min(1.12, g < 1 ? 1 - Math.pow(1 - g, 2.2) * 1 : 1 + over);
     c.save(); c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(Math.round(e.x), GROUND - 4, 70 * (1 - Math.min(0.35, lift / 200)), 9, 0, 0, 7); c.fill(); c.restore();
     c.save(); c.translate(Math.round(e.x), Math.round(e.y - lift)); c.scale(e.face, 1);
     const back = B.back, nose = B.nose, h = B.h / 2, bob = Math.sin(e.t * 22) * 1.5; c.translate(0, bob);
+    const cute = !!B.cute;   // t192u: cute happy bullet (sunny yellow, big sparkly eyes, big smile) + a muscly-arm UPPERCUT
     // exhaust flame stub
     const fl = 16 + 10 * Math.abs(Math.sin(e.t * 40)); c.fillStyle = K; c.beginPath(); c.moveTo(back - 4, -16); c.lineTo(back - fl - 8, 0); c.lineTo(back - 4, 16); c.fill();
     c.fillStyle = "#ff8a1f"; c.beginPath(); c.moveTo(back - 4, -11); c.lineTo(back - fl - 2, 0); c.lineTo(back - 4, 11); c.fill(); c.fillStyle = "#ffe066"; c.beginPath(); c.moveTo(back - 4, -5); c.lineTo(back - fl * 0.55, 0); c.lineTo(back - 4, 5); c.fill();
     // body
     const body = () => { c.beginPath(); c.moveTo(back, -h); c.lineTo(nose - 44, -h); c.quadraticCurveTo(nose, -h, nose, 0); c.quadraticCurveTo(nose, h, nose - 44, h); c.lineTo(back, h); c.closePath(); };
-    body(); c.lineWidth = 8; c.strokeStyle = K; c.stroke(); c.fillStyle = "#1c1b27"; c.fill();
-    c.save(); body(); c.clip(); c.fillStyle = "#3b3b58"; c.fillRect(back, -h + 5, nose - back, 9); c.fillStyle = "#585879"; c.fillRect(back + 10, -h + 6, 60, 4); c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(back, h - 12, nose - back, 12); c.restore();
+    body(); c.lineWidth = 8; c.strokeStyle = K; c.stroke(); c.fillStyle = cute ? "#ffcf2e" : "#1c1b27"; c.fill();
+    c.save(); body(); c.clip(); if (cute) { c.fillStyle = "#fff1a0"; c.fillRect(back, -h + 5, nose - back, 10); c.fillStyle = "#ffffff"; c.fillRect(back + 12, -h + 7, 44, 4); c.fillStyle = "rgba(214,120,0,.35)"; c.fillRect(back, h - 13, nose - back, 13); } else { c.fillStyle = "#3b3b58"; c.fillRect(back, -h + 5, nose - back, 9); c.fillStyle = "#585879"; c.fillRect(back + 10, -h + 6, 60, 4); c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(back, h - 12, nose - back, 12); } c.restore();
     // rear band
     c.fillStyle = K; c.fillRect(back - 2, -h - 4, 22, B.h + 8); c.fillStyle = "#a9a9bd"; c.fillRect(back + 1, -h - 1, 16, B.h + 2); c.fillStyle = "#d9d9e8"; c.fillRect(back + 2, -h, 5, B.h);
+    if (cute) this.drawCuteFace(c, nose, K);
+    else {
     // angry eyes: white ovals, slanted heavy brows, small hot-red pupils looking at the rival
     for (const ex of [nose - 62, nose - 26]) {
       c.fillStyle = K; c.beginPath(); c.ellipse(ex, -6, 15, 19, 0, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ex, -6, 12, 16, 0, 0, 7); c.fill();
@@ -666,8 +707,10 @@ export class Game {
     // scowl with fangs
     c.strokeStyle = K; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(nose - 80, 24); c.quadraticCurveTo(nose - 44, 8, nose - 8, 24); c.stroke();
     c.fillStyle = "#fff"; for (const fx2 of [nose - 68, nose - 22]) { c.strokeStyle = K; c.lineWidth = 3; c.beginPath(); c.moveTo(fx2 - 7, 17); c.lineTo(fx2 + 7, 17); c.lineTo(fx2, 31); c.closePath(); c.fill(); c.stroke(); }
-    // the glove springs out of the nose on a coil
-    if (ext > 0.02) {
+    }
+    // the glove springs out of the nose on a coil  (t192u: the muscly arm instead, for the cute bullet)
+    if (B.uppercut) this.drawUppercutArm(c, e, B, ext, pt, K);
+    else if (ext > 0.02) {
       const gr0 = B.glove / 2, x0 = nose - 2, len = (B.reach - gr0 - gr0 * 0.55) - x0, x1 = x0 + len * ext, gy = -2;
       c.strokeStyle = K; c.lineWidth = 9; c.lineJoin = "round"; c.beginPath(); c.moveTo(x0, gy); const n = 6; for (let i = 1; i <= n; i++) c.lineTo(x0 + (x1 - x0) * i / n, gy + (i % 2 ? -11 : 11) * Math.min(1, ext)); c.stroke();
       c.strokeStyle = "#d4d4e2"; c.lineWidth = 4; c.stroke();
@@ -1117,7 +1160,7 @@ export class Game {
   runSpecial(f, char, target) {
     const id = BY_ID[char]?.specialFx || char, dir = this.sideOf(f, target);
     const proj = this.projectileOf(char);
-    if (proj) { this.spawnProjectile(f, proj, target); f.spLock = true; return; }
+    if (proj) { this.spawnProjectile(f, proj, target); f.spLock = true; if (proj.row && proj.landSeq) f.spRow = { row: proj.row, seq: proj.landSeq }; return; }   // t192u: Paul machine gun recovers on its own sp2 row
     const vine = this.vineOf(char);
     if (vine) { this.spawnVine(f, vine, target); return; }
     const mat = this.matOf(char);

@@ -81,6 +81,10 @@ export const PROJECTILES = {
   cork: { sheet: "fx/paul_cork", dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 120, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
     pop: "KA-BLAMMO!", popColor: "#ff8a1f",
     cork: { bullet: { h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 95, muzzleY: 165, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
+  // machine gun (Paul, t192u): same rule as the bullet above; sp2 row = Paul with the giant machine gun; the bullet is cute and happy and a muscly arm uppercuts.
+  machinegun: { sheet: "fx/paul_cork", row: "sp2", castSeq: [0, 1, 2, 3], landSeq: [4, 5, 6, 7], dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 150, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
+    pop: "KA-BLAMMO!", popColor: "#ff8a1f",
+    cork: { bullet: { cute: true, uppercut: true, h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 150, muzzleY: 118, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, roll: { turns: 2, hop: 28 }, pop: "TIMBER!", popColor: "#6b3f1f" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
@@ -144,7 +148,7 @@ export const PROJECTILES = {
 };
 
 // FGDF-55/56: Mars and Ares each have a NEW special; the previous ones stay in the code as inactive fallbacks (set SPECIAL_VARIANT.mars = "thunder" / .ares = "buddy" to bring them back).
-export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego" };
+export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego", paul: "machinegun" };
 export const SPECIAL_VARIANTS = {
   mars: {
     breakdance: { special: "Fire Breakdance", desc: "Breaks into a fire breakdance: windmills, flares and a headspin across the yard, trailing flames, embers and rings of fire, then flaming kicks. Rivals get carried away in a burning, bouncing tumble. Jump it!", specialFx: "rush", rush: RUSHES.breakdance },
@@ -153,6 +157,11 @@ export const SPECIAL_VARIANTS = {
   ares: {
     lego: { special: "Brick Tower Topple", desc: "Speed-builds a toy-brick tower to the top of the screen, then shoves it over: it crashes into a low wave of bouncing bricks that sweeps rivals away. Jump it!", specialFx: "projectile", projectile: PROJECTILES.lego },
     buddy: { special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", projectile: PROJECTILES.buddy },
+  },
+  // FGDF-53 (t192u): Paul: a giant modern machine gun (sp2 row) fires a cute happy bullet; at the end a muscly arm pops out of its nose and throws an UPPERCUT. The blunderbuss + angry-bullet version stays as the inactive fallback.
+  paul: {
+    machinegun: { special: "Machine Gun Uppercut", desc: "Hauls out a ridiculously huge modern machine gun and fires a cute, happy cartoon bullet low along the floor; when it reaches the rival a muscly arm pops out of its nose and throws an uppercut. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.machinegun },
+    blunderbuss: { special: "Blunderbuss Blam", desc: "Hauls out a ridiculously huge camo blunderbuss with a wobbly scope and fires a mean cartoon bullet low along the floor; when it reaches the rival a boxing glove springs out of its nose and punches. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.cork },
   },
 };
 
@@ -225,7 +234,7 @@ export const CHARACTERS = {
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Spiky Hug", specialFx: "projectile", projectile: PROJECTILES.hedgehog, desc: "Poofs into a chubby, funny hedgehog, curls into a spiky ball and rolls across the yard. Little spikes stick in the rival's bottom and they hop around. SPIKY HUG!", families: ["kibitskiy"] }),
   elizabeth: C("elizabeth", "Elizabeth", { title: "Royal Ripple", special: "Capybara Rodeo", specialFx: "projectile", projectile: PROJECTILES.capybara, desc: "Summons a giant, very calm capybara in a poof, hops on its back and rides it like a rodeo cowboy across the yard. YEEHAW!", families: ["kibitskiy"] }),
-  paul: C("paul", "Paul", { title: "Outdoorsman", special: "Blunderbuss Blam", desc: "Hauls out a ridiculously huge camo blunderbuss with a wobbly scope and fires a mean cartoon bullet low along the floor; when it reaches the rival a boxing glove springs out of its nose and punches. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.cork, families: ["kibitskiy"] }),
+  paul: C("paul", "Paul", { title: "Outdoorsman", ...SPECIAL_VARIANTS.paul[SPECIAL_VARIANT.paul], families: ["kibitskiy"] }),
   liliya: C("liliya", "Liliya", { title: "Cardio Queen", special: "Treadmill Takeoff", desc: "Slams down a treadmill and jogs on it while the belt shoots across the yard like a conveyor, yanking rivals along with scrambling legs and flinging them into a spin. Jump it!", specialFx: "mat", mat: MATS.treadmill, families: ["kibitskiy"] }),
 };
 

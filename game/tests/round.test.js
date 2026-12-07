@@ -7,9 +7,9 @@ import { BY_ID, MOVES, SPECIAL_VARIANTS } from "../src/roster.js";
 
 // FGDF-55/56: Mars and Ares have new specials; these older checks run against the inactive fallbacks (thunder / block buddy), put back afterwards.
 async function withOld(fn) {
-  const keep = { mars: { ...BY_ID.mars }, ares: { ...BY_ID.ares } };
-  for (const [id, v] of [["mars", "thunder"], ["ares", "buddy"]]) Object.assign(BY_ID[id], { projectile: null, rush: null, mat: null, vine: null }, SPECIAL_VARIANTS[id][v]);
-  try { return await fn(); } finally { Object.assign(BY_ID.mars, keep.mars); Object.assign(BY_ID.ares, keep.ares); }
+  const keep = { mars: { ...BY_ID.mars }, ares: { ...BY_ID.ares }, paul: { ...BY_ID.paul } };
+  for (const [id, v] of [["mars", "thunder"], ["ares", "buddy"], ["paul", "blunderbuss"]]) Object.assign(BY_ID[id], { projectile: null, rush: null, mat: null, vine: null }, SPECIAL_VARIANTS[id][v]);
+  try { return await fn(); } finally { Object.assign(BY_ID.mars, keep.mars); Object.assign(BY_ID.ares, keep.ares); Object.assign(BY_ID.paul, keep.paul); }
 }
 
 const players = [{ pid: "a", name: "Alex", char: "nora", team: 0 }, { pid: "b", name: "Sam", char: "ares", team: 1 }];
