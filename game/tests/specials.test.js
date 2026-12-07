@@ -542,13 +542,13 @@ const promptRun = (rivalX, { dodge = false } = {}) => {
   }
   return r;
 };
-test("Yuriy's Mission-Critical Prompt (FGDF-47/52): denser hurricane rain, a bigger longer-lived bubble, three C-A-T blocks; 16, SUPERINTELLIGENCE ACHIEVED! once", () => {
+test("Yuriy's Mission-Critical Prompt (FGDF-47/52): denser hurricane rain, a bigger longer-lived bubble, three C-A-T blocks; 16, SUPER / INTELLIGENCE / ACHIEVED! once", () => {
   const P = BY_ID.yuriy.projectile, TXT = "GPT, how me spell cat"; assert.equal(BY_ID.yuriy.specialFx, "projectile"); assert.equal(P, PROJECTILES.prompt); assert.equal(P.dmg, 16);
-  assert.ok(P.y < S.clear && P.prompt.text === TXT && P.prompt.size >= 46 && P.prompt.linger >= 3 && P.pop === "SUPERINTELLIGENCE ACHIEVED!");
+  assert.ok(P.y < S.clear && P.prompt.text === TXT && P.prompt.size >= 46 && P.prompt.linger >= 3 && P.pop === "SUPER\nINTELLIGENCE\nACHIEVED!");
   const r = promptRun(1300);
   assert.ok(r.stage && r.rainMax > 0.99, "the code rain pours"); assert.deepEqual(r.bad, [], "the rain never reaches the rival"); assert.equal(r.stage.text, TXT);
   assert.ok([...r.texts].every((t) => TXT.startsWith(t)) && r.texts.has(TXT), "the bubble types out only this prompt");
-  assert.equal(100 - r.b.hp, 16); assert.deepEqual(r.seen.map((p) => p.text), ["SUPERINTELLIGENCE ACHIEVED!"]);
+  assert.equal(100 - r.b.hp, 16); assert.deepEqual(r.seen.map((p) => p.text), ["SUPER\nINTELLIGENCE\nACHIEVED!"]);
   assert.ok(r.jit > 30 && r.shake >= 8 && r.stop && r.tumble, `full juice: jitter ${r.jit}, shake ${r.shake}, hitstop ${r.stop}, tumble ${r.tumble}`);
   assert.equal(g_blocksParts(r.g), 0, "flying blocks are gone"); assert.equal(r.g.ents.some((e) => e.kind === "promptfx"), false, "the stage is struck");
 });
@@ -627,13 +627,13 @@ test("FGDF-52: the bubble stays 3 s longer and the long SUPERINTELLIGENCE ACHIEV
   assert.ok(r.bubUntil >= P.startup + 0.9 + 2.7, `bubble still up at ${r.bubUntil}, wanted past ${P.startup + 0.9 + 2.7}`);
   const { g, a, b } = duel("yuriy", "remi", [200, 400]); a.meter = 100; g.attack("a", "sp", 1);
   for (let i = 0; i < 900; i++) g.step(T);
-  const pop = g.pops.find((p) => p.text === "SUPERINTELLIGENCE ACHIEVED!") || r.seen.find((p) => p.text === "SUPERINTELLIGENCE ACHIEVED!");
+  const pop = g.pops.find((p) => p.text === "SUPER\nINTELLIGENCE\nACHIEVED!") || r.seen.find((p) => p.text === "SUPER\nINTELLIGENCE\nACHIEVED!");
   assert.ok(pop, "the long callout fired");
   const lines = [], fonts = []; const noop = () => {};
   const ctx = new Proxy(noop, { get: (t, k) => k === "measureText" ? (text) => ({ width: String(text).length * 40 }) : (k === "font" ? "" : (k === "fillText" || k === "strokeText") ? (text) => lines.push(String(text)) : noop), set: (t, k, v) => { if (k === "font") fonts.push(v); return true; }, apply: noop });
-  g.ctx = ctx; g.pops = [{ text: "SUPERINTELLIGENCE ACHIEVED!", x: 200, y: 400, t: 0.3, color: "#39ff6a", big: true }];
+  g.ctx = ctx; g.pops = [{ text: "SUPER\nINTELLIGENCE\nACHIEVED!", x: 200, y: 400, t: 0.3, color: "#39ff6a", big: true }];
   g.drawParts();
-  assert.ok(lines.length >= 2 || fonts.some((f) => /(\d+)px/.test(f) && +RegExp.$1 <= 56), `fits: lines=${lines.length} fonts=${fonts.slice(-3)}`);
+  assert.deepEqual([...new Set(lines)], ["SUPER", "INTELLIGENCE", "ACHIEVED!"], "FGDF-47: three stacked lines, one above the other"); assert.ok(fonts.every((f) => !/(\d+)px/.test(f) || +RegExp.$1 <= 64), `fits: fonts=${fonts.slice(-3)}`);
 });
 
 test("FGDF-52: Bella and Elizabeth ARE the special — they are not drawn during travel and they poof back where it ended", () => {
@@ -694,7 +694,7 @@ test("FGDF-52: rolling specials reuse Inna's 360 flip on the carried rival (they
 
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
-  yuriy: "SUPERINTELLIGENCE ACHIEVED!", inna: "NAMASTE!", ares: "BRICKSLIDE!", mars: "BREAK IT DOWN!",
+  yuriy: "SUPER\nINTELLIGENCE\nACHIEVED!", inna: "NAMASTE!", ares: "BRICKSLIDE!", mars: "BREAK IT DOWN!",
   grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
@@ -789,14 +789,17 @@ test("FGDF-53 Paul's Blunderbuss Blam: shared rule (500 px/s, jumpable at 90 px,
   rollerChecks("paul", "KA-BLAMMO!");
   assert.equal(BY_ID.paul.projectile, PROJECTILES.cork); assert.equal(BY_ID.paul.projectile.pop, "KA-BLAMMO!");
 });
-test("FGDF-53: the cork bounces low along the floor (several small bounces, well under the jump clearance), spinning, with dust on each landing", () => {
-  const { g, a } = duel("paul", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1);
-  let ent = null, maxLift = 0, lands = 0, dust = 0, minLift = 1e9, rot0 = null;
+test("FGDF-53 (t191u): a mean black bullet (not a cork) flies straight and low at the shared speed; its boxing glove springs out of the nose as the rival nears and the PUNCH is the hit", () => {
+  const B = PROJECTILES.cork.cork.bullet; assert.ok(B && B.h < S.clear, "the bullet is under the jump clearance"); assert.ok(B.reach > B.nose + B.glove / 2, "the glove reaches past the nose");
+  const { g, a, b } = duel("paul", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1);
+  let ent = null, maxLift = 0, gl = [], punchAt = null, seenFirst = null;
   for (let i = 0; i < 400; i++) { g.step(T); ent ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
-    if (ent && ent.life > 0 && ent.t < ent.life) { const l = g.corkLift(ent); if (ent.t > 0.5) { maxLift = Math.max(maxLift, l); minLift = Math.min(minLift, l); } lands = Math.max(lands, g.corkLandings(ent)); } }
-  assert.ok(ent, "the cork flew"); assert.ok(maxLift < 60 && maxLift > 25, `bounces stay low (${maxLift.toFixed(0)} px)`); assert.ok(minLift < 3, "touches the floor between bounces");
-  assert.ok(lands >= 4, `several bounces (${lands})`); assert.ok(ent.lands >= 4, "each landing puffs dust and a tiny shake");
-  assert.equal(ent.y, GROUND - 55, "its hit position stays the grounded rule line");
+    if (ent && ent.life > 0 && ent.t < ent.life) { if (ent.t > 0.5) maxLift = Math.max(maxLift, g.corkLift(ent)); gl.push(ent.glove ?? 0); if (ent.carry && punchAt === null) { punchAt = ent.punchT; seenFirst = g.pops.map((p) => p.text); } } }
+  assert.ok(ent, "the bullet flew"); assert.ok(maxLift < 14, `flies low and straight (${maxLift.toFixed(0)} px bob)`); assert.equal(ent.y, GROUND - 44, "its hit position stays the grounded rule line");
+  assert.ok(Math.max(...gl.slice(0, 20)) === 0, "no glove while the rival is far"); assert.ok(gl.some((v) => v > 0 && v < 1), "the glove springs out progressively on the approach"); assert.equal(gl.filter((v) => v === 1).length > 0, true, "fully out at the punch");
+  assert.equal(punchAt, 0, "the punch starts exactly at contact (the hit)"); assert.deepEqual(seenFirst, ["KA-BLAMMO!"], "the callout is on the punch, once"); assert.equal(100 - b.hp, 16);
+  // close rival: the glove is already out and carries him
+  const c = duel("paul", "remi", [600, 700]); c.a.meter = 100; c.g.attack("a", "sp", 1); let carried = false; for (let i = 0; i < 400; i++) { c.g.step(T); const e = c.g.ents.find((x) => x.kind === "projectile" && x.owner === c.a); if (e?.carry) carried = true; } assert.ok(carried && 100 - c.b.hp === 16, "a close rival is punched and carried");
 });
 test("FGDF-53: the recoil blasts Paul backwards (away from the rival, inside the arena), the cap flies off and lands behind him; his sit-down recovery locks him for ~1.5 s", () => {
   for (const [xs, face] of [[[500, 1300], 1], [[1400, 500], -1], [[120, 700], 1], [[1480, 800], -1]]) {
@@ -810,9 +813,9 @@ test("FGDF-53: the recoil blasts Paul backwards (away from the rival, inside the
     assert.equal(a.face, face, "still facing the rival, upright"); assert.equal(a.slide, null);
   }
 });
-test("FGDF-53: Paul's cork does the shared 360: the carried rival spins once and lands upright; the callout is the blast, not the hit", () => {
+test("FGDF-53: Paul's bullet punch does the shared 360: the carried rival spins once and lands upright; the callout is on the punch, at the rival", () => {
   const far = rollRun("paul", 1500); assert.ok(far.tumble); assert.ok(!far.b.rolling && !far.b.rollA, "upright after");
-  const t = far.seen[0]; assert.equal(far.seen.length, 1); assert.equal(t.text, "KA-BLAMMO!"); assert.ok(Math.abs(t.x - far.a.x) < 400, "shouted at the gun, not at the wall");
+  const t = far.seen[0]; assert.equal(far.seen.length, 1); assert.equal(t.text, "KA-BLAMMO!"); assert.ok(Math.abs(t.x - far.b.x) < 500, "shouted at the punch");
 });
 
 const treadRun = (rivalX, { dodge = false, face = 1, from = 500 } = {}) => {
@@ -909,16 +912,35 @@ test("FGDF-56 Ares's Brick Tower Topple: shared rule for the brick wave (500 px/
   assert.equal(BY_ID.ares.projectile, PROJECTILES.lego); rollerChecks("ares", "BRICKSLIDE!");
 });
 test("FGDF-56: the tower is built fast during the wind-up (bricks snap in, sparkles, a brick counter) up to the top of the screen, wobbles, topples toward the rival and crashes into the wave", () => {
-  const T_ = PROJECTILES.lego.tower; assert.ok(T_.rows * T_.rowH >= GROUND - 120, "full screen height");
+  const T_ = PROJECTILES.lego.tower; assert.ok(T_.rows * T_.rowH >= GROUND - 340, "as tall as the screen allows with Ares standing on top (his head stays under the HUD)");
   const r = towerRun(1400); assert.equal(r.maxN, T_.rows, "every row snapped in"); assert.deepEqual(r.phases.slice(0, 3), ["build", "wobble", "topple"], "build, wobble, topple");
   assert.ok(r.bumps >= 10, `counter bumps on the snaps (${r.bumps})`); assert.ok(r.twinkles >= 2, "sparkles on the snaps");
   assert.ok(r.ang.some((x) => x > 0 && x < 0.2) && Math.max(...r.ang) > 1.4, `it wobbles then topples toward the rival (+x): max ${Math.max(...r.ang).toFixed(2)} rad`);
   assert.ok(r.wave, "the crash sends the wave"); assert.ok(r.crashShake >= 14, `crash shake ${r.crashShake}`); assert.ok(r.debris >= 20, `bricks fly (${r.debris})`);
-  assert.ok(Math.abs(r.wave.x - (500 + 49)) < 30 || r.waveXs[0][1] < 700, "the wave starts at the tower's foot"); assert.equal(r.aresX.size, 1, "Ares never moves"); assert.ok(r.locked > 30, "locked in his shove pose until the crash");
+  assert.ok(Math.abs(r.wave.x - (500 + 49)) < 30 || r.waveXs[0][1] < 700, "the wave starts at the tower's foot"); assert.ok(r.locked > 30, "locked in his pose until the crash");
   const lefty = towerRun(700, { face: -1, from: 1400 }); assert.ok(Math.min(...lefty.ang) < -1.4, "toppling toward the left rival");
 });
 test("FGDF-56: the brick wave is low (bouncing bricks a few dozen px high), the first wave position equals the tower's foot, and the old Block Buddy fallback is untouched", () => {
   const { g, a } = duel("ares", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1); let wv = null, maxLift = 0, bricks = 0;
   for (let i = 0; i < 700; i++) { g.step(T); wv ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (wv && wv.t < wv.life) { assert.ok(GROUND - wv.y < S.clear); maxLift = Math.max(maxLift, PROJECTILES.lego.wave.amp); bricks = Math.max(bricks, g.parts.filter((p) => p.type === "brick").length); } }
   assert.ok(wv); assert.ok(PROJECTILES.lego.wave.amp < 60 && bricks >= 4, "bouncing bricks, low"); assert.equal(PROJECTILES.buddy.build.steps.length, 3, "Block Buddy config kept");
+});
+
+test("FGDF-56 (t188u): Ares STANDS on top of the tower and rises with every layer; when it wobbles he jumps off and lands back on the floor where he started, the wave still crosses at the shared speed", () => {
+  const T_ = PROJECTILES.lego.tower; const { g, a, b } = duel("ares", "remi", [500, 1400]); a.meter = 100; g.attack("a", "sp", 1);
+  let ys = [], twx = null, minY = GROUND, jumpSeen = false, landed = false, wv = null, crashedAt = -1, rise = 0;
+  for (let i = 0; i < 700; i++) {
+    g.step(T); const tw = g.ents.find((e) => e.kind === "tower" && e.owner === a);
+    if (tw) { twx = tw.x; if (tw.phase === "build") { ys.push([tw.n, a.y]); assert.ok(Math.abs(a.x - twx) < 90 + 1e-6, "he stands at the tower"); } if (tw.jump) jumpSeen = true; minY = Math.min(minY, a.y); }
+    else if (crashedAt < 0 && jumpSeen) crashedAt = i;
+    wv ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    assert.ok(a.y <= GROUND + 1e-6, "never below the floor");
+  }
+  assert.ok(minY < GROUND - T_.rows * T_.rowH * 0.9, `he rode up to the top (${GROUND - minY} px up)`);
+  for (let k = 1; k < ys.length; k++) assert.ok(ys[k][1] <= ys[k - 1][1] + 8, "he only rises while it is built (the snap bounce is under 8 px)");
+  assert.ok(ys.some(([n, y]) => n >= 10 && Math.abs(GROUND - y - n * T_.rowH) < 20), "his feet are on the top layer");
+  assert.ok(jumpSeen, "he jumps off when it wobbles"); assert.equal(Math.round(a.y), GROUND, "back on the floor"); assert.ok(Math.abs(a.x - 500) < 2, `landed where he started (${a.x | 0})`);
+  assert.ok(wv, "the wave still comes"); assert.ok(a.hp >= 100 - 1, "he took no damage up there");
+  const { g: g2, a: a2, b: b2 } = duel("ares", "remi", [600, 700]); a2.meter = 100; g2.attack("a", "sp", 1); for (let i = 0; i < 900; i++) g2.step(T);
+  assert.equal(100 - b2.hp, 16, "a close rival is still carried and hit for 16"); assert.ok(Math.abs(a2.x - 600) < 2 && Math.round(a2.y) === GROUND, "he is back at his start");
 });

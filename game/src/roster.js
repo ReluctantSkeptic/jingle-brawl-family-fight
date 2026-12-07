@@ -77,9 +77,10 @@ export const MATS = {
 export const PROJECTILES = {
   // cork (Paul, FGDF-53): a huge camo blunderbuss goes KA-BLAMMO!, the recoil sits Paul on his butt (his cap flies off) and a beach-ball-sized
   // rubber cork bounces low along the floor; the carried rival does the shared 360 flip. The callout is the blast.
-  cork: { sheet: "fx/paul_cork", dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 120, y: 55, r: 55, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
+  // FGDF-53 (t191u): the cork is replaced by a mean cartoon bullet (cork.bullet) that flies straight and low; its boxing glove springs out of the nose and the PUNCH is the hit + KA-BLAMMO!.
+  cork: { sheet: "fx/paul_cork", dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 120, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
     pop: "KA-BLAMMO!", popColor: "#ff8a1f",
-    cork: { muzzleX: 95, muzzleY: 165, drop: 110, g: 2600, amp: 38, per: 0.36, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
+    cork: { bullet: { h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 95, muzzleY: 165, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, roll: { turns: 2, hop: 28 }, pop: "TIMBER!", popColor: "#6b3f1f" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
@@ -121,7 +122,7 @@ export const PROJECTILES = {
   // 16 dmg with full juice, SUPERINTELLIGENCE ACHIEVED! once. prompt.back/front = how far the rain reaches behind / ahead of him; lead/gap = block spacing; hop = hop height.
   prompt: { sheet: "fx/yuriy_blocks", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.7, recover: 0.8, spawnX: 60, y: 0, r: 50, fps: 8, hitY: 70,
     prompt: { text: "GPT, how me spell cat", at: 0.6, dur: 0.9, size: 46, linger: 3, back: 320, front: 160, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
-    roll: { turns: 1.5, hop: 34 }, pop: "SUPERINTELLIGENCE ACHIEVED!", popColor: "#39ff6a" },
+    roll: { turns: 1.5, hop: 34 }, pop: "SUPER\nINTELLIGENCE\nACHIEVED!", popUp: 400, popColor: "#39ff6a" },   // FGDF-47: three stacked lines, above the fighters
   // hedgehog (Bella, FGDF-48): she poofs into a chubby, funny hedgehog (poof at poof.at of the wind-up), curls into a spiky ball and rolls LOW at the shared speed
   // (jump rule, carry-through to the wall, 16 dmg); on the catch little spikes stick in the rival's bottom (spiky.t s, a code-only hop / wiggle) and she poofs back
   // (poof.back of the recovery). SPIKY HUG! once. sp row: 0 guard, 1 spin, 2 poof, 3 hedgehog, 4 curling | 5 dust, 6 poof, 7 hug.
@@ -136,7 +137,7 @@ export const PROJECTILES = {
   // topples toward the rival and crashes; the crash sends a LOW wave of bouncing bricks along the floor (the shared rule). sp2 row: 0 guard, 1 scoop, 2-4 building | 5 shove | 6 flinch, 7 proud.
   lego: { row: "sp2", castSeq: [1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4], castFps: 9, landSeq: [6, 6, 7, 7], dmg: 16, kb: 900, up: 780, stun: 0.9, startup: 2.0, recover: 1.0, spawnX: 49, y: 40, r: 44, hitY: 60, fps: 1,
     roll: { turns: 1, hop: 14 }, pop: "BRICKSLIDE!", popColor: "#ffd23f",
-    tower: { rows: 40, rowH: 22, w: 58, build: 1.65, wobble: 0.75, topple: 0.5, debris: 36, colors: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
+    tower: { rows: 30, rowH: 22, w: 58, build: 1.65, wobble: 0.75, jumpAt: 0.2, topple: 0.5, debris: 36, colors: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
     wave: { bricks: 12, amp: 34 }, boom: ["#e8352b", "#f7c928", "#2f6fd6", "#2fa94e", "#f2f2f2"] },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },

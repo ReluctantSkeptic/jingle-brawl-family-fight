@@ -478,7 +478,7 @@ export class Game {
     const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : p.prompt ? this.promptHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
     if (p.deliver) this.pops.push({ text: p.pop, x: clamp(f.x, LEFT + 200, RIGHT - 200), y: GROUND - 340, t: 0, color: p.popColor, big: true });   // he points and shouts ПОЕХАЛИ! once
     if (p.cork) this.corkFire(f, p, dir);   // FGDF-53: the blunderbuss goes off (callout, smoke, recoil, the cap flies)
-    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
+    return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : p.cork?.bullet ? p.cork.bullet.reach : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
       tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e); if (p.cork) this.corkTick(e, p); if (p.tower) this.waveTick(e, p, dir, dt);
@@ -490,7 +490,7 @@ export class Game {
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { ch?.catch(e, o); if (p.roll) this.startRoll(o, dir, p.roll.turns, p.roll.hop); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { ch?.catch(e, o); if (p.cork?.bullet) this.bulletPunch(e, o, p, dir); if (p.roll) this.startRoll(o, dir, p.roll.turns, p.roll.hop); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
         ch?.hit(e, o);
         if (p.roll && o) { this.advanceRoll(o, 1, 0); o.rollHeld = false; }   // FGDF-52: snap the flip so they land upright
@@ -517,7 +517,7 @@ export class Game {
   towerStart(f, p, dir) {
     const T = p.tower, x = clamp(f.x + dir * p.spawnX, LEFT + 50, RIGHT - 50), rows = [];
     for (let i = 0; i < T.rows; i++) rows.push({ c: T.colors[(i * 5 + (i >> 1)) % T.colors.length], c2: T.colors[(i * 3 + 2) % T.colors.length], seam: ((i * 37) % 3 - 1) * 12 + (i % 2 ? 9 : -9), at: -1 });
-    const e = this.spawn({ kind: "tower", team: f.team, owner: f, proj: p, x, y: GROUND, face: dir, vx: 0, vy: 0, life: 40, dmg: 0, rows, n: 0, phase: "build", pt: 0, ang: 0, pose: 4, bump: 0, dir,
+    const e = this.spawn({ kind: "tower", team: f.team, owner: f, proj: p, x, y: GROUND, face: dir, vx: 0, vy: 0, life: 40, dmg: 0, rows, n: 0, phase: "build", pt: 0, ang: 0, pose: 4, bump: 0, dir, startX: f.x, jump: null,
       update: (e, dt) => this.towerTick(e, f, p, dir, dt) });
     f.towerE = e; return e;
   }
@@ -527,21 +527,38 @@ export class Game {
     if (this.parts.length < 230) this.parts.push({ type: "twinkle", x: e.x + rand(-T.w / 2, T.w / 2), y: GROUND - e.n * T.rowH - rand(2, 14), vx: rand(-60, 60), vy: rand(-140, -30), g: 200, t: 0, life: rand(0.35, 0.6), r: rand(5, 9), ph: rand(0, 6), c: ["#ffe066", "#ffffff", "#8fe3ff", "#ff9ad5"][(Math.random() * 4) | 0] });
   }
   towerTick(e, f, p, dir, dt) {
-    const T = p.tower; e.pt += dt; e.bump = Math.max(0, e.bump - dt * 6);
-    if (f.ko) { e.life = 0; f.towerE = null; this.towerDebris(e, dir, p, 12, 300); return; }
-    f.vx = 0; f.face = dir;
+    const T = p.tower; dir = e.dir; e.pt += dt; e.bump = Math.max(0, e.bump - dt * 6);
+    if (f.ko) { e.life = 0; f.towerE = null; f.y = GROUND; f.x = e.jump ? e.jump.tx : e.startX; this.towerDebris(e, dir, p, 12, 300); return; }
+    f.vx = 0; f.face = dir; f.vy = 0;
     if (e.phase !== "build") { f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1); }
+    f.inv = Math.max(f.inv, 0.25);
+    this.towerRide(e, f, T, dir, dt);
     if (e.phase === "build") {
       const want = Math.min(T.rows, Math.floor(T.rows * Math.pow(Math.min(1, e.t / T.build), 1.15)));
       while (e.n < want) { e.rows[e.n].at = e.t; e.n++; this.towerSnap(e); }
     } else if (e.phase === "wobble") {
       e.ang = dir * (0.01 + 0.07 * e.pt / T.wobble) * Math.sin(e.pt * 26); this.shake = Math.max(this.shake, 2 + 3 * e.pt / T.wobble);
       if (Math.random() < 0.25) this.parts.push({ type: "brick", x: e.x + rand(-30, 30), y: GROUND - rand(200, 700), vx: rand(-120, 120), vy: rand(-200, 0), t: 0, life: 0.9, w: rand(20, 30), rot: rand(0, 6), spin: rand(-9, 9), bounce: 0.45, g: 2200, c: T.colors[(Math.random() * T.colors.length) | 0] });
-      if (e.pt >= T.wobble) { e.phase = "topple"; e.pt = 0; e.pose = 5; }
+      if (e.pt >= T.wobble) {
+        e.phase = "topple"; e.pt = 0; e.pose = 6;
+        const foe = this.enemies(f).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];   // a rival who ran past the tower while it was going up: it falls the way HE is now (the rule: always reaches / carries)
+        if (foe && Math.abs(foe.x - e.x) > 30 && Math.sign(foe.x - e.x) !== e.dir) { e.dir = Math.sign(foe.x - e.x); e.face = e.dir; dir = e.dir; }
+      }
     } else if (e.phase === "topple") {
       const k = Math.min(1, e.pt / T.topple); e.ang = dir * (0.08 + (Math.PI / 2 - 0.08) * k * k);
       if (k >= 1) this.towerCrash(e, f, p, dir);
     }
+  }
+  // FGDF-56 (t188u): Ares STANDS on top of the tower and rises with every row that snaps in (a little hop on each snap); when it wobbles he jumps clear (backward,
+  // away from the rival) and lands back on the floor where he started, just as it crashes. His hit position never matters (he is invulnerable up there).
+  towerRide(e, f, T, dir, dt) {
+    const H = e.n * T.rowH, tipX = e.x + Math.sin(e.ang) * H, tipY = GROUND - Math.cos(e.ang) * H - e.bump * 7;
+    if (!e.jump && e.phase !== "build" && e.pt >= T.jumpAt) { e.jump = { t: 0, sx: f.x, sy: f.y, tx: clamp(e.startX, LEFT + 40, RIGHT - 40) }; e.pose = 6; }
+    if (e.jump) {
+      const j = e.jump, D = Math.max(0.2, T.wobble - T.jumpAt + T.topple); j.t += dt; const k = Math.min(1, j.t / D), ease = k * k;
+      f.y = j.sy + (GROUND - j.sy) * ease - 90 * Math.sin(Math.PI * Math.min(1, k * 1.5)) * (1 - k); f.x = j.sx + (j.tx - j.sx) * k;
+    } else { const k = Math.min(1, e.t / 0.2); f.x = e.startX + (tipX - e.startX) * k; f.y = tipY; }
+    f.y = Math.min(GROUND, f.y);
   }
   towerDebris(e, dir, p, n, reach) {
     const T = p.tower;
@@ -549,12 +566,13 @@ export class Game {
   }
   towerCrash(e, f, p, dir) {
     const T = p.tower; e.phase = "done"; e.life = 0; f.towerE = null; this.shake = Math.max(this.shake, 18);
+    f.x = e.jump ? e.jump.tx : f.x; f.y = GROUND; f.vy = 0;   // he is back on the floor, where he started
     this.towerDebris(e, dir, p, T.debris, 700); this.boom(e.x + dir * 150, GROUND - 30, p.boom);
     for (let k = 0; k < 5; k++) this.dust(e.x + dir * (60 + k * 110), GROUND - 6, dir, 3);
     for (let k = 0; k < 3; k++) this.after(k * 0.05, () => this.parts.push({ type: "pburst", x: e.x + dir * rand(60, 360), y: GROUND - rand(10, 90), t: 0, life: 0.18, big: k === 2, dir, cover: 0 }));
     this.pops.push({ text: p.pop, x: clamp(e.x + dir * 220, LEFT + 220, RIGHT - 220), y: GROUND - 420, t: 0, color: p.popColor, big: true });
     f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spRow = { row: p.row, seq: p.landSeq };
-    this.spawnProjectile(f, p, null, dir);
+    const lx = f.x; f.x = e.x - dir * p.spawnX; this.spawnProjectile(f, p, null, dir); f.x = lx; f.face = dir;   // the wave starts at the tower's foot, he stays where he landed
   }
   waveTick(e, p, dir, dt) {
     e.dustT = (e.dustT || 0) - (dt || 0);
@@ -575,7 +593,7 @@ export class Game {
     }
     c.restore();
     if (e.phase === "build" || (e.phase === "wobble" && e.pt < 0.3)) {   // the build counter rides on top of the tower
-      const ty = Math.max(70, GROUND - e.n * h - 70), k = 1 + 0.3 * e.bump; c.save(); c.translate(Math.round(e.x - d * 8), Math.round(ty)); c.scale(k, k);
+      const ty = Math.max(70, GROUND - e.n * h - 70), k = 1 + 0.3 * e.bump; c.save(); c.translate(Math.round(e.x - d * 110), Math.round(ty + 40)); c.scale(k, k);
       c.fillStyle = "#1d1a26"; c.fillRect(-58, -22, 116, 44); c.fillStyle = "#2a2f5a"; c.fillRect(-54, -18, 108, 36); c.fillStyle = "#ffe066"; c.font = "bold 30px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("x" + e.n * 2, 0, 2); c.restore();
     }
   }
@@ -602,8 +620,63 @@ export class Game {
   corkLandings(e) { const C = e.proj.cork, t0 = Math.sqrt(2 * C.drop / C.g); return e.t < t0 ? 0 : 1 + Math.floor((e.t - t0) / C.per); }
   corkTick(e, p) {
     if (e.sx === undefined) e.sx = e.x;
+    const B = p.cork.bullet;
+    if (B) {   // FGDF-53 (t191u): a mean little bullet flies straight and low; when a rival is close its boxing glove springs out of the nose on a coil
+      const foes = this.enemies(e.owner).map((o) => (o.x - e.x) * e.face).filter((d) => d > -30), d = foes.length ? Math.min(...foes) : 1e9;
+      e.glove = e.carry ? 1 : Math.max(0, Math.min(1, (B.near - d) / (B.near - B.reach)));
+      if (e.punchT !== undefined) e.punchT += 1 / 60;
+      e.trailT = (e.trailT || 0) - 1 / 60; if (e.trailT <= 0 && e.t > 0.25) { e.trailT = 0.07; this.dust(e.x - e.face * 85, GROUND - 6, -e.face, 1); }
+      return;
+    }
     const n = this.corkLandings(e);
     if (n > (e.lands || 0)) { e.lands = n; this.dust(e.x, GROUND - 6, -e.face, 3); this.shake = Math.max(this.shake, 2.5); }
+  }
+  // the glove lands: THIS is the hit (the carry and the 16 damage start here) and the callout
+  bulletPunch(e, o, p, dir) {
+    const B = p.cork.bullet; e.punchT = 0; this.shake = Math.max(this.shake, 16);
+    const at = { x: o.x - dir * 30, y: GROUND - 110 };
+    this.boom(at.x, at.y, p.cork.boom);
+    for (let k = 0; k < 3; k++) this.after(k * 0.04, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-30, 30), t: 0, life: 0.2, big: k === 2, dir, cover: 0 }));
+    this.dust(o.x, GROUND - 6, -dir, 4);
+    this.pops.push({ text: p.pop, x: clamp(o.x - dir * 90, LEFT + 220, RIGHT - 220), y: GROUND - 400, t: 0, color: p.popColor, big: true });
+  }
+  drawBullet(e) {   // an original angry black bullet (not any existing character): rounded nose, glossy back, flame stub, big furious eyes, fangs, a boxing glove on a spring
+    const c = this.ctx, B = e.proj.cork.bullet, lift = this.corkLift(e), K = "#0d0b14";
+    const g = e.glove || 0, pt = e.punchT ?? -1, over = pt >= 0 && pt < 0.2 ? Math.sin(pt / 0.2 * Math.PI) * 0.1 : 0, ext = Math.min(1.12, g < 1 ? 1 - Math.pow(1 - g, 2.2) * 1 : 1 + over);
+    c.save(); c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(Math.round(e.x), GROUND - 4, 70 * (1 - Math.min(0.35, lift / 200)), 9, 0, 0, 7); c.fill(); c.restore();
+    c.save(); c.translate(Math.round(e.x), Math.round(e.y - lift)); c.scale(e.face, 1);
+    const back = B.back, nose = B.nose, h = B.h / 2, bob = Math.sin(e.t * 22) * 1.5; c.translate(0, bob);
+    // exhaust flame stub
+    const fl = 16 + 10 * Math.abs(Math.sin(e.t * 40)); c.fillStyle = K; c.beginPath(); c.moveTo(back - 4, -16); c.lineTo(back - fl - 8, 0); c.lineTo(back - 4, 16); c.fill();
+    c.fillStyle = "#ff8a1f"; c.beginPath(); c.moveTo(back - 4, -11); c.lineTo(back - fl - 2, 0); c.lineTo(back - 4, 11); c.fill(); c.fillStyle = "#ffe066"; c.beginPath(); c.moveTo(back - 4, -5); c.lineTo(back - fl * 0.55, 0); c.lineTo(back - 4, 5); c.fill();
+    // body
+    const body = () => { c.beginPath(); c.moveTo(back, -h); c.lineTo(nose - 44, -h); c.quadraticCurveTo(nose, -h, nose, 0); c.quadraticCurveTo(nose, h, nose - 44, h); c.lineTo(back, h); c.closePath(); };
+    body(); c.lineWidth = 8; c.strokeStyle = K; c.stroke(); c.fillStyle = "#1c1b27"; c.fill();
+    c.save(); body(); c.clip(); c.fillStyle = "#3b3b58"; c.fillRect(back, -h + 5, nose - back, 9); c.fillStyle = "#585879"; c.fillRect(back + 10, -h + 6, 60, 4); c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(back, h - 12, nose - back, 12); c.restore();
+    // rear band
+    c.fillStyle = K; c.fillRect(back - 2, -h - 4, 22, B.h + 8); c.fillStyle = "#a9a9bd"; c.fillRect(back + 1, -h - 1, 16, B.h + 2); c.fillStyle = "#d9d9e8"; c.fillRect(back + 2, -h, 5, B.h);
+    // angry eyes: white ovals, slanted heavy brows, small hot-red pupils looking at the rival
+    for (const ex of [nose - 62, nose - 26]) {
+      c.fillStyle = K; c.beginPath(); c.ellipse(ex, -6, 15, 19, 0, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.ellipse(ex, -6, 12, 16, 0, 0, 7); c.fill();
+      c.fillStyle = "#d2182b"; c.beginPath(); c.arc(ex + 5, -4, 6, 0, 7); c.fill(); c.fillStyle = K; c.beginPath(); c.arc(ex + 6, -4, 3, 0, 7); c.fill();
+    }
+    c.fillStyle = K;
+    c.beginPath(); c.moveTo(nose - 82, -34); c.lineTo(nose - 48, -18); c.lineTo(nose - 48, -28); c.lineTo(nose - 82, -42); c.closePath(); c.fill();   // left brow slants down toward the middle
+    c.beginPath(); c.moveTo(nose - 8, -34); c.lineTo(nose - 42, -18); c.lineTo(nose - 42, -28); c.lineTo(nose - 8, -42); c.closePath(); c.fill();   // right brow slants down toward the middle
+    // scowl with fangs
+    c.strokeStyle = K; c.lineWidth = 6; c.lineCap = "round"; c.beginPath(); c.moveTo(nose - 80, 24); c.quadraticCurveTo(nose - 44, 8, nose - 8, 24); c.stroke();
+    c.fillStyle = "#fff"; for (const fx2 of [nose - 68, nose - 22]) { c.strokeStyle = K; c.lineWidth = 3; c.beginPath(); c.moveTo(fx2 - 7, 17); c.lineTo(fx2 + 7, 17); c.lineTo(fx2, 31); c.closePath(); c.fill(); c.stroke(); }
+    // the glove springs out of the nose on a coil
+    if (ext > 0.02) {
+      const gr0 = B.glove / 2, x0 = nose - 2, len = (B.reach - gr0 - gr0 * 0.55) - x0, x1 = x0 + len * ext, gy = -2;
+      c.strokeStyle = K; c.lineWidth = 9; c.lineJoin = "round"; c.beginPath(); c.moveTo(x0, gy); const n = 6; for (let i = 1; i <= n; i++) c.lineTo(x0 + (x1 - x0) * i / n, gy + (i % 2 ? -11 : 11) * Math.min(1, ext)); c.stroke();
+      c.strokeStyle = "#d4d4e2"; c.lineWidth = 4; c.stroke();
+      const gr = gr0, gx = x1 + gr * 0.55; c.save(); c.translate(gx, gy); c.scale(1 + over * 1.2, 1 + over * 0.6);
+      c.fillStyle = K; c.beginPath(); c.arc(0, 0, gr + 4, 0, 7); c.fill(); c.fillStyle = "#e8352b"; c.beginPath(); c.arc(0, 0, gr, 0, 7); c.fill(); c.fillStyle = "#ff6a5e"; c.beginPath(); c.arc(4, -gr * 0.35, gr * 0.42, 0, 7); c.fill();
+      c.fillStyle = K; c.beginPath(); c.arc(-gr * 0.1, gr * 0.5, gr * 0.36 + 3, 0, 7); c.fill(); c.fillStyle = "#c4221a"; c.beginPath(); c.arc(-gr * 0.1, gr * 0.5, gr * 0.36, 0, 7); c.fill();   // thumb
+      c.fillStyle = K; c.fillRect(-gr - 12, -gr * 0.55 - 3, 14, gr * 1.1 + 6); c.fillStyle = "#fff"; c.fillRect(-gr - 10, -gr * 0.55, 10, gr * 1.1); c.restore();
+    }
+    c.restore();
   }
   corkFire(f, p, dir) {
     const C = p.cork, mx = f.x + dir * C.muzzleX, my = GROUND - C.muzzleY;
@@ -611,7 +684,7 @@ export class Game {
     for (let k = 0; k < 4; k++) this.after(k * 0.04, () => this.parts.push({ type: "pburst", x: mx + rand(-30, 30), y: my + rand(-30, 30), t: 0, life: 0.2, big: true, dir, cover: 0 }));
     for (let k = 0; k < 3; k++) this.parts.push({ type: "smoke", x: mx - dir * rand(10, 80), y: my - rand(20, 80), t: 0, life: rand(0.35, 0.55) });   // a few small puffs up and behind the gun, never over the cork
     this.dust(f.x, GROUND - 6, -dir, 7); this.dust(f.x - dir * 40, GROUND - 6, -dir, 5);
-    this.pops.push({ text: p.pop, x: clamp(f.x + dir * 160, LEFT + 220, RIGHT - 220), y: GROUND - 380, t: 0, color: p.popColor, big: true });
+    if (!C.bullet) this.pops.push({ text: p.pop, x: clamp(f.x + dir * 160, LEFT + 220, RIGHT - 220), y: GROUND - 380, t: 0, color: p.popColor, big: true });   // (the bullet shouts on the PUNCH instead)
     f.slide = { x0: f.x, x1: clamp(f.x - dir * C.slide, LEFT + 50, RIGHT - 50), t: 0, dur: C.slideT };
     // the hunting cap pops off his head, flips through the air and bounces to rest behind him
     this.spawn({ kind: "cap", team: f.team, owner: f, x: f.x - dir * 6, y: GROUND - 250, vx: -dir * 230, vy: -1100, grav: 2600, life: 2.4, rot: 0, spin: -dir * 11, dmg: 0, face: dir,
@@ -1096,7 +1169,7 @@ export class Game {
       final: (at) => {
         crumbs(at, 16); if (p.steam && m.carry) m.carry.o.steamT = 1.6;   // Vasily: the rival steams for a moment after the venik hit
         for (let k = 1; k < (p.bursts || 3); k++) this.after(k * 0.06, () => this.parts.push({ type: "pburst", x: at.x + rand(-26, 26), y: at.y + rand(-40, 30), t: 0, life: 0.15, big: k === p.bursts - 1, dir, cover: 0 }));
-        if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - 80, t: 0, color: p.popColor || "#ff7ae0", big: true });
+        if (p.pop) this.pops.push({ text: p.pop, x: clamp(at.x, LEFT + 200, RIGHT - 200), y: at.y - (p.popUp || 80), t: 0, color: p.popColor || "#ff7ae0", big: true });
         if (p.kick) this.flameKick(f, dir, at);
         if (p.fireTumble && m.carry) this.releaseBurn(m.carry.o);
       } };
@@ -1809,6 +1882,7 @@ export class Game {
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         if (sh && e.kind === "projectile" && e.proj.prompt) { this.drawBlocks(e, sh, at); break; }
+        if (e.kind === "projectile" && e.proj.cork?.bullet) { this.drawBullet(e); break; }
         if (sh && e.kind === "projectile" && e.proj.cork) { this.drawCork(e, sh, at); break; }
         if (e.kind === "projectile" && e.proj.tower) { this.drawBrickWave(e); break; }
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
@@ -1886,8 +1960,9 @@ export class Game {
       const fontOf = () => { c.font = cyr ? `700 ${size}px Nunito, sans-serif` : `${size}px 'Luckiest Guy', 'Trebuchet MS', sans-serif`; };
       c.save(); fontOf();
       // long callouts (SUPERINTELLIGENCE ACHIEVED!, НАПАРИЛСЯ!) wrap and/or shrink so they stay on screen
-      let lines = [p.text]; const maxW = W - 80, widthOf = (t) => c.measureText(t).width * s;
-      if (widthOf(p.text) > maxW && p.text.includes(" ")) {
+      let lines = [p.text]; const maxW = W - 80; let widthOf = (t) => c.measureText(t).width * s;
+      if (p.text.includes("\n")) { lines = p.text.split("\n"); if (s > 1.2) s = 1.2; }   // FGDF-47: Yuriy's callout is stacked on purpose: SUPER / INTELLIGENCE / ACHIEVED!
+      else if (widthOf(p.text) > maxW && p.text.includes(" ")) {
         const mid = Math.floor(p.text.length / 2); let i = p.text.lastIndexOf(" ", mid); if (i < 4) i = p.text.indexOf(" ", mid);
         if (i > 0) lines = [p.text.slice(0, i), p.text.slice(i + 1)];
       }
