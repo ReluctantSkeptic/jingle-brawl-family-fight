@@ -67,10 +67,10 @@ export const MATS = {
 
 export const PROJECTILES = {
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
-  log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, pop: "TIMBER!", popColor: "#6b3f1f" },
+  log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, roll: { turns: 2, hop: 28 }, pop: "TIMBER!", popColor: "#6b3f1f" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
   volleyball: { sheet: "fx/gracy_volleyball", dmg: 16, kb: 900, up: 760, stun: 0.8, startup: 0.6, recover: 0.54, spawnX: 90, y: 40, r: 50, fps: 14, breakAway: true,
-    slam: { h: 190, t: 0.16 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
+    slam: { h: 190, t: 0.16 }, roll: { turns: 2.5, hop: 42 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
   // paint (Abby, FGDF-34): a head-sized paint bubble flicked off a giant paintbrush swung like a bat; flies low, SPLAT on the contact, carries
   // the rival to the wall dripping, and they stay covered in paint for paint.t s after the last hit
   paint: { sheet: "fx/abby_bubble", dmg: 16, kb: 700, up: 520, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 100, y: 60, r: 42, fps: 10,
@@ -78,7 +78,7 @@ export const PROJECTILES = {
   // golf (Slavic, FGDF-35): teed off with a golf club; the ball rolls along the floor GROWING from a golf ball (grow.from) to log size over
   // grow.t s (y / r are the full size), then bowls the rival to the wall like Matt's log; a jump clears it even at full size (the jump rule)
   golf: { sheet: "fx/slavic_golf", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.7, recover: 0.6, spawnX: 90, y: 34, r: 56, fps: 14, breakAway: true,
-    grow: { from: 0.22, t: 1.2 }, boom: ["#ffffff", "#d9dde6", "#e8364a", "#9aa3b0"], pop: "FORE!", popColor: "#2f9e44" },
+    grow: { from: 0.22, t: 1.2 }, roll: { turns: 3, hop: 22 }, boom: ["#ffffff", "#d9dde6", "#e8364a", "#9aa3b0"], pop: "FORE!", popColor: "#2f9e44" },
   // buddy (Ares, FGDF-36): a little orange BLOCK BUDDY (an original blocky critter with a fuse) built in front of him in three steps during
   // the wind-up (build.steps = the visible share of its height, from the feet up; feet/top = its rows in the strip), then it waddles low at
   // the shared speed, grabs the first grounded rival and pushes them to the wall hissing, fuse flashing (strip frames 4-7), and KA-BOOM
@@ -101,23 +101,23 @@ export const PROJECTILES = {
   // in smoke. deliver: slot = car centre to the truck's rear, back = how far behind the truck starts, rampT = ramp drop window (s), ramp/deck = ramp length / deck height (px).
   delivery: { sheet: "fx/grandpa_car", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.8, spawnX: -100, y: 0, r: 60, fps: 12, hitY: 70,
     deliver: { sheet: "fx/grandpa_truck", slot: 130, back: 760, arrive: 0.8, rampT: [0.7, 1.1], leave: 2.1, leaveSpeed: 900, accel: 1400, stack: 470, stackY: 250, deck: 56, ramp: 110 },
-    pop: "ПОЕХАЛИ!", popColor: "#ff9f1c" },
+    roll: { turns: 1.5, hop: 48 }, pop: "ПОЕХАЛИ!", popColor: "#ff9f1c" },
   // prompt (Yuriy, FGDF-47): he sits and types (code rain behind the fighters, on his side), a chat bubble types out the prompt (prompt.text, from prompt.at over
   // prompt.dur s), then three C-A-T letter blocks roll out low at the shared speed (jump rule), catch the first grounded rival and carry them to the far wall,
-  // 16 dmg with full juice, THANKS, CHAT! once. prompt.back/front = how far the rain reaches behind / ahead of him; lead/gap = block spacing; hop = hop height.
+  // 16 dmg with full juice, SUPERINTELLIGENCE ACHIEVED! once. prompt.back/front = how far the rain reaches behind / ahead of him; lead/gap = block spacing; hop = hop height.
   prompt: { sheet: "fx/yuriy_blocks", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.7, recover: 0.8, spawnX: 60, y: 0, r: 50, fps: 8, hitY: 70,
-    prompt: { text: "Chat, how do I spell cat?", at: 0.6, dur: 0.9, back: 320, front: 140, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
-    pop: "THANKS, CHAT!", popColor: "#39ff6a" },
+    prompt: { text: "GPT, how me spell cat", at: 0.6, dur: 0.9, size: 46, linger: 3, back: 320, front: 160, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
+    roll: { turns: 1.5, hop: 34 }, pop: "SUPERINTELLIGENCE ACHIEVED!", popColor: "#39ff6a" },
   // hedgehog (Bella, FGDF-48): she poofs into a chubby, funny hedgehog (poof at poof.at of the wind-up), curls into a spiky ball and rolls LOW at the shared speed
   // (jump rule, carry-through to the wall, 16 dmg); on the catch little spikes stick in the rival's bottom (spiky.t s, a code-only hop / wiggle) and she poofs back
   // (poof.back of the recovery). SPIKY HUG! once. sp row: 0 guard, 1 spin, 2 poof, 3 hedgehog, 4 curling | 5 dust, 6 poof, 7 hug.
   hedgehog: { sheet: "fx/bella_hedgehog", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.9, spawnX: 70, y: 0, r: 46, fps: 14, hitY: 70,
-    spiky: { t: 1.0 }, poof: { at: 0.45, back: 0.3, colors: ["#ffffff", "#ffc7ec", "#ff7ae0", "#ffd23f"] }, pop: "SPIKY HUG!", popColor: "#ff7ae0" },
+    ride: true, roll: { turns: 2, hop: 26 }, spiky: { t: 1.0 }, poof: { at: 0.45, back: 0.3, colors: ["#ffffff", "#ffc7ec", "#ff7ae0", "#ffd23f"] }, pop: "SPIKY HUG!", popColor: "#ff7ae0" },
   // capybara (Elizabeth, FGDF-49): she summons a giant, deadpan, LOW and squat capybara in a poof, jumps on its back and rides it like a rodeo cowboy on a wild bull
   // (bucking, one hand up, hat waving): the capybara charges LOW at the shared speed (jump rule, the hit is the capybara's 70 px, carry-through to the wall, 16 dmg),
   // YEEHAW! once; at the wall the pair poofs off and she poofs back at the end of the recovery. sp row: 0 guard, 1 summon, 2 poof, 3 leap, 4 astride | 5 dust, 6 poof, 7 hat tip.
   capybara: { sheet: "fx/elizabeth_capybara", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.3, recover: 0.9, spawnX: -20, y: 0, r: 60, fps: 10, hitY: 70,
-    poofOff: true, poof: { at: 0.4, back: 0.3, colors: ["#ffffff", "#f2e6c8", "#e8c48a", "#ffd23f"] }, pop: "YEEHAW!", popColor: "#ffd23f" },
+    ride: true, roll: { turns: 2, hop: 36 }, poofOff: true, poof: { at: 0.4, back: 0.3, colors: ["#ffffff", "#f2e6c8", "#e8c48a", "#ffd23f"] }, pop: "YEEHAW!", popColor: "#ffd23f" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -145,7 +145,7 @@ const SHARED = ["stasyuk", "kibitskiy"];
 // Existing specials are kept. Placeholders and portrait-only fighters use a
 // generic funny present toss until hobbies arrive.
 export const CHARACTERS = {
-  yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Mission-Critical Prompt", desc: "Sits down and types furiously while green code rain pours off him, asks the chat how to spell cat, and three C-A-T blocks roll out and hit way too hard. Jump them!", specialFx: "projectile", families: SHARED, projectile: PROJECTILES.prompt }),
+  yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Mission-Critical Prompt", desc: "Sits down and types furiously while green code rain pours off him, asks GPT how to spell cat, and three C-A-T blocks roll out and hit way too hard. Jump them!", specialFx: "projectile", families: SHARED, projectile: PROJECTILES.prompt }),
   inna: C("inna", "Inna", { title: "Yoga Guru", special: "Yoga Mat Flip", desc: "Rolls out a yoga mat that unrolls across the yard, flips rivals upside down and carries them to the wall while she holds a perfect tree pose. Namaste!", specialFx: "mat", families: SHARED,
     mat: MATS.yoga }),
   ares: C("ares", "Ares", { title: "Block Builder", special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", families: SHARED,

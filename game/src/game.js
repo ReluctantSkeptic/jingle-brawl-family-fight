@@ -31,6 +31,11 @@ export function drawNote(c, x, y, s, col) {
 // FGDF-47: ents drawn BEHIND the fighters (never over the fight); the code rain stays below RAIN_TOP so it can't reach the HUD band
 export const BEHIND_KINDS = new Set(["fort", "tree", "chordfx", "hauler", "promptfx"]);
 export const RAIN_TOP = 170;
+// FGDF-52: the pot's visual base (meta.foot[frame], else the cell bottom) sits on the ground line
+export function potPlant(meta, frame, s) {
+  const py = meta.pivot[1], foot = (meta.foot || [])[frame] ?? meta.cell[1] - 1;
+  return (foot - py) * s;
+}
 const RAIN_GLYPHS = "01{}[]<>/\\;:=+-*#$%&@abcdefxyz";
 export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, pulseShare: 0.15, pulseCap: 0.6 };
 // Carry (t147u, applies to every special): a special that connects does NOT stop: it keeps travelling its full distance, pushing the
@@ -299,7 +304,7 @@ export class Game {
   // FGDF-42: visual jitter on a struck fighter. t: seconds, amp: strength; tumble: +-1 sends them tilting back through the air for 0.7 s
   juice(o, t, amp, tumble = 0) {
     o.jitT = Math.max(o.jitT || 0, t); o.jitA = Math.max(o.jitA || 0, amp);
-    if (tumble && !o.rollA && !o.rolling) { o.tumbleT = 0.7; o.tumbleDir = tumble; }
+    if (tumble && !o.rollA && !o.rolling && !o.rollLock) { o.tumbleT = 0.7; o.tumbleDir = tumble; }
   }
 
   bodyHit(o, x, y, r) {
@@ -358,7 +363,7 @@ export class Game {
     if (proj?.deliver) this.spawnHauler(f, proj);
     if (proj?.prompt) this.spawnPromptStage(f, proj);
     if (proj?.poof) { const Z = proj.poof, poof = () => { this.boom(f.x, GROUND - 110, Z.colors); this.shake = Math.max(this.shake, 3); };
-      this.after(dur * Z.at, poof); this.after(dur + proj.recover * Z.back, poof); }   // Bella: poof into a hedgehog, and poof back
+      this.after(dur * Z.at, poof); if (!proj.ride) this.after(dur + proj.recover * Z.back, poof); }   // Bella / Elizabeth: poof into the special; ride specials poof back at the end, wherever they stopped
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -372,16 +377,30 @@ export class Game {
   projectileOf(char) { const p = BY_ID[char]; return p?.specialFx === "projectile" ? p.projectile : null; }
   projectileLive(f) { return this.ents.some((e) => e.kind === "projectile" && e.owner === f && e.t < e.life); }
   recovering(f) { return !!f.spLock && f.spPoseT > 0; }
+  // FGDF-52: Bella / Elizabeth BECOME the special (the hedgehog ball, the capybara ride). Hide the caster
+  // sprite, move her with it, and poof her back wherever it ended — not at the start.
+  rideFollow(f, e) {
+    f.ride = e; f.x = clamp(e.x, LEFT, RIGHT); f.y = GROUND; f.vx = 0; f.vy = 0; f.face = e.face; f.inv = Math.max(f.inv, 0.12); f.spLock = true;
+  }
+  dismountRide(f, e) {
+    if (f.ride !== e) return;
+    const p = e.proj; f.x = clamp(e.x, LEFT, RIGHT); f.y = GROUND; f.vx = 0; f.vy = 0; f.face = e.face; f.ride = null;
+    if (p?.poof) this.boom(f.x, GROUND - 110, p.poof.colors);
+    f.spPoseDur = p?.recover ?? SPECIAL_RELEASE; f.spPoseT = f.spPoseDur; f.spLock = true; f.spLand = true; f.inv = Math.max(f.inv, f.spPoseDur);
+  }
   vineOf(char) { const p = BY_ID[char]; return p?.specialFx === "vine" ? p.vine : null; }
   matOf(char) { const p = BY_ID[char]; return p?.specialFx === "mat" ? p.mat : null; }
   // Inna (FGDF-33 / t159u): the rival is rolled a full turn (2π) in the direction of the mat; they always finish upright.
-  startRoll(o, dir) { o.rollDir = dir; o.rolling = true; o.rollHeld = true; o.rollA = o.rollA || 0; }
+  // Inna's 360 flip (FGDF-33), reused on rolling specials (FGDF-52): `turns` full spins, paced to finish
+  // at the wall so they land upright; `hop` is a small visual bounce on the way (code-only, their y stays grounded).
+  startRoll(o, dir, turns = 1, hop = 0) { o.rollDir = dir; o.rolling = true; o.rollHeld = true; o.rollA = o.rollA || 0; o.rollTurns = turns; o.rollHop = hop; o.rollLock = true; }
   advanceRoll(o, dt, tLeft) {
-    const TAU = Math.PI * 2, remain = TAU - (o.rollA || 0);
+    const TAU = Math.PI * 2, target = (o.rollTurns || 1) * TAU, remain = target - (o.rollA || 0);
     if (!o.rolling || remain <= 1e-6) { o.rollA = 0; o.rolling = o.rollHeld = false; return; }
     o.rollA += tLeft > 0.02 ? remain * (dt / tLeft) : Math.min(remain, dt * TAU / 0.45);
-    if (o.rollA >= TAU - 1e-6) { o.rollA = 0; o.rolling = o.rollHeld = false; }
+    if (o.rollA >= target - 1e-6) { o.rollA = 0; o.rolling = o.rollHeld = false; }
   }
+  paceRoll(o, x, dir, dt) { this.advanceRoll(o, dt, Math.abs((dir > 0 ? RIGHT : LEFT) - x) / SPECIAL_RULE.speed); }
   rushOf(char) { const p = BY_ID[char]; return p?.specialFx === "rush" ? p.rush : null; }
   specialHit(char) {   // the damage a special deals when it connects
     const p = BY_ID[char], id = p?.specialFx || char;
@@ -456,16 +475,19 @@ export class Game {
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
       pop: signed || p.deliver ? null : p.pop, quiet: !!p.deliver, hitPop: p.hitPop || (signed ? p.pop : null), popColor: p.popColor,
-      tick: (e) => { ch?.tick(e); if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
+      tick: (e, dt) => { ch?.tick(e); if (p.ride) this.rideFollow(f, e);
+        if (p.roll && e.carry) this.paceRoll(e.carry.o, e.x + dir * SPECIAL_RULE.speed * (dt || 0) + dir * (e.half ?? 76), dir, dt || 0);
+        if (p.spiky && e.carry) e.carry.o.spikeT = Math.max(e.carry.o.spikeT || 0, p.spiky.t);   // Bella: the spikes stay in all through the carry
    // a spiked ball (Gracie) drops from her hand and slams the floor once: dust both ways and a little shake
         if (p.slam && !e.slammed && e.t >= p.slam.t) { e.slammed = true; this.shake = Math.max(this.shake, 5); this.dust(e.x - 30, GROUND - 6, -1, 4); this.dust(e.x + 30, GROUND - 6, 1, 4);
           if (p.pop) this.pops.push({ text: p.pop, x: clamp(e.x, LEFT + 200, RIGHT - 200), y: e.y - 200, t: 0, color: p.popColor || "#ff5a4e", big: true }); }
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { ch?.catch(e, o); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { ch?.catch(e, o); if (p.roll) this.startRoll(o, dir, p.roll.turns, p.roll.hop); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
         ch?.hit(e, o);
+        if (p.roll && o) { this.advanceRoll(o, 1, 0); o.rollHeld = false; }   // FGDF-52: snap the flip so they land upright
         if (p.spiky && o) o.spikeT = p.spiky.t + 0.7;   // the knockdown tumble first, then a full second of hopping with the spikes in
 
         if (p.explode) {   // Ares's block buddy: KA-BOOM at the wall
@@ -622,13 +644,13 @@ export class Game {
   }
   spawnPromptStage(f, p) {
     const P = p.prompt, dir = this.sideOf(f, f.cast.target);
-    return this.spawn({ kind: "promptfx", team: f.team, owner: f, proj: p, x: f.x, y: GROUND, face: dir, dir, vx: 0, vy: 0, life: p.startup + 2.4, dmg: 0, rain: 0, bub: 0, chars: 0, lo: f.x, hi: f.x, acc: 0, text: P.text,
+    return this.spawn({ kind: "promptfx", team: f.team, owner: f, proj: p, x: f.x, y: GROUND, face: dir, dir, vx: 0, vy: 0, life: p.startup + 2.4 + (P.linger || 0), dmg: 0, rain: 0, bub: 0, chars: 0, lo: f.x, hi: f.x, acc: 0, text: P.text,
       update: (e, dt) => {
-        const t = e.t, rel = p.startup; e.x = f.x;
+        const t = e.t, rel = p.startup, linger = P.linger || 0; e.x = f.x;
         if (f.ko) { e.life = 0; return; }
         e.rain = Math.min(1, t / 0.3) * (t < rel + 0.7 ? 1 : Math.max(0, 1 - (t - rel - 0.7) / 0.5));
         e.chars = t < P.at ? 0 : Math.min(P.text.length, Math.floor((t - P.at) / P.dur * P.text.length) + 1);
-        e.bub = t < P.at ? 0 : Math.min(1, (t - P.at) / 0.12) * (t < rel + 0.9 ? 1 : Math.max(0, 1 - (t - rel - 0.9) / 0.3));
+        e.bub = t < P.at ? 0 : Math.min(1, (t - P.at) / 0.12) * (t < rel + 0.9 + linger ? 1 : Math.max(0, 1 - (t - rel - 0.9 - linger) / 0.3));
         let front = f.x + dir * P.front;   // the rain is Yuriy's: it stops well short of every other fighter
         for (const o of this.fighters) { if (o === f || o.ko) continue; const lim = o.x - dir * 70; if ((front - lim) * dir > 0) front = lim; }
         if ((front - f.x) * dir < 30) front = f.x + dir * 30;
@@ -643,12 +665,12 @@ export class Game {
       { const cx = (e.lo + e.hi) / 2, cy = (RAIN_TOP + GROUND) / 2, rx = Math.max(40, (e.hi - e.lo) / 2), ry = (GROUND - RAIN_TOP) / 2;   // a soft dark-green wash that fades to nothing at the region's edge (so the green reads on the bright snow and never has a hard edge)
         c.save(); c.translate(cx, cy); c.scale(rx, ry); const gl = c.createRadialGradient(0, 0, 0, 0, 0, 1);
         gl.addColorStop(0, `rgba(0,28,12,${0.46 * e.rain})`); gl.addColorStop(0.6, `rgba(0,40,16,${0.3 * e.rain})`); gl.addColorStop(1, "rgba(0,40,16,0)"); c.fillStyle = gl; c.fillRect(-1, -1, 2, 2); c.restore(); }
-      c.font = "bold 24px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "bold 18px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
       const glyph = (a, b) => RAIN_GLYPHS[(Math.imul(a * 7919 + b * 104729, 2654435761) >>> 0) % RAIN_GLYPHS.length], fadeTop = (y) => Math.min(1, Math.max(0, (y - RAIN_TOP) / 70));
-      const step = 22, cell = 24, len = 16, span = GROUND - RAIN_TOP + len * cell;
+      const step = 12, cell = 16, len = 22, span = GROUND - RAIN_TOP + len * cell;
       for (let x = Math.ceil(e.lo / step) * step; x < e.hi; x += step) {
-        const col = Math.round(x / step), edge = Math.min(1, (x - e.lo) / 70, (e.hi - x) / 70); if (edge <= 0) continue;
-        const sp = 150 + (col * 53 % 170), headY = RAIN_TOP + ((T * sp + (col * 37 % 100) * 9) % span);
+        const col = Math.round(x / step), edge = Math.min(1, (x - e.lo) / 50, (e.hi - x) / 50); if (edge <= 0) continue;
+        const sp = 170 + (col * 53 % 200), headY = RAIN_TOP + ((T * sp + (col * 37 % 100) * 9) % span);
         for (let j = 0; j < len; j++) {
           const y = headY - j * cell; if (y < RAIN_TOP || y > GROUND) continue;
           c.globalAlpha = Math.min(1, (1 - j / len) * 0.95) * e.rain * edge * fadeTop(y); c.fillStyle = j === 0 ? "#d6ffe0" : "#27ff6b";
@@ -656,18 +678,40 @@ export class Game {
         }
       }
       const lx = f.x + dir * 50, ly = GROUND - 105;   // streams spouting off the laptop, up and back behind him
-      for (let i = 0; i < 7; i++) {
-        const sx = -150 + i * 45, top = RAIN_TOP + 20 + i * 12, head = (T * 0.9 + i / 7) % 1;
-        for (let j = 0; j < 12; j++) {
-          const s = head - j * 0.04; if (s < 0) continue;
+      for (let i = 0; i < 11; i++) {
+        const sx = -170 + i * 34, top = RAIN_TOP + 20 + i * 10, head = (T * 1.1 + i / 11) % 1;
+        for (let j = 0; j < 14; j++) {
+          const s = head - j * 0.035; if (s < 0) continue;
           const x = lx + dir * sx * s + Math.sin(T * 6 + i + s * 8) * 10, y = ly - s * (ly - top);
-          c.globalAlpha = Math.min(1, (1 - j / 12) * 1.1) * e.rain; c.fillStyle = j === 0 ? "#eafff0" : "#3dff7a"; c.fillText(glyph(i + 40, j + Math.floor(T * 10)), x, y);
+          if (x < e.lo || x > e.hi || y < RAIN_TOP || y > GROUND) continue;
+          c.globalAlpha = Math.min(1, (1 - j / 14) * 1.1) * e.rain; c.fillStyle = j === 0 ? "#eafff0" : "#3dff7a"; c.fillText(glyph(i + 40, j + Math.floor(T * 10)), x, y);
         }
+      }
+      // FGDF-52: a hurricane vortex of glyphs swirling around him (still clipped to his side, under the HUD, short of the rival)
+      const cx = f.x, cy = GROUND - 170;
+      for (let ring = 0; ring < 4; ring++) {
+        const n = 22 + ring * 10, R = 55 + ring * 48, spin = T * (2.8 - ring * 0.4);
+        for (let i = 0; i < n; i++) {
+          const ang = spin + i * (Math.PI * 2 / n);
+          const x = cx + Math.cos(ang) * R * 1.2, y = cy + Math.sin(ang) * R * 0.58 + Math.sin(T * 5 + i) * 6;
+          if (x < e.lo || x > e.hi || y < RAIN_TOP || y > GROUND) continue;
+          const edge = Math.min(1, (x - e.lo) / 40, (e.hi - x) / 40, (y - RAIN_TOP) / 40);
+          c.globalAlpha = 0.85 * e.rain * edge; c.fillStyle = i % 5 === 0 ? "#eafff0" : "#27ff6b";
+          c.fillText(glyph(ring * 17 + i, Math.floor(T * 12 + i)), x, y);
+        }
+      }
+      for (let i = 0; i < 48; i++) {   // inward spiral arms
+        const u = (T * 0.7 + i / 48) % 1, ang = u * Math.PI * 8 + i * 0.4, R = 30 + u * 230;
+        const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R * 0.52;
+        if (x < e.lo || x > e.hi || y < RAIN_TOP || y > GROUND) continue;
+        const edge = Math.min(1, (x - e.lo) / 40, (e.hi - x) / 40, (y - RAIN_TOP) / 40);
+        c.globalAlpha = (1 - u) * 0.9 * e.rain * edge; c.fillStyle = "#9dffc0";
+        c.fillText(glyph(80 + i, Math.floor(u * 20)), x, y);
       }
       c.restore();
     }
     if (e.bub > 0.01) {   // the chat bubble above his head, behind the fighters (a jumping rival passes in front of it)
-      c.save(); c.font = "700 30px Nunito, sans-serif"; const tw = c.measureText(P.text).width, bw = tw + 44, bh = 64, bx = clamp(f.x - dir * 40, bw / 2 + 20, W - bw / 2 - 20), by = GROUND - 262 - bh;
+      c.save(); const fs = P.size || 46; c.font = `700 ${fs}px Nunito, sans-serif`; const tw = c.measureText(P.text).width, bw = Math.min(W - 40, tw + 52), bh = fs + 40, bx = clamp(f.x - dir * 40, bw / 2 + 20, W - bw / 2 - 20), by = Math.max(RAIN_TOP + 8, GROUND - 250 - bh);
       c.globalAlpha = 0.93 * e.bub; c.translate(bx, by + bh / 2); c.scale(0.8 + 0.2 * e.bub, 0.8 + 0.2 * e.bub);
       c.fillStyle = "#f4fff7"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 6; c.lineJoin = "round"; c.beginPath(); c.roundRect(-bw / 2, -bh / 2, bw, bh, 20); c.stroke(); c.fill();
       c.beginPath(); c.moveTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) - 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) + 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36), bh / 2 + 24); c.closePath(); c.stroke(); c.fill();
@@ -938,7 +982,7 @@ export class Game {
           if (c.dustT > 0.05) { c.dustT = 0; const side = -c.f.face || -1; this.dust(c.f.x + side * 24, GROUND - 8, side, 2);
             if (Math.random() < 0.5) this.parts.push({ type: "puff", x: c.f.x + side * rand(50, 90), y: GROUND - rand(0, 16), vx: side * rand(60, 160), vy: rand(-90, -30), nograv: true, t: 0, life: rand(0.35, 0.55), s: rand(0.6, 1.0) }); }
         }
-        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { c.f.spPoseDur = this.projectileOf(c.char)?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; this.doSpecial(c.f, c.char, c.target); } }
+        if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { const pr = this.projectileOf(c.char); if (pr?.ride) { c.f.spLock = true; c.f.spPoseT = 0; } else { c.f.spPoseDur = pr?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; } this.doSpecial(c.f, c.char, c.target); } }
       }
     }
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
@@ -1000,7 +1044,9 @@ export class Game {
         this.spCtx = null;
       }
       // movement
-      if (f.spLock && f.spPoseT <= 0) f.spLock = f.spLand = false;
+      if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
+      if (f.spLock && f.spPoseT <= 0 && !f.ride) f.spLock = f.spLand = false;
+      if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
       if (!busy && !f.dummy) {
@@ -1095,7 +1141,7 @@ export class Game {
   // stays planted and a fighter pinned at a wall does not move: the other one yields.
   // Anyone more than PUSH_AIR above the floor is skipped, so jumping over still works.
   separate(dt) {
-    const live = this.fighters.filter((f) => !f.ko && !f.mode && f.y >= GROUND - PUSH_AIR);
+    const live = this.fighters.filter((f) => !f.ko && !f.mode && !f.ride && f.y >= GROUND - PUSH_AIR);
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], dx = b.x - a.x;
       const overlap = pairGap(a, b) - Math.abs(dx);
@@ -1148,6 +1194,9 @@ export class Game {
       if (e.delay && e.t < e.delay && e.kind === "ginger") continue;
       if (e.update) e.update(e, dt);
       if (e.vx) e.x += e.vx * dt; if (e.vy) e.y += e.vy * dt; if (e.grav) e.vy += e.grav * dt;
+      if (e.owner?.ride === e) {   // FGDF-52: stay glued after this tick's travel (and poof off only once it has finished moving)
+        if (e.t >= e.life || e.life <= 0) this.dismountRide(e.owner, e); else this.rideFollow(e.owner, e);
+      }
       if (e.dmg > 0) {
         for (const o of this.fighters) {
           if (o.team === e.team || o.ko || e.hit.has(o.pid) || (e.sp && o.inv > 0)) continue;
@@ -1245,6 +1294,7 @@ export class Game {
 
 
   drawFighter(f) {
+    if (f.ride) return;   // FGDF-52: she IS the special (the hedgehog / the capybara ride); don't draw a second copy of her
     const c = this.ctx;
     const [row, frames, fps] = ANIM[f.anim];
     let frame = Math.floor(f.animT * fps) % frames;
@@ -1355,7 +1405,8 @@ export class Game {
       c.translate(Math.sin(ph * 0.5) * 7, -Math.abs(Math.sin(ph)) * 38); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.13); c.translate(0, h / 2);
     }
     if (f.tumbleT > 0 && !f.rollA && !f.flipT) { const h = bodyExtent(at).h, k = 1 - f.tumbleT / 0.7; c.translate(0, -h / 2); c.rotate((f.tumbleDir || 1) * 1.25 * Math.sin(Math.PI * k)); c.translate(0, h / 2); }   // knockdown tilt through the air
-    if (f.rollA) { const h = bodyExtent(at).h; c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat: a full 360 as they are rolled, ending upright
+    if (f.rollA) { const h = bodyExtent(at).h, target = (f.rollTurns || 1) * Math.PI * 2, k = Math.min(1, f.rollA / Math.max(1e-6, target)), hops = Math.max(1, Math.round((f.rollTurns || 1) * 2));
+      c.translate(0, -((f.rollHop || 0) * Math.abs(Math.sin(k * hops * Math.PI)))); c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat / FGDF-52 rolling specials: they spin and hop, and land upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
     if (f.spikeT > 0 && !f.ko) this.drawSpikes(c, f, bodyExtent(at).h);
@@ -1513,9 +1564,10 @@ export class Game {
       case "pot": {   // Grandma St's borscht pot: rises out of the floor (clipped at the floor line), tips over frames 0-3, sinks back when the soup is spent
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char), P = e.proj.summon, s = (at ? fighterScale(at) : FIGHT_SCALE) * P.k;
         if (!sh) break;
-        const hgt = sh.meta.cell[1] * s, up = e.sinkT ? Math.max(0, 1 - (e.t - e.sinkT) / P.sink) : Math.min(1, e.t / P.rise), fi = Math.min(3, Math.max(0, Math.floor((e.t - P.rise) / (P.tip / 3)) + 1));
+        const up = e.sinkT ? Math.max(0, 1 - (e.t - e.sinkT) / P.sink) : Math.min(1, e.t / P.rise), fi = e.t < P.rise ? 0 : Math.min(3, Math.max(0, Math.floor((e.t - P.rise) / (P.tip / 3)) + 1));
+        const hgt = sh.meta.cell[1] * s, plant = potPlant(sh.meta, fi, s);   // FGDF-52: the pot's visual base sits on the ground through the rise and the spill
         c.save(); c.beginPath(); c.rect(e.x - 400, 0, 800, GROUND + 4); c.clip();
-        c.translate(Math.round(e.x), Math.round(GROUND + 4 - (sh.meta.cell[1] - sh.meta.pivot[1]) * s + (1 - up) * hgt)); drawFxFrame(c, sh, e.t < P.rise ? 0 : fi, e.face, s); c.restore();
+        c.translate(Math.round(e.x), Math.round(GROUND - plant + (1 - up) * hgt)); drawFxFrame(c, sh, fi, e.face, s); c.restore();
         break;
       }
       case "projectile": case "fxbounce": {
@@ -1585,15 +1637,22 @@ export class Game {
       else if (p.type === "bolt") fx.bolt(c, p.x1, p.y1, p.x2, p.y2, this.time, "#ffd84d");
     }
     for (const p of this.pops) {
-      const k = p.t / 0.9; const s = p.big ? 1.6 : p.small ? 0.6 : 1;
-      // long callouts (НАПАРИЛСЯ!, PERSONAL BEST!) stay inside the screen at either wall
-      c.save(); c.font = /[Ѐ-ӿ]/.test(p.text) ? "700 56px Nunito, sans-serif" : "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif";
-      const hw = c.measureText(p.text).width * s / 2 + 30, px = clamp(p.x, hw, W - hw); c.translate(px, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
+      const k = p.t / 0.9; let s = p.big ? 1.6 : p.small ? 0.6 : 1;
+      const cyr = /[Ѐ-ӿ]/.test(p.text); let size = cyr ? 56 : 64;
+      const fontOf = () => { c.font = cyr ? `700 ${size}px Nunito, sans-serif` : `${size}px 'Luckiest Guy', 'Trebuchet MS', sans-serif`; };
+      c.save(); fontOf();
+      // long callouts (SUPERINTELLIGENCE ACHIEVED!, НАПАРИЛСЯ!) wrap and/or shrink so they stay on screen
+      let lines = [p.text]; const maxW = W - 80, widthOf = (t) => c.measureText(t).width * s;
+      if (widthOf(p.text) > maxW && p.text.includes(" ")) {
+        const mid = Math.floor(p.text.length / 2); let i = p.text.lastIndexOf(" ", mid); if (i < 4) i = p.text.indexOf(" ", mid);
+        if (i > 0) lines = [p.text.slice(0, i), p.text.slice(i + 1)];
+      }
+      let tw = Math.max(...lines.map(widthOf));
+      while (tw > maxW && size > 28) { size -= 4; if (s > 1.15) s = 1.15; fontOf(); tw = Math.max(...lines.map(widthOf)); }
+      const hw = tw / 2 + 30, px = clamp(p.x, hw, W - hw); c.translate(px, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
       c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      // Luckiest Guy is Latin-only; Nunito (already loaded) covers Cyrillic callouts like Vasily's НАПАРИЛСЯ! (FGDF-41 / t162u).
-      c.font = /[Ѐ-ӿ]/.test(p.text) ? "700 56px Nunito, sans-serif" : "64px 'Luckiest Guy', 'Trebuchet MS', sans-serif";
-      c.textAlign = "center"; c.textBaseline = "middle";
-      c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.strokeText(p.text, 0, 0); c.fillStyle = p.color || "#ffd23f"; c.fillText(p.text, 0, 0);
+      fontOf(); c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.fillStyle = p.color || "#ffd23f";
+      const lh = size + 10; lines.forEach((line, i) => { const yy = (i - (lines.length - 1) / 2) * lh; c.strokeText(line, 0, yy); c.fillText(line, 0, yy); });
       c.restore();
     }
   }

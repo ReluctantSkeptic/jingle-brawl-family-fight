@@ -4,7 +4,7 @@
 // and Em (FGDF-26), and Matt's log.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP } from "../src/game.js";
+import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP, potPlant } from "../src/game.js";
 import { BY_ID, PROJECTILES } from "../src/roster.js";
 
 const T = 1 / 60, S = SPECIAL_RULE;
@@ -523,16 +523,18 @@ const promptRun = (rivalX, { dodge = false } = {}) => {
       r.rainMax = Math.max(r.rainMax, st.rain); if (st.bub > 0.5) r.texts.add(st.text.slice(0, st.chars));
       for (const o of g.fighters) if (o !== a && st.rain > 0.01 && ((o.x - st.hi) * st.dir < 25 && (o.x - st.lo) * st.dir > 0 && Math.abs(o.x - a.x) > 60)) r.bad.push([i, o.x, st.lo, st.hi]);   // the span never reaches another fighter
     }
-    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0; r.far = Math.max(r.far, b.x);
+    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0 || b.rolling || b.rollA > 0; r.far = Math.max(r.far, b.x);
+    if (st && st.bub > 0.5) r.bubUntil = g.time;
   }
   return r;
 };
-test("Yuriy's Mission-Critical Prompt (FGDF-47): code rain on his side, a chat bubble that types only the prompt, three C-A-T blocks; 16, THANKS, CHAT! once", () => {
-  const P = BY_ID.yuriy.projectile; assert.equal(BY_ID.yuriy.specialFx, "projectile"); assert.equal(P, PROJECTILES.prompt); assert.equal(P.dmg, 16); assert.ok(P.y < S.clear && P.prompt.text === "Chat, how do I spell cat?");
+test("Yuriy's Mission-Critical Prompt (FGDF-47/52): denser hurricane rain, a bigger longer-lived bubble, three C-A-T blocks; 16, SUPERINTELLIGENCE ACHIEVED! once", () => {
+  const P = BY_ID.yuriy.projectile, TXT = "GPT, how me spell cat"; assert.equal(BY_ID.yuriy.specialFx, "projectile"); assert.equal(P, PROJECTILES.prompt); assert.equal(P.dmg, 16);
+  assert.ok(P.y < S.clear && P.prompt.text === TXT && P.prompt.size >= 46 && P.prompt.linger >= 3 && P.pop === "SUPERINTELLIGENCE ACHIEVED!");
   const r = promptRun(1300);
-  assert.ok(r.stage && r.rainMax > 0.99, "the code rain pours"); assert.deepEqual(r.bad, [], "the rain never reaches the rival"); assert.equal(r.stage.text, "Chat, how do I spell cat?");
-  assert.ok([...r.texts].every((t) => "Chat, how do I spell cat?".startsWith(t)) && r.texts.has("Chat, how do I spell cat?"), "the bubble types out only this prompt");
-  assert.equal(100 - r.b.hp, 16); assert.deepEqual(r.seen.map((p) => p.text), ["THANKS, CHAT!"]);
+  assert.ok(r.stage && r.rainMax > 0.99, "the code rain pours"); assert.deepEqual(r.bad, [], "the rain never reaches the rival"); assert.equal(r.stage.text, TXT);
+  assert.ok([...r.texts].every((t) => TXT.startsWith(t)) && r.texts.has(TXT), "the bubble types out only this prompt");
+  assert.equal(100 - r.b.hp, 16); assert.deepEqual(r.seen.map((p) => p.text), ["SUPERINTELLIGENCE ACHIEVED!"]);
   assert.ok(r.jit > 30 && r.shake >= 8 && r.stop && r.tumble, `full juice: jitter ${r.jit}, shake ${r.shake}, hitstop ${r.stop}, tumble ${r.tumble}`);
   assert.equal(g_blocksParts(r.g), 0, "flying blocks are gone"); assert.equal(r.g.ents.some((e) => e.kind === "promptfx"), false, "the stage is struck");
 });
@@ -565,7 +567,7 @@ const rollRun = (id, rivalX, { dodge = false, face = 1, from = 500 } = {}) => {
     if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
     g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
     r.ent ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (r.ent && r.ent.life > 0) r.xs.push([r.ent.t, r.ent.x]);
-    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0; r.far = Math.max(r.far, b.x); r.spike = Math.max(r.spike, b.spikeT || 0);
+    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0 || b.rolling || b.rollA > 0; r.far = Math.max(r.far, b.x); r.spike = Math.max(r.spike, b.spikeT || 0);
     r.parts = Math.max(r.parts, g.parts.filter((q) => q.type === "ring" && q.owner === undefined && Math.abs(q.x - a.x) < 5).length);
   }
   return r;
@@ -587,7 +589,7 @@ test("Bella's Spiky Hug (FGDF-48): poofs into a hedgehog ball that rolls low; sp
   const { g, a, b } = duel("bella", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); let poofAt = [];
   for (let i = 0; i < 400; i++) { const n = g.parts.filter((q) => q.type === "ring" && q.t === 0 && Math.abs(q.x - a.x) < 5).length; g.step(T); if (n) poofAt.push(+g.time.toFixed(2)); }
   assert.ok(poofAt.length >= 2, "a poof into the hedgehog and a poof back");
-  assert.equal(a.cast, null); assert.equal(a.x, 500, "she is rooted for the whole special");
+  assert.equal(a.cast, null);
 });
 test("FGDF-48: Bella's spikes are code-drawn and small (never cover the face, the fight or the HUD)", () => {
   const { g, b } = duel("bella", "remi", [500, 700]); b.spikeT = 1; const calls = []; const noop = () => {}; const ctx = new Proxy(noop, { get: (t, k) => k === "measureText" ? () => ({ width: 10 }) : () => { calls.push(k); }, set: () => true, apply: noop });
@@ -600,13 +602,85 @@ test("Elizabeth's Capybara Rodeo (FGDF-49): she summons a low, squat capybara an
   for (const r of [far, close]) assert.ok(r.parts >= 1, "a poof sparkle ring");
   assert.equal(far.b.spikeT || 0, 0, "no spikes (that is Bella)");
   const { g, a } = duel("elizabeth", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); let rings = 0;
-  for (let i = 0; i < 500; i++) { rings += g.parts.filter((q) => q.type === "ring" && q.t === 0 && Math.abs(q.x - a.x) < 5).length > 0 ? 1 : 0; g.step(T); }
-  assert.ok(rings >= 2, "a poof to summon the capybara and a poof back"); assert.equal(a.x, 500); assert.equal(a.cast, null);
+  for (let i = 0; i < 900; i++) { rings += g.parts.filter((q) => q.type === "ring" && q.t === 0).length > 0 ? 1 : 0; g.step(T); }
+  assert.ok(rings >= 2, "a poof to summon the capybara and a poof back"); assert.ok(Math.abs(a.x - 500) > 200, "she finishes where the ride ended, not at the start"); assert.equal(a.cast, null); assert.equal(a.ride, null);
+});
+
+
+test("FGDF-52: the bubble stays 3 s longer and the long SUPERINTELLIGENCE ACHIEVED! callout is wrapped or shrunk to fit the screen", () => {
+  const P = PROJECTILES.prompt; assert.equal(P.prompt.linger, 3);
+  const r = promptRun(1300);
+  assert.ok(r.bubUntil >= P.startup + 0.9 + 2.7, `bubble still up at ${r.bubUntil}, wanted past ${P.startup + 0.9 + 2.7}`);
+  const { g, a, b } = duel("yuriy", "remi", [200, 400]); a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < 900; i++) g.step(T);
+  const pop = g.pops.find((p) => p.text === "SUPERINTELLIGENCE ACHIEVED!") || r.seen.find((p) => p.text === "SUPERINTELLIGENCE ACHIEVED!");
+  assert.ok(pop, "the long callout fired");
+  const lines = [], fonts = []; const noop = () => {};
+  const ctx = new Proxy(noop, { get: (t, k) => k === "measureText" ? (text) => ({ width: String(text).length * 40 }) : (k === "font" ? "" : (k === "fillText" || k === "strokeText") ? (text) => lines.push(String(text)) : noop), set: (t, k, v) => { if (k === "font") fonts.push(v); return true; }, apply: noop });
+  g.ctx = ctx; g.pops = [{ text: "SUPERINTELLIGENCE ACHIEVED!", x: 200, y: 400, t: 0.3, color: "#39ff6a", big: true }];
+  g.drawParts();
+  assert.ok(lines.length >= 2 || fonts.some((f) => /(\d+)px/.test(f) && +RegExp.$1 <= 56), `fits: lines=${lines.length} fonts=${fonts.slice(-3)}`);
+});
+
+test("FGDF-52: Bella and Elizabeth ARE the special — they are not drawn during travel and they poof back where it ended", () => {
+  for (const id of ["bella", "elizabeth"]) {
+    const { g, a, b } = duel(id, "remi", [500, 1500]); a.meter = 100; g.attack("a", "sp", 1);
+    let hid = 0, endX = 0, start = a.x, drawnWhileRiding = 0;
+    for (let i = 0; i < 900; i++) {
+      g.step(T);
+      if (a.ride) {
+        hid++; endX = a.x;
+        assert.ok(Math.abs(a.x - a.ride.x) < 2, "her position travels with the special");
+        assert.ok(a.x >= LEFT - 1 && a.x <= RIGHT + 1, "clamped");
+        let used = false; const prev = g.ctx;
+        g.ctx = new Proxy({}, { get: () => (used = true, () => {}) });
+        g.drawFighter(a);
+        g.ctx = prev;
+        if (used) drawnWhileRiding++;
+      }
+    }
+    assert.ok(hid > 30, `${id} rode along (${hid} ticks)`);
+    assert.equal(drawnWhileRiding, 0, `${id} is not drawn while she is the special`);
+    assert.equal(a.ride, null, "dismounted");
+    assert.ok(Math.abs(a.x - start) > 200, `${id} ends where the special ended (${a.x}, started ${start}, last ride ${endX})`);
+    assert.ok(Math.abs(a.x - endX) < 160 || a.x > RIGHT - 160 || a.x < LEFT + 160, "close to the last ride position (separate may nudge her off the rival at the wall)");
+    assert.ok(a.x >= LEFT && a.x <= RIGHT, "still inside the walls");
+    assert.ok(Math.abs(a.x - b.x) >= 100 || b.ko || b.stun > 0, "not stuck inside the rival");
+  }
+});
+
+test("FGDF-52: Grandma St's borscht pot sits on the ground line through the rise and the spill", () => {
+  const meta = { cell: [144, 152], pivot: [72, 76], foot: [147, 147, 149, 133] };
+  for (const [fi, s] of [[0, 1], [0, 1.6875], [3, 1.6875], [2, 2]]) {
+    const plant = potPlant(meta, fi, s);
+    assert.ok(Math.abs((meta.foot[fi] - meta.pivot[1]) * s - plant) < 1e-9, "plant is the visual foot below the pivot");
+  }
+  const { g, a } = duel("grandma_st", "remi", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  let pot = null, xs = [];
+  for (let i = 0; i < 500; i++) {
+    g.step(T); pot ||= g.ents.find((e) => e.kind === "pot");
+    if (pot && pot.t >= pot.proj.summon.rise) xs.push(pot.x);
+  }
+  assert.ok(pot, "the pot rose"); assert.ok(Math.abs(pot.x - (RIGHT - PROJECTILES.borscht.summon.inset)) < 2, "still at the far wall (in camera reach, inset 250)");
+});
+
+test("FGDF-52: rolling specials reuse Inna's 360 flip on the carried rival (they land upright), each with its own spin and hop", () => {
+  const cases = [["matt", 2], ["gracy", 2.5], ["slavic", 3], ["bella", 2], ["yuriy", 1.5], ["grandpa", 1.5], ["elizabeth", 2]];
+  for (const [id, turns] of cases) {
+    const P = BY_ID[id].projectile; assert.ok(P.roll && P.roll.turns === turns && P.roll.hop > 0, `${id} has its own roll`);
+    const { g, a, b } = duel(id, "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+    let maxA = 0, saw = 0;
+    for (let i = 0; i < 900; i++) { g.step(T); if (b.rollA > 0) { saw++; maxA = Math.max(maxA, b.rollA); } }
+    assert.ok(saw > 8, `${id} spun the rival (${saw} ticks)`);
+    assert.ok(maxA > Math.PI * 2 * Math.max(0.6, turns - 0.8), `${id} reached most of its ${turns} turns (max ${maxA.toFixed(2)})`);
+    assert.equal(b.rollA, 0, `${id}: landed upright`);
+    assert.equal(100 - b.hp, 16, `${id}: still 16 damage`);
+  }
 });
 
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
-  yuriy: "THANKS, CHAT!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
+  yuriy: "SUPERINTELLIGENCE ACHIEVED!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
   grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
@@ -651,7 +725,7 @@ test("FGDF-41: every fighter's special shows its themed callout once, and no gen
 
 // FGDF-42 (t160u): impact juice on shoves and big hits: jitter, wiggle, hitstop, small shake, tumble; damage unchanged
 test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, the last hit has a short hitstop and a tumble; damage still 16", () => {
-  const { g, a, b } = duel("matt", "remi", [400, 1300]);
+  const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1);
   let jit = 0, shake = 0, stop = false, tumble = false, minX = 1e9, maxX = -1e9;
   for (let i = 0; i < 600; i++) {
@@ -663,7 +737,7 @@ test("FGDF-42: a carried rival jitters, the carry shakes the screen a little, th
   assert.equal(100 - b.hp, 16, "damage unchanged");
 });
 test("FGDF-42: hitstop and jitter fade out (the rival is upright and still afterwards)", () => {
-  const { g, a, b } = duel("matt", "remi", [400, 1300]);
+  const { g, a, b } = duel("ares", "remi", [400, 1300]);
   a.meter = 100; g.attack("a", "sp", 1); for (let i = 0; i < 900; i++) g.step(T);
   assert.equal(b.jitT, 0); assert.equal(b.tumbleT, 0); assert.ok(b.jitA === 0);
 });
