@@ -829,7 +829,8 @@
   "phoebe",
   "roman",
   "slavic",
-  "vasily"
+  "vasily",
+  "yuriy"
  ],
  "fx": {
   "roman": [
@@ -869,6 +870,9 @@
   "grandpa": [
    "fx/grandpa_car",
    "fx/grandpa_truck"
+  ],
+  "yuriy": [
+   "fx/yuriy_blocks"
   ]
  }
 }

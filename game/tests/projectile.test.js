@@ -29,7 +29,7 @@ test("Roman's special is a data-driven projectile with a dedicated sp row and it
     assert.equal(meta.version, 1); assert.ok(meta.frames.length >= 3 && meta.pivot.length === 2);
     assert.ok((await stat(new URL(`../public/img/duel/${f.projectile.sheet}.webp`, import.meta.url))).size > 500);
   }
-  for (const id of ["esther", "elizabeth", "yuriy"]) assert.notEqual(BY_ID[id].specialFx, "projectile", "other fighters keep their specials");
+  for (const id of ["esther", "elizabeth"]) assert.notEqual(BY_ID[id].specialFx, "projectile", "other fighters keep their specials");
 });
 
 test("release: nothing flies during the wind-up, one laptop leaves his hands at the release and travels toward the rival", () => {

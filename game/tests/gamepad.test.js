@@ -243,7 +243,7 @@ test("a special does not pause the match: the clock, other fighters and their at
   g.step(1 / 60);
   assert.equal(a.x, ax, "only the caster is held");
   g.setInput("human", {});
-  for (let i = 0; i < 25; i++) g.step(1 / 60);
+  for (let i = 0; i < 130; i++) g.step(1 / 60);
   assert.equal(a.cast, null, "the special has fired");
   assert.equal(a.meter < 100, true);
 });

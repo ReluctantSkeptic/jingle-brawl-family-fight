@@ -28,6 +28,10 @@ export function drawNote(c, x, y, s, col) {
   c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.moveTo(10, -2); c.lineTo(10, -42); c.quadraticCurveTo(28, -36, 24, -16); c.stroke();
   c.restore();
 }
+// FGDF-47: ents drawn BEHIND the fighters (never over the fight); the code rain stays below RAIN_TOP so it can't reach the HUD band
+export const BEHIND_KINDS = new Set(["fort", "tree", "chordfx", "hauler", "promptfx"]);
+export const RAIN_TOP = 170;
+const RAIN_GLYPHS = "01{}[]<>/\\;:=+-*#$%&@abcdefxyz";
 export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, pulseShare: 0.15, pulseCap: 0.6 };
 // Carry (t147u, applies to every special): a special that connects does NOT stop: it keeps travelling its full distance, pushing the
 // rival in front of it (held, can't act) with small hit pulses every `pulse` s (each pulseShare of the damage, pulses together at
@@ -36,7 +40,7 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
 export const SPECIAL_HIT = { abby: 16, ares: 22, bella: 12, elizabeth: 16, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
-  mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, yuriy: 12, present: 14 };
+  mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, present: 14 };
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
 const LEGACY = {
@@ -50,7 +54,6 @@ const LEGACY = {
   nora: { kind: "snowball", r: 44, y: 44, boom: ["#fff", "#cfe8ff"], pop: "SNOWED IN!", popColor: "#cfe8ff" },
   remi: { kind: "marsh", y: 40, half: 80, boom: ["#fff", "#f6e6d0"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
   shiloh: { kind: "coal", r: 50, y: 50, spin: true, boom: ["#24222b", "#555", "#ff6a1f"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
-  yuriy: { kind: "scroll", w: 150, y: 56, half: 90, boom: ["#f6e6c0", "#e8364a", "#fff"], pop: "NAUGHTY!", popColor: "#e8364a" },
   alla_s: { kind: "present", r: 40, y: 40, spin: true, pop: "JINGLE!", popColor: "#ffd23f" },
   paul: { kind: "present", r: 40, y: 40, spin: true, pop: "STOMP!", popColor: "#e8364a" },
   liliya: { kind: "present", r: 40, y: 40, spin: true, pop: "RING-A-LING!", popColor: "#ffd23f" },
@@ -355,6 +358,7 @@ export class Game {
     this.sfx.jingle();
     if (proj?.chord) this.spawnChordStage(f, proj);
     if (proj?.deliver) this.spawnHauler(f, proj);
+    if (proj?.prompt) this.spawnPromptStage(f, proj);
     this.hooks.onSpecial && this.hooks.onSpecial(f);
   }
 
@@ -447,7 +451,7 @@ export class Game {
     const k0 = p.grow ? p.grow.from : 1;
     // FGDF-41: themed impact text on the signature beat (slam / splat / boom / last hit), never a launch shout + generic POW
     const signed = !!(p.paint || p.explode || p.slam);
-    const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
+    const ch = p.chord ? this.chordHooks(f, p, dir) : p.deliver ? this.deliverHooks(f, p, dir) : p.prompt ? this.promptHooks(f, p, dir) : null;   // FGDF-45: Grandma KB's Power Chord; FGDF-46: Grandpa's Special Delivery
     if (p.deliver) this.pops.push({ text: p.pop, x: clamp(f.x, LEFT + 200, RIGHT - 200), y: GROUND - 340, t: 0, color: p.popColor, big: true });   // he points and shouts ПОЕХАЛИ! once
     return this.spawnRuleEnt(f, { kind: "projectile", proj: p, sheet: p.sheet, y: GROUND - p.y * k0, r: p.r * k0, k: k0, half: p.half ?? (p.grow ? p.r * k0 * 0.7 + 48 : undefined), hitDmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun,
       hitY: p.hitY, maxPulses: p.chord ? p.chord.pulses : undefined, get pulseGap() { return ch?.gap; }, onPulse: ch?.pulse,
@@ -593,6 +597,88 @@ export class Game {
       c.fillStyle = gr; c.beginPath(); c.arc(x, y, 46, 0, 7); c.fill(); c.fillStyle = "#fff4c2"; c.fillRect(Math.round(x) - 6, Math.round(y) - 6, 12, 12);
     }
     c.restore();
+  }
+
+  // Yuriy's Mission-Critical Prompt (FGDF-47): he sits and types furiously (sp row) while translucent green code rain pours and streams off him,
+  // BEHIND the fighters and kept on his side (it stops short of any other fighter and stays under the HUD band); a chat bubble types out
+  // "Chat, how do I spell cat?"; then three chunky C-A-T letter blocks roll out low (the standard jump rule, carry-through, 16 dmg), hit way too
+  // hard (jitter, shake, hitstop, tumble, letters flying) and THANKS, CHAT! once.
+  promptHooks(f, p, dir) {
+    const P = p.prompt, order = dir > 0 ? [2, 1, 0] : [0, 1, 2], sc = fighterScale(fightAtlas(f.char));
+    const blk = (frame, x, y, vx, vy, s, life) => this.parts.push({ type: "blk", sheet: p.sheet, frame, sc, s, x, y, vx, vy, rot: rand(-0.4, 0.4), spin: rand(-9, 9), t: 0, life });
+    return {
+      tick: () => {},
+      catch: () => {},
+      pulse: (at) => { blk(Math.floor(rand(0, 3)), at.x + dir * 30, at.y - 20, rand(-260, 260), -rand(500, 820), 0.55, 0.7); },
+      hit: (e) => {
+        for (let k = 0; k < 3; k++) blk(order[k], e.x + (P.lead - k * P.gap) * dir, GROUND - 40, -dir * rand(120, 460), -rand(760, 1150), 1, 1.2);
+        this.boom(e.x, GROUND - 60, P.boom); this.shake = Math.max(this.shake, 14);
+      },
+    };
+  }
+  spawnPromptStage(f, p) {
+    const P = p.prompt, dir = this.sideOf(f, f.cast.target);
+    return this.spawn({ kind: "promptfx", team: f.team, owner: f, proj: p, x: f.x, y: GROUND, face: dir, dir, vx: 0, vy: 0, life: p.startup + 2.4, dmg: 0, rain: 0, bub: 0, chars: 0, lo: f.x, hi: f.x, acc: 0, text: P.text,
+      update: (e, dt) => {
+        const t = e.t, rel = p.startup; e.x = f.x;
+        if (f.ko) { e.life = 0; return; }
+        e.rain = Math.min(1, t / 0.3) * (t < rel + 0.7 ? 1 : Math.max(0, 1 - (t - rel - 0.7) / 0.5));
+        e.chars = t < P.at ? 0 : Math.min(P.text.length, Math.floor((t - P.at) / P.dur * P.text.length) + 1);
+        e.bub = t < P.at ? 0 : Math.min(1, (t - P.at) / 0.12) * (t < rel + 0.9 ? 1 : Math.max(0, 1 - (t - rel - 0.9) / 0.3));
+        let front = f.x + dir * P.front;   // the rain is Yuriy's: it stops well short of every other fighter
+        for (const o of this.fighters) { if (o === f || o.ko) continue; const lim = o.x - dir * 70; if ((front - lim) * dir > 0) front = lim; }
+        if ((front - f.x) * dir < 30) front = f.x + dir * 30;
+        const back = f.x - dir * P.back; e.lo = Math.min(back, front); e.hi = Math.max(back, front);
+        if (t > 0.3 && t < rel && (e.acc += dt) > 0.075) { e.acc = 0; this.sfx.clack(); }
+      } });
+  }
+  drawPromptBehind(e) {
+    const c = this.ctx, T = this.time, f = e.owner, dir = e.dir, P = e.proj.prompt;
+    if (e.rain > 0.01) {
+      c.save(); c.beginPath(); c.rect(e.lo, RAIN_TOP, e.hi - e.lo, GROUND + 8 - RAIN_TOP); c.clip();
+      { const cx = (e.lo + e.hi) / 2, cy = (RAIN_TOP + GROUND) / 2, rx = Math.max(40, (e.hi - e.lo) / 2), ry = (GROUND - RAIN_TOP) / 2;   // a soft dark-green wash that fades to nothing at the region's edge (so the green reads on the bright snow and never has a hard edge)
+        c.save(); c.translate(cx, cy); c.scale(rx, ry); const gl = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        gl.addColorStop(0, `rgba(0,28,12,${0.46 * e.rain})`); gl.addColorStop(0.6, `rgba(0,40,16,${0.3 * e.rain})`); gl.addColorStop(1, "rgba(0,40,16,0)"); c.fillStyle = gl; c.fillRect(-1, -1, 2, 2); c.restore(); }
+      c.font = "bold 24px monospace"; c.textAlign = "center"; c.textBaseline = "middle";
+      const glyph = (a, b) => RAIN_GLYPHS[(Math.imul(a * 7919 + b * 104729, 2654435761) >>> 0) % RAIN_GLYPHS.length], fadeTop = (y) => Math.min(1, Math.max(0, (y - RAIN_TOP) / 70));
+      const step = 22, cell = 24, len = 16, span = GROUND - RAIN_TOP + len * cell;
+      for (let x = Math.ceil(e.lo / step) * step; x < e.hi; x += step) {
+        const col = Math.round(x / step), edge = Math.min(1, (x - e.lo) / 70, (e.hi - x) / 70); if (edge <= 0) continue;
+        const sp = 150 + (col * 53 % 170), headY = RAIN_TOP + ((T * sp + (col * 37 % 100) * 9) % span);
+        for (let j = 0; j < len; j++) {
+          const y = headY - j * cell; if (y < RAIN_TOP || y > GROUND) continue;
+          c.globalAlpha = Math.min(1, (1 - j / len) * 0.95) * e.rain * edge * fadeTop(y); c.fillStyle = j === 0 ? "#d6ffe0" : "#27ff6b";
+          c.fillText(glyph(col, Math.floor(y / cell) + Math.floor(T * (j ? 3 : 14))), x, y);
+        }
+      }
+      const lx = f.x + dir * 50, ly = GROUND - 105;   // streams spouting off the laptop, up and back behind him
+      for (let i = 0; i < 7; i++) {
+        const sx = -150 + i * 45, top = RAIN_TOP + 20 + i * 12, head = (T * 0.9 + i / 7) % 1;
+        for (let j = 0; j < 12; j++) {
+          const s = head - j * 0.04; if (s < 0) continue;
+          const x = lx + dir * sx * s + Math.sin(T * 6 + i + s * 8) * 10, y = ly - s * (ly - top);
+          c.globalAlpha = Math.min(1, (1 - j / 12) * 1.1) * e.rain; c.fillStyle = j === 0 ? "#eafff0" : "#3dff7a"; c.fillText(glyph(i + 40, j + Math.floor(T * 10)), x, y);
+        }
+      }
+      c.restore();
+    }
+    if (e.bub > 0.01) {   // the chat bubble above his head, behind the fighters (a jumping rival passes in front of it)
+      c.save(); c.font = "700 30px Nunito, sans-serif"; const tw = c.measureText(P.text).width, bw = tw + 44, bh = 64, bx = clamp(f.x - dir * 40, bw / 2 + 20, W - bw / 2 - 20), by = GROUND - 262 - bh;
+      c.globalAlpha = 0.93 * e.bub; c.translate(bx, by + bh / 2); c.scale(0.8 + 0.2 * e.bub, 0.8 + 0.2 * e.bub);
+      c.fillStyle = "#f4fff7"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 6; c.lineJoin = "round"; c.beginPath(); c.roundRect(-bw / 2, -bh / 2, bw, bh, 20); c.stroke(); c.fill();
+      c.beginPath(); c.moveTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) - 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) + 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36), bh / 2 + 24); c.closePath(); c.stroke(); c.fill();
+      c.fillStyle = "#f4fff7"; c.fillRect(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) - 11, bh / 2 - 6, 22, 8);
+      c.fillStyle = "#14331f"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(P.text.slice(0, e.chars) + (e.chars < P.text.length && Math.floor(T * 6) % 2 ? "▍" : ""), -tw / 2, 2);
+      c.restore();
+    }
+  }
+  // the C-A-T blocks: three unmirrored letter blocks in one row, the lead block at the contact point (the others trail behind it), hopping as they roll
+  drawBlocks(e, sh, at) {
+    const c = this.ctx, P = e.proj.prompt, s = fighterScale(at), dir = e.face, pop = Math.min(1, e.t / 0.25), T = this.time, order = dir > 0 ? [2, 1, 0] : [0, 1, 2];
+    for (let k = 0; k < 3; k++) {
+      const ph = T * 10 + k * 1.3, hop = Math.abs(Math.sin(ph)) * P.hop * (e.carry ? 0.4 : 1);
+      c.save(); c.translate(Math.round(e.x + (P.lead - k * P.gap) * dir), Math.round(e.y - hop)); c.rotate(Math.sin(ph) * 0.1); c.scale(pop, pop); drawFxFrame(c, sh, order[k], 1, s); c.restore();
+    }
   }
 
   // Grandma St's borscht (FGDF-43): the pot (a plain ent, not the special itself) rises at the far wall on the rival's side and tips;
@@ -1128,9 +1214,9 @@ export class Game {
     }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
     // ents behind fighters
-    for (const e of this.ents) if (e.kind === "fort" || e.kind === "tree" || e.kind === "chordfx" || e.kind === "hauler") this.drawEnt(e);
+    for (const e of this.ents) if (BEHIND_KINDS.has(e.kind)) this.drawEnt(e);
     for (const f of this.drawOrder()) this.drawFighter(f);
-    for (const e of this.ents) if (e.kind !== "fort" && e.kind !== "tree" && e.kind !== "chordfx" && e.kind !== "hauler") this.drawEnt(e);
+    for (const e of this.ents) if (!BEHIND_KINDS.has(e.kind)) this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
     c.restore();
@@ -1412,6 +1498,7 @@ export class Game {
       }
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
+        if (sh && e.kind === "projectile" && e.proj.prompt) { this.drawBlocks(e, sh, at); break; }
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam
         if (sh) { c.save(); if (e.kind === "fxbounce") c.globalAlpha = Math.max(0, 1 - e.t / e.life);
           if (e.mouth !== undefined) { c.beginPath(); if (e.face < 0) c.rect(-200, 0, e.mouth + 200, H); else c.rect(e.mouth, 0, W + 200 - e.mouth, H); c.clip(); }   // the borscht pours out of the pot's mouth
@@ -1424,6 +1511,7 @@ export class Game {
       }
       case "chordfx": this.drawChordStage(e); break;
       case "hauler": this.drawHauler(e); break;
+      case "promptfx": this.drawPromptBehind(e); break;
       case "tinsel": for (let i = 0; i < e.pts.length - 1; i++) fx.bolt(c, e.pts[i].x, e.pts[i].y, e.pts[i + 1].x, e.pts[i + 1].y, this.time, i % 2 ? "#e0e6f0" : "#ffd84d"); break;
       case "gust": {
         c.save(); c.globalAlpha = 1 - k * 0.6; c.strokeStyle = "rgba(220,240,255,.9)"; c.lineWidth = 8;
@@ -1471,6 +1559,7 @@ export class Game {
         const len = 90 * (1 + 0.5 * Math.sin(p.t * 34) * (1 - k)); c.lineJoin = "round"; c.lineCap = "round";
         for (const [w, col] of [[11, "#1a0b2e"], [5, "#f1e4b8"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); for (let i = 1; i <= 7; i++) c.lineTo((i % 2 ? 16 : -16), -len * i / 7); c.stroke(); }
         c.restore(); }
+      else if (p.type === "blk") { const sh = fxSheet(p.sheet); if (sh) { c.save(); c.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1; c.translate(p.x, p.y); c.rotate(p.rot + p.spin * p.t); drawFxFrame(c, sh, p.frame, 1, p.sc * p.s); c.restore(); } }   // a flying letter block
       else if (p.type === "bolt") fx.bolt(c, p.x1, p.y1, p.x2, p.y2, this.time, "#ffd84d");
     }
     for (const p of this.pops) {

@@ -4,7 +4,7 @@
 // and Em (FGDF-26), and Matt's log.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE } from "../src/game.js";
+import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP } from "../src/game.js";
 import { BY_ID, PROJECTILES } from "../src/roster.js";
 
 const T = 1 / 60, S = SPECIAL_RULE;
@@ -510,9 +510,56 @@ test("Grandpa's car: shared 500 px/s, jump-only, a close rival is carried to the
     assert.ok(jumped); assert.equal(b.hp, 100); }
 });
 
+// FGDF-47 (Yuriy, Mission-Critical Prompt): translucent green code rain BEHIND the fighters on his side, a chat bubble, three C-A-T blocks
+const promptRun = (rivalX, { dodge = false } = {}) => {
+  const { g, a, b } = duel("yuriy", "remi", [500, rivalX]); a.meter = 100; g.attack("a", "sp", 1);
+  const r = { g, a, b, stage: null, blocks: null, texts: new Set(), bad: [], rainMax: 0, jit: 0, shake: 0, stop: false, tumble: false, far: 0, seen: [], jumped: false };
+  for (let i = 0; i < 900; i++) {
+    if (dodge && !r.jumped && g.incomingSpecial(b) < 200) { r.jumped = true; g.jump("b"); }
+    g.step(T); for (const p of g.pops) if (!r.seen.includes(p)) r.seen.push(p);
+    r.stage ||= g.ents.find((e) => e.kind === "promptfx"); r.blocks ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a);
+    const st = g.ents.find((e) => e.kind === "promptfx");
+    if (st) {
+      r.rainMax = Math.max(r.rainMax, st.rain); if (st.bub > 0.5) r.texts.add(st.text.slice(0, st.chars));
+      for (const o of g.fighters) if (o !== a && st.rain > 0.01 && ((o.x - st.hi) * st.dir < 25 && (o.x - st.lo) * st.dir > 0 && Math.abs(o.x - a.x) > 60)) r.bad.push([i, o.x, st.lo, st.hi]);   // the span never reaches another fighter
+    }
+    if (b.jitT > 0) r.jit++; r.shake = Math.max(r.shake, g.shake); r.stop ||= g.time < b.hitStopUntil; r.tumble ||= b.tumbleT > 0; r.far = Math.max(r.far, b.x);
+  }
+  return r;
+};
+test("Yuriy's Mission-Critical Prompt (FGDF-47): code rain on his side, a chat bubble that types only the prompt, three C-A-T blocks; 16, THANKS, CHAT! once", () => {
+  const P = BY_ID.yuriy.projectile; assert.equal(BY_ID.yuriy.specialFx, "projectile"); assert.equal(P, PROJECTILES.prompt); assert.equal(P.dmg, 16); assert.ok(P.y < S.clear && P.prompt.text === "Chat, how do I spell cat?");
+  const r = promptRun(1300);
+  assert.ok(r.stage && r.rainMax > 0.99, "the code rain pours"); assert.deepEqual(r.bad, [], "the rain never reaches the rival"); assert.equal(r.stage.text, "Chat, how do I spell cat?");
+  assert.ok([...r.texts].every((t) => "Chat, how do I spell cat?".startsWith(t)) && r.texts.has("Chat, how do I spell cat?"), "the bubble types out only this prompt");
+  assert.equal(100 - r.b.hp, 16); assert.deepEqual(r.seen.map((p) => p.text), ["THANKS, CHAT!"]);
+  assert.ok(r.jit > 30 && r.shake >= 8 && r.stop && r.tumble, `full juice: jitter ${r.jit}, shake ${r.shake}, hitstop ${r.stop}, tumble ${r.tumble}`);
+  assert.equal(g_blocksParts(r.g), 0, "flying blocks are gone"); assert.equal(r.g.ents.some((e) => e.kind === "promptfx"), false, "the stage is struck");
+});
+const g_blocksParts = (g) => g.parts.filter((p) => p.type === "blk").length;
+test("Yuriy's blocks: far rival: they travel at 500 px/s to reach them and carry them to the far wall; close rival: carried at once; jumpers are cleared", () => {
+  const far = promptRun(1500); assert.equal(100 - far.b.hp, 16); assert.ok(far.far > RIGHT - 60, "carried to the far wall");
+  { const { g, a, b } = duel("yuriy", "remi", [500, 1500]); b.inv = 99; a.meter = 100; g.attack("a", "sp", 1); let w = null; const xs = [];
+    for (let i = 0; i < 400; i++) { g.step(T); w ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (w) xs.push([w.t, w.x]); }
+    const [t0, xa] = xs[3], [t1, xb] = xs[40]; assert.ok(Math.abs((xb - xa) / (t1 - t0) - S.speed) < 5, "500 px/s"); }
+  const close = promptRun(640); assert.equal(100 - close.b.hp, 16); assert.ok(close.far > RIGHT - 60, "carried to the far wall"); assert.deepEqual(close.bad, [], "no rain over the close rival");
+  const dodged = promptRun(1300, { dodge: true }); assert.ok(dodged.jumped); assert.equal(dodged.b.hp, 100);
+  const left = (() => { const { g, a, b } = duel("yuriy", "remi", [1400, 700]); a.meter = 100; g.attack("a", "sp", -1); for (let i = 0; i < 900; i++) g.step(T); return b; })(); assert.equal(100 - left.hp, 16, "also facing left");
+});
+test("FGDF-47: nothing of Yuriy's special is drawn over the fight (rain + bubble are behind the fighters, the rain stays under the HUD band)", () => {
+  assert.ok(BEHIND_KINDS.has("promptfx")); assert.ok(RAIN_TOP >= 150);
+  const { g, a } = duel("yuriy", "remi", [500, 1300]); a.meter = 100; g.attack("a", "sp", 1); for (let i = 0; i < 70; i++) g.step(T);
+  const order = []; const noop = () => {}; const ctx = new Proxy(noop, { get: (t, k) => k === "measureText" ? () => ({ width: 10 }) : (k === "createLinearGradient" || k === "createRadialGradient") ? () => ({ addColorStop: noop }) : noop, set: () => true, apply: noop });
+  g.ctx = ctx; g.drawHud = noop; g.drawCombos = noop; g.drawFlash = noop;
+  g.drawFighter = () => order.push("F"); g.drawEnt = (e) => order.push("E:" + e.kind);
+  try { g.render(); } catch (e) { assert.fail("render threw " + e.message); }
+  assert.ok(order.includes("E:promptfx") && order.includes("F")); assert.ok(order.indexOf("E:promptfx") < order.indexOf("F"), "rain and bubble first, fighters after"); assert.equal(order.lastIndexOf("E:promptfx"), order.indexOf("E:promptfx"));
+  assert.ok(order.lastIndexOf("E:promptfx") < order.indexOf("F"), "nothing of it after the fighters");
+});
+
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
-  yuriy: "NAUGHTY!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
+  yuriy: "THANKS, CHAT!", inna: "NAMASTE!", ares: "KA-BOOM!", mars: "ZAP!",
   grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",

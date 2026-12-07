@@ -102,6 +102,12 @@ export const PROJECTILES = {
   delivery: { sheet: "fx/grandpa_car", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.2, recover: 0.8, spawnX: -100, y: 0, r: 60, fps: 12, hitY: 70,
     deliver: { sheet: "fx/grandpa_truck", slot: 130, back: 760, arrive: 0.8, rampT: [0.7, 1.1], leave: 2.1, leaveSpeed: 900, accel: 1400, stack: 470, stackY: 250, deck: 56, ramp: 110 },
     pop: "ПОЕХАЛИ!", popColor: "#ff9f1c" },
+  // prompt (Yuriy, FGDF-47): he sits and types (code rain behind the fighters, on his side), a chat bubble types out the prompt (prompt.text, from prompt.at over
+  // prompt.dur s), then three C-A-T letter blocks roll out low at the shared speed (jump rule), catch the first grounded rival and carry them to the far wall,
+  // 16 dmg with full juice, THANKS, CHAT! once. prompt.back/front = how far the rain reaches behind / ahead of him; lead/gap = block spacing; hop = hop height.
+  prompt: { sheet: "fx/yuriy_blocks", dmg: 16, kb: 760, up: 560, stun: 0.9, startup: 1.7, recover: 0.8, spawnX: 60, y: 0, r: 50, fps: 8, hitY: 70,
+    prompt: { text: "Chat, how do I spell cat?", at: 0.6, dur: 0.9, back: 320, front: 140, lead: 30, gap: 80, hop: 14, boom: ["#27ff6b", "#d6ffe0", "#ffffff", "#e8364a", "#ffd23f"] },
+    pop: "THANKS, CHAT!", popColor: "#39ff6a" },
   // laptop (Roman): skims at knee/waist height
   laptop: { sheet: "fx/roman_laptop", dmg: 16, kb: 640, up: 380, stun: 0.6, startup: 0.5, recover: 0.54, spawnX: 70, y: 62, r: 48, fps: 12, pop: "FORCE QUIT!", popColor: "#42b0fd" },
 };
@@ -129,7 +135,7 @@ const SHARED = ["stasyuk", "kibitskiy"];
 // Existing specials are kept. Placeholders and portrait-only fighters use a
 // generic funny present toss until hobbies arrive.
 export const CHARACTERS = {
-  yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Naughty List Audit", desc: "Unrolls a mile-long naughty list. Every rival gets stamped NAUGHTY and zapped by holiday justice.", families: SHARED }),
+  yuriy: C("yuriy", "Yuriy", { title: "Galaxy Gameplanner", special: "Mission-Critical Prompt", desc: "Sits down and types furiously while green code rain pours off him, asks the chat how to spell cat, and three C-A-T blocks roll out and hit way too hard. Jump them!", specialFx: "projectile", families: SHARED, projectile: PROJECTILES.prompt }),
   inna: C("inna", "Inna", { title: "Yoga Guru", special: "Yoga Mat Flip", desc: "Rolls out a yoga mat that unrolls across the yard, flips rivals upside down and carries them to the wall while she holds a perfect tree pose. Namaste!", specialFx: "mat", families: SHARED,
     mat: MATS.yoga }),
   ares: C("ares", "Ares", { title: "Block Builder", special: "Block Buddy Boom", desc: "Stacks three blocks into a grinning Block Buddy with a fuse on its head. It waddles across the yard, grabs a rival, hisses... and goes KA-BOOM!", specialFx: "projectile", families: SHARED,
