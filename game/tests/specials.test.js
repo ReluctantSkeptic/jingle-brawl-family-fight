@@ -4,6 +4,7 @@
 // and Em (FGDF-26), and Matt's log.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP, potPlant } from "../src/game.js";
 import { BY_ID, PROJECTILES, RUSHES, SPECIAL_VARIANT, SPECIAL_VARIANTS } from "../src/roster.js";
 // FGDF-55/56: Mars and Ares have new specials; the old ones stay as inactive fallbacks. Run a test body with the old variant switched in (and put back after).
@@ -813,6 +814,16 @@ test("FGDF-53: the recoil blasts Paul backwards (away from the rival, inside the
     if (xs[0] > 150 && xs[0] < 1450) { const moved = (x0 - a.x) * face; assert.ok(moved > 60 && moved <= 171, `blasted backwards ${moved.toFixed(0)} px`); }
     assert.equal(a.face, face, "still facing the rival, upright"); assert.equal(a.slide, null);
   }
+});
+test("t194u: Paul's cute bullet and muscly uppercut arm are pixel-art sprite frames (fx/paul_bullet), the vector bullet stays as an inactive fallback", () => {
+  const P = PROJECTILES.machinegun, B = P.cork.bullet; assert.equal(SPECIAL_VARIANT.paul, "machinegun"); assert.equal(BY_ID.paul.projectile, P); assert.ok(B.sprite && P.sheet === "fx/paul_bullet");
+  const vec = PROJECTILES.machinegunVec; assert.equal(SPECIAL_VARIANTS.paul.machinegunVec.projectile, vec); assert.ok(!vec.cork.bullet.sprite && vec.cork.bullet.uppercut, "the vector bullet is still there");
+  const dir = new URL("../public/img/duel/", import.meta.url), meta = JSON.parse(readFileSync(new URL("fx/paul_bullet.json", dir), "utf8")), idx = JSON.parse(readFileSync(new URL("index.json", dir), "utf8"));
+  assert.ok(idx.fx.paul.includes("fx/paul_bullet"), "registered in index.json fx"); assert.equal(meta.frames.length, 8); assert.ok(meta.pivot[0] > 0 && meta.pivot[1] > 0);
+  const s = 1.25 * idx.heights.scale.paul; assert.ok(Math.max(...meta.extent.fist_right) * s <= B.reach + 4, `the sprite's farthest fist edge (${(Math.max(...meta.extent.fist_right) * s).toFixed(0)}) stays inside the reach ${B.reach}`);
+  const { g, a } = duel("paul", "remi", [400, 1500]); a.meter = 100; g.attack("a", "sp", 1); const seen = new Set(); let ent = null;
+  for (let i = 0; i < 400; i++) { g.step(T); ent ||= g.ents.find((e) => e.kind === "projectile" && e.owner === a); if (ent && ent.life > 0 && ent.t < ent.life) seen.add(g.bulletFrame(ent)); }
+  for (const f of [0, 1, 2, 3, 4, 5, 6]) assert.ok(seen.has(f), "frame " + f + " is used (flight, arm sprouting, arm out, uppercut swing, uppercut peak)");
 });
 test("FGDF-53: Paul's bullet punch does the shared 360: the carried rival spins once and lands upright; the callout is on the punch, at the rival", () => {
   const far = rollRun("paul", 1500); assert.ok(far.tumble); assert.ok(!far.b.rolling && !far.b.rollA, "upright after");

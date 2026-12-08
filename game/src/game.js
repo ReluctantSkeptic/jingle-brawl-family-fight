@@ -678,6 +678,18 @@ export class Game {
       c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 3; for (const dx of [-14, 0, 14]) { c.beginPath(); c.moveTo(fx + dx, fy + 24); c.lineTo(fx + dx, fy + 40); c.stroke(); }
     }
   }
+  // t194u: the cute bullet + muscly uppercut arm as real pixel-art frames (fx/paul_bullet: 0-2 + 7 flight, 3 arm sprouting, 4 arm out and cocked, 5 uppercut swing, 6 uppercut peak)
+  bulletFrame(e) {
+    const g = e.glove || 0, pt = e.punchT ?? -1;
+    if (pt >= 0) return pt < 0.09 ? 5 : 6;
+    if (g < 0.04) return [0, 1, 2, 0, 7, 2][Math.floor(e.t * 10) % 6];
+    return g < 0.5 ? 3 : 4;
+  }
+  drawBulletSprite(e, sh, at) {
+    const c = this.ctx, lift = this.corkLift(e), s = (at ? fighterScale(at) : FIGHT_SCALE);
+    c.save(); c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.ellipse(Math.round(e.x), GROUND - 4, 62 * (1 - Math.min(0.35, lift / 200)), 8, 0, 0, 7); c.fill(); c.restore();
+    c.save(); c.translate(Math.round(e.x), Math.round(e.y - lift + Math.sin(e.t * 22) * 1.5)); drawFxFrame(c, sh, this.bulletFrame(e), e.face, s); c.restore();
+  }
   drawBullet(e) {   // an original angry black bullet (not any existing character): rounded nose, glossy back, flame stub, big furious eyes, fangs, a boxing glove on a spring
     const c = this.ctx, B = e.proj.cork.bullet, lift = this.corkLift(e), K = "#0d0b14";
     const g = e.glove || 0, pt = e.punchT ?? -1, over = pt >= 0 && pt < 0.2 ? Math.sin(pt / 0.2 * Math.PI) * 0.1 : 0, ext = Math.min(1.12, g < 1 ? 1 - Math.pow(1 - g, 2.2) * 1 : 1 + over);
@@ -1925,7 +1937,7 @@ export class Game {
       case "projectile": case "fxbounce": {
         const sh = fxSheet(e.sheet), at = fightAtlas(e.owner.char);
         if (sh && e.kind === "projectile" && e.proj.prompt) { this.drawBlocks(e, sh, at); break; }
-        if (e.kind === "projectile" && e.proj.cork?.bullet) { this.drawBullet(e); break; }
+        if (e.kind === "projectile" && e.proj.cork?.bullet) { if (sh && e.proj.cork.bullet.sprite) this.drawBulletSprite(e, sh, at); else this.drawBullet(e); break; }
         if (sh && e.kind === "projectile" && e.proj.cork) { this.drawCork(e, sh, at); break; }
         if (e.kind === "projectile" && e.proj.tower) { this.drawBrickWave(e); break; }
         const sl = e.kind === "projectile" && e.proj.slam, sq = sl && e.t >= sl.t && e.t < sl.t + 0.14 ? 1 - (e.t - sl.t) / 0.14 : 0;   // spike drop, then squash on the slam

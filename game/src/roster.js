@@ -82,7 +82,11 @@ export const PROJECTILES = {
     pop: "KA-BLAMMO!", popColor: "#ff8a1f",
     cork: { bullet: { h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 95, muzzleY: 165, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // machine gun (Paul, t192u): same rule as the bullet above; sp2 row = Paul with the giant machine gun; the bullet is cute and happy and a muscly arm uppercuts.
-  machinegun: { sheet: "fx/paul_cork", row: "sp2", castSeq: [0, 1, 2, 3], landSeq: [4, 5, 6, 7], dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 150, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
+  // t194u: the cute bullet + the muscly uppercut arm are pixel-art frames (fx/paul_bullet); machinegunVec below is the older canvas-vector bullet (inactive fallback).
+  machinegun: { sheet: "fx/paul_bullet", row: "sp2", castSeq: [0, 1, 2, 3], landSeq: [4, 5, 6, 7], dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 150, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
+    pop: "KA-BLAMMO!", popColor: "#ff8a1f",
+    cork: { bullet: { sprite: true, h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 150, muzzleY: 118, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
+  machinegunVec: { sheet: "fx/paul_cork", row: "sp2", castSeq: [0, 1, 2, 3], landSeq: [4, 5, 6, 7], dmg: 16, kb: 900, up: 760, stun: 0.9, startup: 1.5, recover: 1.5, spawnX: 150, y: 44, r: 44, hitY: 70, fps: 1, roll: { turns: 1, hop: 16 },
     pop: "KA-BLAMMO!", popColor: "#ff8a1f",
     cork: { bullet: { cute: true, uppercut: true, h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 150, muzzleY: 118, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
@@ -148,7 +152,7 @@ export const PROJECTILES = {
 };
 
 // FGDF-55/56: Mars and Ares each have a NEW special; the previous ones stay in the code as inactive fallbacks (set SPECIAL_VARIANT.mars = "thunder" / .ares = "buddy" to bring them back).
-export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego", paul: "machinegun" };
+export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego", paul: "machinegun" };   // paul: "machinegun" (sprite bullet) | "machinegunVec" (vector bullet) | "blunderbuss" (old gun + angry bullet)
 export const SPECIAL_VARIANTS = {
   mars: {
     breakdance: { special: "Fire Breakdance", desc: "Breaks into a fire breakdance: windmills, flares and a headspin across the yard, trailing flames, embers and rings of fire, then flaming kicks. Rivals get carried away in a burning, bouncing tumble. Jump it!", specialFx: "rush", rush: RUSHES.breakdance },
@@ -161,6 +165,7 @@ export const SPECIAL_VARIANTS = {
   // FGDF-53 (t192u): Paul: a giant modern machine gun (sp2 row) fires a cute happy bullet; at the end a muscly arm pops out of its nose and throws an UPPERCUT. The blunderbuss + angry-bullet version stays as the inactive fallback.
   paul: {
     machinegun: { special: "Machine Gun Uppercut", desc: "Hauls out a ridiculously huge modern machine gun and fires a cute, happy cartoon bullet low along the floor; when it reaches the rival a muscly arm pops out of its nose and throws an uppercut. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.machinegun },
+    machinegunVec: { special: "Machine Gun Uppercut", desc: "Hauls out a ridiculously huge modern machine gun and fires a cute, happy cartoon bullet low along the floor; when it reaches the rival a muscly arm pops out of its nose and throws an uppercut. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.machinegunVec },
     blunderbuss: { special: "Blunderbuss Blam", desc: "Hauls out a ridiculously huge camo blunderbuss with a wobbly scope and fires a mean cartoon bullet low along the floor; when it reaches the rival a boxing glove springs out of its nose and punches. The recoil sits him on his butt and his cap flies off. Jump it!", specialFx: "projectile", projectile: PROJECTILES.cork },
   },
 };
