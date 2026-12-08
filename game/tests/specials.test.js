@@ -123,7 +123,7 @@ test("rule: in a 2v2 it hits the first grounded rival in its path, once", () => 
 });
 
 test("the CPU uses its special from range and sometimes jumps incoming ones", async () => {
-  const src = await (await import("node:fs/promises")).readFile(new URL("../src/solo.js", import.meta.url), "utf8");
+  const src = await (await import("node:fs/promises")).readFile(new URL("../src/cpu.js", import.meta.url), "utf8");   // t195u: the CPU brain moved to cpu.js
   assert.match(src, /game\.incomingSpecial\(cpu\)/); assert.match(src, /L\.dodge/);
   const { g, a, b } = duel("roman", "remi", [500, 1300]);
   a.meter = 100; g.attack("a", "sp", 1);

@@ -183,6 +183,20 @@ export class Game {
     f.aimSide = target ? Math.sign(target.x - f.x) : 0;
   }
 
+  // t195u: guard (the CPU's block mood; no button maps to it). Only while standing still on the ground, not attacking or reeling.
+  guard(pid, on) {
+    const f = this.get(pid); if (!f) return;
+    f.guard = !!on && !f.ko && !f.atk && !f.mode && !f.cast && f.stun <= 0 && f.y >= GROUND - 1 && this.phase === "fight";
+  }
+  // A guarded punch or kick from the front: 1 chip, no stun, a small push back. Specials are never blocked (the jump rule).
+  blocked(o, f, m, at) {
+    if (!o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;
+    o.hp = Math.max(1, o.hp - 1); o.vx = f.face * (m.heavy ? 520 : 380); o.guardFlash = 0.18;
+    f.hitStopUntil = Math.max(f.hitStopUntil, this.time + 0.05); this.sfx.hit?.(false, 1);
+    this.pops.push({ text: "BLOCK!", x: at.x, y: at.y - 40, t: 0, color: "#9fe3ff", small: true });
+    return true;
+  }
+
   jump(pid) {
     const f = this.get(pid);
     if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
@@ -1376,6 +1390,8 @@ export class Game {
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.burn) this.burnStep(f, dt);
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
+      if (f.guard && (f.ko || f.atk || f.mode || f.cast || f.stun > 0 || f.y < GROUND - 1 || axis(f.input))) f.guard = false;
+      f.guardFlash = Math.max(0, (f.guardFlash || 0) - dt);
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.meter < 100) f.spCue = false;
@@ -1456,6 +1472,7 @@ export class Game {
             const dx = (o.x - f.x) * f.face;
             if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
             const at = this.normalImpact(f, o, a, hy, tip);
+            if (at && this.blocked(o, f, m, at)) { a.hit.add(o.pid); continue; }
             if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
           }
         }
@@ -1774,6 +1791,7 @@ export class Game {
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
     if (f.spikeT > 0 && !f.ko) this.drawSpikes(c, f, bodyExtent(at).h);
+    if (f.guard && !f.ko) this.drawGuard(c, f, bodyExtent(at).h);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
     if (f.burnT > 0) this.drawBurn(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
@@ -1782,6 +1800,16 @@ export class Game {
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
+  // t195u: the guard: a chunky pixel shield (2x grid, dark outline) held in front of the body; flashes white on a block
+  drawGuard(c, f, h) {
+    const P = 4, cols = [[0,1,1,0],[1,1,1,1],[1,1,1,1],[1,1,1,1],[1,1,1,1],[0,1,1,0]];   // 6 x 4 cells of 4 px = a 16 x 24 shield, scaled up below
+    const k = 3, w = 4 * P * k, hh = 6 * P * k, x0 = f.face * 46 - w / 2, y0 = -h * 0.62 - hh / 2;
+    const fill = f.guardFlash > 0 ? "#ffffff" : "#7fd3ff", lite = "#d6f3ff", K = "#1a1430";
+    c.save(); c.globalAlpha = 0.9; c.imageSmoothingEnabled = false;
+    for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++) if (cols[r][q]) { c.fillStyle = K; c.fillRect(x0 + q * P * k - 4, y0 + r * P * k - 4, P * k + 8, P * k + 8); }
+    for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++) if (cols[r][q]) { c.fillStyle = (q === 1 && r < 3) ? lite : fill; c.fillRect(x0 + q * P * k, y0 + r * P * k, P * k, P * k); }
+    c.restore();
+  }
   // Bella's hedgehog spikes (FGDF-48): a fan of little dark-brown spikes with pale tips stuck in the rival's bottom (behind them, low), popping in over 0.12 s;
   // small enough never to cover the face, the body or the other fighters
   drawSpikes(c, f, h) {

@@ -12,6 +12,7 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
 import { ArcadeHud } from "./arcadeHud.js";
+import { makeCpu } from "./cpu.js";
 import { PadTracker, Seats, MAX_PLAYERS, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS } from "./gamepad.js";
 import { TEAMS } from "./roster.js";
 import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle } from "./audio.js";
@@ -32,14 +33,7 @@ const subtitle = (c) => (c.title && c.title !== "Coming Soon" ? c.title : family
 const tagFor = (c) => dupes.has(c.name) ? (FAMILIES[c.families[0]]?.short || "") : "";
 const famClass = (c) => c.families.length > 1 ? "is-both" : c.families[0] === "kibitskiy" ? "is-kb" : "is-st";
 
-// Gentle CPU: slower reactions early, a little smarter up the ladder.
-const CPU_LEVELS = [
-  { think: 1.35, chain: 0, special: 0, jump: .03, dodge: .2 },
-  { think: 1.2, chain: .1, special: .15, jump: .04, dodge: .3 },
-  { think: 1.05, chain: .2, special: .22, jump: .05, dodge: .4 },
-  { think: .95, chain: .28, special: .28, jump: .06, dodge: .5 },
-  { think: .85, chain: .35, special: .32, jump: .07, dodge: .6 },
-];
+// CPU brain: weighted moods (rush, poke, retreat, camp, block), see cpu.js (t195u).
 
 async function loadSheet(root) {
   let attempt = 0;
@@ -863,41 +857,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
 
   // ------------------------------------------------------------------ CPU
-  const makeAi = (pid) => ({
-    wait: .6, want: 150, chain: null,
-    reset() { this.wait = .7; this.want = 150; this.chain = null; this.specialCheck = 1.5; },
-    step(dt) {
-      if (game.phase !== 'fight') return;
-      const cpu = game.get(pid), p = cpu && game.nearestEnemy(cpu);
-      if (!p || !cpu || p.ko || cpu.ko) { game.releaseInput(pid); return; }
-      const L = CPU_LEVELS[Math.min(mode === 'versus' ? 2 : stage, CPU_LEVELS.length - 1)];
-      const dx = p.x - cpu.x, dist = Math.abs(dx), side = Math.sign(dx) || cpu.face;
-      this.wait -= dt; this.specialCheck -= dt;
-      // the jump rule (FGDF-25): a special coming along the floor can only be jumped; roll once per incoming special, at ~230 px
-      const inc = game.incomingSpecial(cpu);
-      if (inc < 230) { if (!this.dodgeRolled) { this.dodgeRolled = true; if (Math.random() < L.dodge && !cpu.cast && !cpu.mode) { game.releaseInput(pid); game.jump(pid); return; } } }
-      else this.dodgeRolled = false;
-      if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack(pid, this.chain); this.chain = null; }
-      if (cpu.atk || cpu.stun > 0 || cpu.mode || cpu.cast) { if (cpu.stun > 0) game.releaseInput(pid); return; }
-      if (cpu.meter >= 100 && L.special && this.specialCheck <= 0) {
-        this.specialCheck = 1;
-        if (Math.random() < L.special && dist > 300) {   // every special crosses the screen (jump rule): fire it from range
-          game.releaseInput(pid); game.aim(cpu, side); game.attack(pid, 'sp', side); return; }
-      }
-      const go = dist > this.want;
-      game.setInput(pid, { l: go && dx < 0, r: go && dx > 0 });
-      if (go || this.wait > 0) return;
-      game.releaseInput(pid);
-      game.aim(cpu, side);
-      if (Math.random() < L.jump) game.jump(pid);
-      const r = Math.random();
-      const move = dist < 135 ? (r < .45 ? 'lp' : r < .8 ? 'lk' : 'hp') : (r < .55 ? 'lk' : 'hk');
-      game.attack(pid, move, side);
-      this.chain = Math.random() < L.chain ? (move === 'lp' ? 'lk' : move === 'lk' ? 'hk' : null) : null;
-      this.wait = L.think * (.75 + Math.random() * .5);
-      this.want = 135 + Math.random() * 40;
-    },
-  });
+  const makeAi = (pid) => makeCpu(game, pid, () => (mode === 'versus' ? 2 : stage));
 
   // ------------------------------------------------------------------ controls
   // Seat -> fighter in the current match (late joiners have none until the next select).
