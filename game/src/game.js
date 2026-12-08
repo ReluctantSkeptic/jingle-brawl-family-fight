@@ -21,7 +21,18 @@ const SPECIAL_RELEASE = 0.54;
 // stays above 90 for ~0.62 s); holdMax: the longest a special waits on an invulnerable rival in its path.
 // FGDF-45: small code-drawn helpers for the music specials (rainbow colours, a pixel-chunky eighth note)
 export const rainbow = (k) => `hsl(${Math.round(k * 300)},95%,60%)`;
+// t195u: forge pixel FX strips for the small code-drawn effects (fx/mars_flame, fx/mars_ring, fx/mars_slash, fx/grandmakb_notes, fx/em_cookies,
+// fx/rope_segs). fxFit draws frame i centred on its pivot, scaled so the strip's reference frame is `size` world px on `dim` ("h" or "w");
+// every caller keeps its old code drawing as the fallback while a sheet is not loaded.
+export const FX_SPRITES = { flame: "fx/mars_flame", ring: "fx/mars_ring", slash: "fx/mars_slash", notes: "fx/grandmakb_notes", cookies: "fx/em_cookies", segs: "fx/rope_segs" };
+export function fxFit(c, sh, i, size, dim = "h", face = 1, ref = 0) {
+  const b = sh.meta.bbox?.[ref] || [0, 0, sh.meta.cell[0], sh.meta.cell[1]], u = dim === "w" ? b[2] - b[0] : b[3] - b[1];
+  return drawFxFrame(c, sh, i, face, size / Math.max(1, u));
+}
+const hashCol = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
 export function drawNote(c, x, y, s, col) {
+  const sh = fxSheet(FX_SPRITES.notes);
+  if (sh) { c.save(); c.translate(Math.round(x / 2) * 2, Math.round(y / 2) * 2 - 18 * s); fxFit(c, sh, hashCol(col) % sh.meta.frames.length, 52 * s); c.restore(); return; }
   c.save(); c.translate(Math.round(x / 4) * 4, Math.round(y / 4) * 4); c.scale(s, s); c.lineJoin = "round"; c.lineCap = "round";
   c.strokeStyle = "#1a0b2e"; c.lineWidth = 11; c.beginPath(); c.moveTo(10, -2); c.lineTo(10, -42); c.quadraticCurveTo(28, -36, 24, -16); c.stroke();
   c.lineWidth = 6; c.beginPath(); c.ellipse(0, 0, 12, 9, -0.45, 0, 7); c.stroke(); c.fillStyle = col; c.fill();
@@ -29,6 +40,13 @@ export function drawNote(c, x, y, s, col) {
   c.restore();
 }
 // FGDF-47: ents drawn BEHIND the fighters (never over the fight); the code rain stays below RAIN_TOP so it can't reach the HUD band
+// t195u: a rectangle path with pixel-stepped corners (two s-px steps per corner), for pixel-art bubbles
+export function pixelRectPath(c, x, y, w, h, s = 8) {
+  const R = x + w, B = y + h;
+  [[x + 2 * s, y], [R - 2 * s, y], [R - 2 * s, y + s], [R - s, y + s], [R - s, y + 2 * s], [R, y + 2 * s], [R, B - 2 * s], [R - s, B - 2 * s], [R - s, B - s], [R - 2 * s, B - s], [R - 2 * s, B],
+   [x + 2 * s, B], [x + 2 * s, B - s], [x + s, B - s], [x + s, B - 2 * s], [x, B - 2 * s], [x, y + 2 * s], [x + s, y + 2 * s], [x + s, y + s], [x + 2 * s, y + s]].forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b)));
+  c.closePath();
+}
 export const BEHIND_KINDS = new Set(["fort", "tree", "chordfx", "hauler", "promptfx"]);
 export const RAIN_TOP = 170;
 // FGDF-52: the pot's visual base (meta.foot[frame], else the cell bottom) sits on the ground line
@@ -985,9 +1003,12 @@ export class Game {
     if (e.bub > 0.01) {   // the chat bubble above his head, behind the fighters (a jumping rival passes in front of it)
       c.save(); const fs = P.size || 46; c.font = `700 ${fs}px Nunito, sans-serif`; const tw = c.measureText(P.text).width, bw = Math.min(W - 40, tw + 52), bh = fs + 40, bx = clamp(f.x - dir * 40, bw / 2 + 20, W - bw / 2 - 20), by = Math.max(RAIN_TOP + 8, GROUND - 250 - bh);
       c.globalAlpha = 0.93 * e.bub; c.translate(bx, by + bh / 2); c.scale(0.8 + 0.2 * e.bub, 0.8 + 0.2 * e.bub);
-      c.fillStyle = "#f4fff7"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 6; c.lineJoin = "round"; c.beginPath(); c.roundRect(-bw / 2, -bh / 2, bw, bh, 20); c.stroke(); c.fill();
-      c.beginPath(); c.moveTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) - 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) + 14, bh / 2 - 2); c.lineTo(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36), bh / 2 + 24); c.closePath(); c.stroke(); c.fill();
-      c.fillStyle = "#f4fff7"; c.fillRect(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) - 11, bh / 2 - 6, 22, 8);
+      // t195u: pixel-stepped corners and a stepped tail (2 steps of 8 px), crisp mitred outline; the text below is unchanged
+      const tx0 = Math.round(clamp(f.x - bx, -bw / 2 + 36, bw / 2 - 36) / 2) * 2, x0 = -Math.round(bw / 4) * 2, y0 = -Math.round(bh / 4) * 2, x1 = -x0, y1 = -y0;
+      c.fillStyle = "#f4fff7"; c.strokeStyle = "#1a0b2e"; c.lineWidth = 6; c.lineJoin = "miter";
+      c.beginPath(); pixelRectPath(c, x0, y0, x1 - x0, y1 - y0, 8); c.stroke(); c.fill();
+      c.beginPath(); c.moveTo(tx0 - 16, y1 - 2); c.lineTo(tx0 + 16, y1 - 2); c.lineTo(tx0 + 16, y1 + 6); c.lineTo(tx0 + 8, y1 + 6); c.lineTo(tx0 + 8, y1 + 14); c.lineTo(tx0, y1 + 14); c.lineTo(tx0, y1 + 24); c.lineTo(tx0 - 8, y1 + 24); c.lineTo(tx0 - 8, y1 + 6); c.lineTo(tx0 - 16, y1 + 6); c.closePath(); c.stroke(); c.fill();
+      c.fillStyle = "#f4fff7"; c.fillRect(tx0 - 13, y1 - 6, 26, 9);
       c.fillStyle = "#14331f"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(P.text.slice(0, e.chars) + (e.chars < P.text.length && Math.floor(T * 6) % 2 ? "▍" : ""), -tw / 2, 2);
       c.restore();
     }
@@ -1223,7 +1244,7 @@ export class Game {
       const x = f.x + rand(-60, 60), y = f.y - rand(30, 150);
       if (p.trail === "twinkle") { for (let i = 0; i < 2; i++) this.parts.push({ type: "twinkle", x: f.x + rand(-70, 70), y: f.y - rand(20, 190), vx: -dir * rand(10, 70) + rand(-30, 30), vy: rand(-60, 40), g: 260, t: 0, life: rand(0.7, 1.1), r: rand(7, 13), ph: rand(0, 6), c: ["#ffe066", "#ff9ad5", "#ffffff", "#d9b8ff"][(Math.random() * 4) | 0] }); }   // Phoebe (FGDF-40): sparkles drift down off her cartwheels
       else if (p.trail === "heart") this.parts.push({ type: "heart", x, y, vx: -dir * rand(40, 140), vy: rand(-140, -60), t: 0, life: 0.8 });
-      else if (p.trail === "cookie") { if (Math.random() < 0.6) this.parts.push({ type: "cookie", kind: (Math.random() * 3) | 0, x: f.x + rand(-40, 40), y: f.y - rand(60, 170), vx: -dir * rand(20, 120) + rand(-60, 60), vy: rand(-380, -120), spin: rand(-9, 9), rot: rand(0, 6), t: 0, life: 1.1 }); }   // Em (FGDF-26): little cookies tumble off her as she twirls
+      else if (p.trail === "cookie") { if (Math.random() < 0.6) this.parts.push({ type: "cookie", kind: (Math.random() * (fxSheet(FX_SPRITES.cookies) ? 4 : 3)) | 0, x: f.x + rand(-40, 40), y: f.y - rand(60, 170), vx: -dir * rand(20, 120) + rand(-60, 60), vy: rand(-380, -120), spin: rand(-9, 9), rot: rand(0, 6), t: 0, life: 1.1 }); }   // Em (FGDF-26): little cookies tumble off her as she twirls
       else if (p.trail === "speed") { this.parts.push({ type: "streak", x: f.x - dir * rand(40, 90), y: f.y - rand(20, 200), dir, len: rand(90, 200), t: 0, life: 0.22 });
         if (Math.random() < 0.5) this.dust(f.x - dir * 30, GROUND - 6, -dir, 1); }
       else if (p.trail === "zap") this.parts.push({ type: "bolt", x1: x, y1: y, x2: x - dir * rand(40, 110), y2: y + rand(-50, 50), t: 0, life: 0.12 });
@@ -1282,17 +1303,26 @@ export class Game {
     }
   }
   drawFlame(c, x, y, s, k, ph) {   // a layered cartoon flame tongue (red / orange / yellow), standing on (x, y), sways and shrinks as it dies
+    const sh = fxSheet(FX_SPRITES.flame);
+    if (sh) {   // t195u: the pixel flame strip (3 flicker frames, frame 3 = dying), base on (x, y)
+      const h = 58 * s * (1 - k * 0.45), fi = k > 0.72 ? 3 : Math.floor(Math.abs(ph) / 1.7) % 3, b = sh.meta.bbox[0], sc = h / Math.max(1, b[3] - b[1]);
+      c.save(); c.globalAlpha = Math.min(1, (1 - k) * 1.6); c.translate(Math.round(x / 2) * 2, Math.round(y / 2) * 2 - (b[3] - sh.meta.pivot[1]) * sc); drawFxFrame(c, sh, fi, 1, sc); c.restore(); return;
+    }
     const h = 54 * s * (1 - k * 0.55), w = 24 * s * (1 - k * 0.3), sway = Math.sin(ph) * 6 * s;
     c.save(); c.globalAlpha = Math.min(1, (1 - k) * 1.6);
     [["#ff3d1a", 1], ["#ff8a1f", 0.7], ["#ffd23f", 0.42]].forEach(([col, q]) => { c.fillStyle = col; c.beginPath(); c.moveTo(Math.round(x - w * q / 2), Math.round(y)); c.quadraticCurveTo(Math.round(x - w * q * 0.7), Math.round(y - h * q * 0.5), Math.round(x + sway * q), Math.round(y - h * q)); c.quadraticCurveTo(Math.round(x + w * q * 0.7), Math.round(y - h * q * 0.5), Math.round(x + w * q / 2), Math.round(y)); c.fill(); });
     c.restore();
   }
   drawFireRing(c, p, k) {   // a flat ring of fire spreading across the floor (low alpha, never over the faces)
+    const sh = fxSheet(FX_SPRITES.ring);
+    if (sh) { c.save(); c.globalAlpha = 0.85 * (1 - k); c.translate(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2); fxFit(c, sh, Math.floor(p.t * 12) % 2, 2 * (40 + k * 190), "w"); c.restore(); return; }
     const rx = 40 + k * 190, ry = 8 + k * 30; c.save(); c.globalAlpha = 0.75 * (1 - k);
     [["#ff3d1a", 12], ["#ff8a1f", 7], ["#ffd23f", 3]].forEach(([col, lw]) => { c.strokeStyle = col; c.lineWidth = lw * (1 - k * 0.5); c.beginPath(); c.ellipse(Math.round(p.x), Math.round(p.y), rx, ry, 0, 0, 7); c.stroke(); });
     c.restore();
   }
   drawFireSlash(c, p, k) {   // a flaming crescent from a kick
+    const sh = fxSheet(FX_SPRITES.slash);
+    if (sh) { const R = 70 + k * 40; c.save(); c.translate(Math.round(p.x), Math.round(p.y)); c.rotate(p.rot); c.scale(p.dir * p.s, p.s); c.globalAlpha = 1 - k; c.translate(-30 + R * 0.8, 0); fxFit(c, sh, k > 0.45 ? 1 : 0, 1.6 * R, "h", -1); c.restore(); return; }   // the strip is drawn convex-left: mirror it so the bulge leads the kick
     c.save(); c.translate(Math.round(p.x), Math.round(p.y)); c.rotate(p.rot); c.scale(p.dir * p.s, p.s); c.globalAlpha = 1 - k;
     [["#ff3d1a", 16], ["#ff8a1f", 9], ["#fff2a8", 3]].forEach(([col, lw]) => { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = "round"; c.beginPath(); c.arc(-30, 0, 70 + k * 40, -0.9, 0.9); c.stroke(); });
     c.restore();
@@ -1825,6 +1855,8 @@ export class Game {
   }
   // Em's little cookies (FGDF-26, t163u): 0 chocolate chip, 1 pink-frosted sugar cookie with sprinkles, 2 gingerbread man; chunky outlined pixel art
   drawCookie(c, x, y, kind, rot) {
+    const sh = fxSheet(FX_SPRITES.cookies);
+    if (sh) { c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(rot); fxFit(c, sh, kind, kind === 2 ? 46 : 38, "w", 1, kind); c.restore(); return; }   // t195u: pixel cookie strip
     c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(rot);
     const R = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(a, b, w, h); };
     if (kind === 2) {   // gingerbread man
@@ -1916,7 +1948,17 @@ export class Game {
         const fi = e.phase === "reel" ? 4 : e.phase === "bonk" ? (e.pt < V.bonkAt * 0.6 ? 5 : 6) : e.phase === "fling" ? 6 : 3, an = V.anchors?.[fi];
         const hx = an ? o.x + d * an[0] * sc : o.x + d * (V.hand?.[0] ?? 70), hy = an ? o.y + an[1] * sc : GROUND - (V.hand?.[1] ?? 92);
         const tx = e.x - d * (V.tail != null ? V.tail * sc : 34), ty = e.y, len = Math.abs(tx - hx), fwd = V.anchors ? len > 1 : (tx - hx) * d > 0;
-        if (V.cord && len > 4 && fwd) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
+        const seg = fxSheet(FX_SPRITES.segs);
+        if (seg && len > 4 && fwd) {   // t195u: chained pixel rope segments (vine: frames 0/1, mic cable: 2/3), horizontal unless the line is steep
+          const segW = V.cord ? 40 : 46, n = Math.max(1, Math.ceil(len / (segW * 0.82))), sag = V.cord ? Math.min(34, len * 0.06) : 0;
+          const yAt = (u, x) => hy + (ty - hy) * u + (V.cord ? Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4) : Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI));
+          const ang = Math.atan2(ty - hy, tx - hx), steep = Math.abs(Math.sin(ang)) > 0.3;
+          for (let i = 0; i < n; i++) {
+            const u = (i + 0.5) / n, x = hx + (tx - hx) * u, y = yAt(u, x), fi = (V.cord ? 2 : 0) + ((i + (V.cord ? 0 : 1)) % 2);
+            c.save(); c.translate(Math.round(x / 2) * 2, Math.round(y / 2) * 2); if (steep) c.rotate(d > 0 ? ang : ang - Math.PI);
+            const b = seg.meta.bbox[fi], sc = segW / Math.max(1, b[2] - b[0]); drawFxFrame(c, seg, fi, d, sc); c.restore();
+          }
+        } else if (V.cord && len > 4 && fwd) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
           const n = Math.max(2, Math.round(len / 12)), sag = Math.min(34, len * 0.06), pts = [];
           for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([Math.round(x / 2) * 2, Math.round((hy + (ty - hy) * u + Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4)) / 2) * 2]); }
           c.save(); c.lineCap = "round"; c.lineJoin = "round";

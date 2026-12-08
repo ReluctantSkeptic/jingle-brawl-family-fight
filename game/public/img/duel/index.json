@@ -812,6 +812,7 @@
  },
  "sp_rows": [
   "abby",
+  "alla_s",
   "ally_b",
   "ares",
   "bella",
@@ -825,13 +826,17 @@
   "grandma_st",
   "grandpa",
   "grandpa_st",
+  "harper",
   "inna",
   "liliya",
   "mars",
   "matt",
+  "nora",
   "paul",
   "phoebe",
+  "remi",
   "roman",
+  "shiloh",
   "slavic",
   "vasily",
   "yuriy"
@@ -844,7 +849,8 @@
    "fx/matt_log"
   ],
   "faya": [
-   "fx/faya_vine"
+   "fx/faya_vine",
+   "fx/rope_segs"
   ],
   "gracy": [
    "fx/gracy_volleyball"
@@ -862,14 +868,16 @@
    "fx/ares_buddy"
   ],
   "grandpa_st": [
-   "fx/grandpast_mic"
+   "fx/grandpast_mic",
+   "fx/rope_segs"
   ],
   "grandma_st": [
    "fx/grandmast_borscht",
    "fx/grandmast_pot"
   ],
   "grandma_kb": [
-   "fx/grandmakb_chord"
+   "fx/grandmakb_chord",
+   "fx/grandmakb_notes"
   ],
   "grandpa": [
    "fx/grandpa_car",
@@ -887,6 +895,29 @@
   "paul": [
    "fx/paul_cork",
    "fx/paul_bullet"
+  ],
+  "alla_s": [
+   "fx/allas_ornament"
+  ],
+  "harper": [
+   "fx/harper_chestnut"
+  ],
+  "nora": [
+   "fx/nora_snowball"
+  ],
+  "shiloh": [
+   "fx/shiloh_coal"
+  ],
+  "remi": [
+   "fx/remi_cocoa"
+  ],
+  "mars": [
+   "fx/mars_flame",
+   "fx/mars_ring",
+   "fx/mars_slash"
+  ],
+  "em": [
+   "fx/em_cookies"
   ]
  }
 }

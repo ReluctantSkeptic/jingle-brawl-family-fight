@@ -91,6 +91,18 @@ export const PROJECTILES = {
     cork: { bullet: { cute: true, uppercut: true, h: 84, back: -68, nose: 36, reach: 98, glove: 46, near: 260 }, muzzleX: 150, muzzleY: 118, drop: 110, g: 2600, amp: 8, per: 0.5, slide: 170, slideT: 0.4, shake: 11, boom: ["#ff8a1f", "#ffd23f", "#8a8a92", "#ffffff"] } },
   // log (Matt): a ground roller; knocks the rival down (big launch) and breaks away
   log: { sheet: "fx/matt_log", dmg: 16, kb: 950, up: 820, stun: 0.9, startup: 0.5, recover: 0.54, spawnX: 80, y: 36, r: 56, fps: 14, breakAway: true, roll: { turns: 2, hop: 28 }, pop: "TIMBER!", popColor: "#6b3f1f" },
+  // t195u: the five placeholder fighters get real sprite specials (Luna pixel strips, 2x grid): each rolls low at the shared 500 px/s
+  // (jump rule), carries the first grounded rival to the wall, 16 dmg, ONE themed callout. The old code-drawn carriers stay as SPECIAL_VARIANTS.<id>.legacy.
+  ornament: { sheet: "fx/allas_ornament", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 90, y: 58, r: 48, fps: 8, roll: { turns: 1, hop: 30 },
+    boom: ["#e8203a", "#ffd23f", "#ffffff", "#7fd3ff"], pop: "JINGLE!", popColor: "#ffd23f" },
+  chestnut: { sheet: "fx/harper_chestnut", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 90, y: 70, r: 48, fps: 10,
+    boom: ["#ff6a1f", "#ffcf33", "#5a2a12", "#ffffff"], pop: "HOT HOT HOT!", popColor: "#ff6a1f" },
+  snowball: { sheet: "fx/nora_snowball", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 90, y: 57, r: 50, fps: 8, roll: { turns: 1, hop: 24 },
+    boom: ["#ffffff", "#cfe8ff", "#9fd0ff"], pop: "SNOWED IN!", popColor: "#cfe8ff" },
+  coal: { sheet: "fx/shiloh_coal", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.6, recover: 0.6, spawnX: 90, y: 49, r: 50, fps: 8, slam: { h: 220, t: 0.18 },
+    boom: ["#24222b", "#55525e", "#ff6a1f", "#ffcf33"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
+  cocoa: { sheet: "fx/remi_cocoa", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 90, y: 63, r: 50, fps: 8,
+    boom: ["#6b3a1f", "#f6e6d0", "#ffffff"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
   volleyball: { sheet: "fx/gracy_volleyball", dmg: 16, kb: 900, up: 760, stun: 0.8, startup: 0.6, recover: 0.54, spawnX: 90, y: 40, r: 50, fps: 14, breakAway: true,
     slam: { h: 190, t: 0.16 }, roll: { turns: 2.5, hop: 42 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
@@ -152,8 +164,19 @@ export const PROJECTILES = {
 };
 
 // FGDF-55/56: Mars and Ares each have a NEW special; the previous ones stay in the code as inactive fallbacks (set SPECIAL_VARIANT.mars = "thunder" / .ares = "buddy" to bring them back).
-export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego", paul: "machinegun" };   // paul: "machinegun" (sprite bullet) | "machinegunVec" (vector bullet) | "blunderbuss" (old gun + angry bullet)
+export const SPECIAL_VARIANT = { mars: "breakdance", ares: "lego", paul: "machinegun", alla_s: "sprite", harper: "sprite", nora: "sprite", shiloh: "sprite", remi: "sprite" };   // t195u placeholders: "sprite" | "legacy" (the old code-drawn carrier)   // paul: "machinegun" (sprite bullet) | "machinegunVec" (vector bullet) | "blunderbuss" (old gun + angry bullet)
 export const SPECIAL_VARIANTS = {
+  // t195u: the five placeholder fighters (sprite = new Luna pixel strip; legacy = the old code-drawn LEGACY carrier in game.js)
+  alla_s: { sprite: { special: "Ornament Orbit", desc: "A giant shiny glass ornament rolls low across the yard, twinkling, and bowls over the first rival it reaches. JINGLE! Jump it!", specialFx: "projectile", projectile: PROJECTILES.ornament },
+    legacy: { special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach.", specialFx: "present", projectile: null } },
+  harper: { sprite: { special: "Roasted Chestnut Barrage", desc: "Lobs a giant flaming chestnut straight off an open fire; it tumbles low across the yard. Hot hot hot! Jump it!", specialFx: "projectile", projectile: PROJECTILES.chestnut },
+    legacy: { special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", specialFx: undefined, projectile: null } },
+  nora: { sprite: { special: "Snow Fort Snowball Storm", desc: "Packs a giant snowball in one second flat and rolls it low across the yard; whoever it catches gets rolled up in it. Jump it!", specialFx: "projectile", projectile: PROJECTILES.snowball },
+    legacy: { special: "Snow Fort Snowball Storm", desc: "Builds a snow fort in one second flat and buries the other team in a snowball storm.", specialFx: undefined, projectile: null } },
+  shiloh: { sprite: { special: "Naughty Coal Eclipse", desc: "A moon-sized lump of glowing coal drops out of the sky in front of her and tumbles low across the yard at the naughtiest rival. Jump it!", specialFx: "projectile", projectile: PROJECTILES.coal },
+    legacy: { special: "Naughty Coal Eclipse", desc: "The sky goes dark and a moon-sized lump of coal drops on the naughtiest rival.", specialFx: undefined, projectile: null } },
+  remi: { sprite: { special: "Hot Cocoa Cannon", desc: "Blasts a wave of hot cocoa with a giant whipped-cream marshmallow surfing on top, low across the yard. Extra whipped cream! Jump it!", specialFx: "projectile", projectile: PROJECTILES.cocoa },
+    legacy: { special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", specialFx: undefined, projectile: null } },
   mars: {
     breakdance: { special: "Fire Breakdance", desc: "Breaks into a fire breakdance: windmills, flares and a headspin across the yard, trailing flames, embers and rings of fire, then flaming kicks. Rivals get carried away in a burning, bouncing tumble. Jump it!", specialFx: "rush", rush: RUSHES.breakdance },
     thunder: { special: "Thunder Tail Tornado", desc: "Sprouts a zigzag lightning tail and spins across the yard in a crackling hurricane kick. ZAP!", specialFx: "rush", rush: RUSHES.thunder },
@@ -220,10 +243,10 @@ export const CHARACTERS = {
     projectile: PROJECTILES.laptop }),
   slavic: C("slavic", "Slavic", { title: "Easygoing Ace", special: "Hole-in-One Hurricane", desc: "Tees off with a golf club. FORE! The ball rolls across the yard, growing bigger and bigger until it is as big as a log, and bowls rivals over.", specialFx: "projectile", families: ["stasyuk"],
     projectile: PROJECTILES.golf }),
-  alla_s: C("alla_s", "Ally S", { title: "Coming Soon", special: "Ornament Orbit", desc: "A swarm of shiny ornaments orbits out and bonks everyone in reach.", specialFx: "present", families: ["stasyuk"] }),
-  harper: C("harper", "Harper", { title: "Firecracker Captain", special: "Roasted Chestnut Barrage", desc: "Lobs a fan of flaming chestnuts straight off an open fire. Hot hot hot!", families: ["stasyuk"] }),
-  nora: C("nora", "Nora", { title: "Snow-Day Strategist", special: "Snow Fort Snowball Storm", desc: "Builds a snow fort in one second flat and buries the other team in a snowball storm.", families: ["stasyuk"] }),
-  shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", special: "Naughty Coal Eclipse", desc: "The sky goes dark and a moon-sized lump of coal drops on the naughtiest rival.", families: ["stasyuk"] }),
+  alla_s: C("alla_s", "Ally S", { title: "Coming Soon", ...SPECIAL_VARIANTS.alla_s[SPECIAL_VARIANT.alla_s], families: ["stasyuk"] }),
+  harper: C("harper", "Harper", { title: "Firecracker Captain", ...SPECIAL_VARIANTS.harper[SPECIAL_VARIANT.harper], families: ["stasyuk"] }),
+  nora: C("nora", "Nora", { title: "Snow-Day Strategist", ...SPECIAL_VARIANTS.nora[SPECIAL_VARIANT.nora], families: ["stasyuk"] }),
+  shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", ...SPECIAL_VARIANTS.shiloh[SPECIAL_VARIANT.shiloh], families: ["stasyuk"] }),
 
   // Kibitskiy-only (existing Grandpa art lives here)
   faya: C("faya", "Faya", { title: "Coming Soon", special: "Vine Yank Boink", desc: "A leafy vine shoots across the yard, wraps a rival, reels them in for a silly BOINK on the head and sends them skidding back.", specialFx: "vine", families: ["kibitskiy"],
@@ -234,7 +257,7 @@ export const CHARACTERS = {
     rush: RUSHES.pan }),
   phoebe: C("phoebe", "Phoebe", { title: "Sprout Scout", special: "Twinkle Toes Cartwheel", desc: "Cartwheels across the yard like a little gymnast, sparkles falling off her, and sticks the landing for a perfect 10.", specialFx: "rush", families: ["kibitskiy"],
     rush: RUSHES.cartwheel }),
-  remi: C("remi", "Remi", { title: "Puddle Propeller", special: "Hot Cocoa Cannon", desc: "A giant mug blasts a stream of hot cocoa and rapid-fire marshmallows. Extra whipped cream.", families: ["kibitskiy"] }),
+  remi: C("remi", "Remi", { title: "Puddle Propeller", ...SPECIAL_VARIANTS.remi[SPECIAL_VARIANT.remi], families: ["kibitskiy"] }),
   grandpa: C("grandpa", "Grandpa", { title: "Bedrock Legend", special: "Special Delivery", desc: "Whistles in a car-hauler that backs up behind him, drops its ramp and sends one honking car rolling across the yard. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.delivery }),
   grandma_kb: C("grandma_kb", "Grandma", { title: "Kibitskiy Grandma", special: "Grandma's Power Chord", desc: "Sits down on a stool in a spotlight and strums a big worship chord: a rainbow sound wave rolls across the yard and makes rivals dance. Jump it!", specialFx: "projectile", families: ["kibitskiy"], projectile: PROJECTILES.chord }),
   bella: C("bella", "Bella", { title: "Garden Giggle", special: "Spiky Hug", specialFx: "projectile", projectile: PROJECTILES.hedgehog, desc: "Poofs into a chubby, funny hedgehog, curls into a spiky ball and rolls across the yard. Little spikes stick in the rival's bottom and they hop around. SPIKY HUG!", families: ["kibitskiy"] }),

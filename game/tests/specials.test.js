@@ -969,3 +969,33 @@ test("t195u: the five placeholder fighters hit 16; FIGHT! is small and high and 
   const tr = calls.find((x) => x[0] === "translate"), sc = calls.find((x) => x[0] === "scale");
   assert.equal(tr[2], 270); assert.ok(Math.abs(sc[1] * 139 - 90) < 1);
 });
+
+// t195u sprites: the five placeholder fighters throw Luna pixel strips (old code-drawn carriers kept as SPECIAL_VARIANTS.<id>.legacy);
+// Mars's flames/ring/slash, Grandma KB's notes, Em's cookies and the vine/mic-cord segments are pixel strips too; Yuriy's bubble has stepped corners
+test("t195u: placeholder fighters have sprite projectiles (16 dmg, low at 500 px/s, jumpable) with the legacy carrier as the inactive fallback", () => {
+  const want = { alla_s: "fx/allas_ornament", harper: "fx/harper_chestnut", nora: "fx/nora_snowball", shiloh: "fx/shiloh_coal", remi: "fx/remi_cocoa" };
+  for (const [id, sheet] of Object.entries(want)) {
+    assert.equal(SPECIAL_VARIANT[id], "sprite"); assert.equal(BY_ID[id].specialFx, "projectile"); assert.equal(BY_ID[id].projectile.sheet, sheet); assert.equal(BY_ID[id].projectile.dmg, 16);
+    assert.equal(SPECIAL_VARIANTS[id].legacy.projectile, null, `${id}: legacy carrier stays available`);
+    const { g, a, b } = duel(id, "abby", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1); let speed = 0, px = null;
+    for (let i = 0; i < 300; i++) { g.step(T); const e = g.ents.find((x) => x.kind === "projectile" && x.owner === a && x.t < x.life && !x.carry); if (e && px !== null && e.t > 0.3) speed = Math.max(speed, Math.abs(e.x - px) / T); px = e ? e.x : null; }
+    assert.ok(Math.abs(speed - 500) < 25, `${id}: travels at ~500 px/s (${speed | 0})`); assert.equal(100 - b.hp, 16, `${id}: 16 dmg`);
+    let jumped = false; const j = duel(id, "abby", [400, 1300]); j.a.meter = 100; j.g.attack("a", "sp", 1);
+    for (let i = 0; i < 400; i++) { if (!jumped && j.g.incomingSpecial(j.b) < 230) { jumped = true; j.g.jump("b"); } j.g.step(T); }
+    assert.ok(jumped); assert.equal(j.b.hp, 100, `${id}: a jumper is missed`);
+  }
+});
+test("t195u: the small FX are pixel strips registered with their fighters; Yuriy's bubble path is pixel-stepped", async () => {
+  const { FX_SPRITES, pixelRectPath } = await import("../src/game.js");
+  const dir = new URL("../public/img/duel/", import.meta.url), idx = JSON.parse(readFileSync(new URL("index.json", dir), "utf8"));
+  const owner = { flame: "mars", ring: "mars", slash: "mars", notes: "grandma_kb", cookies: "em", segs: "faya" };
+  for (const [k, stem] of Object.entries(FX_SPRITES)) {
+    const meta = JSON.parse(readFileSync(new URL(stem + ".json", dir), "utf8"));
+    assert.ok(meta.frames.length >= 2 && meta.bbox.length === meta.frames.length, stem); assert.ok(idx.fx[owner[k]].includes(stem), `${stem} preloads with ${owner[k]}`);
+  }
+  assert.ok(idx.fx.grandpa_st.includes(FX_SPRITES.segs));
+  const pts = []; const c = { moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]), closePath: () => {} };
+  pixelRectPath(c, 0, 0, 200, 80, 8); pts.push(pts[0]);
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i][0] === pts[i - 1][0] || pts[i][1] === pts[i - 1][1], "only horizontal / vertical steps");
+  assert.equal(pts.length - 1, 20, "two steps on each corner");
+});
