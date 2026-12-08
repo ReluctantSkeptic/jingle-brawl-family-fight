@@ -54,13 +54,13 @@ export const RUSHES = {
 // her, she boinks them on the top of the head (slapstick, squash + stars) and they skid back ~4 fighter widths. The one special that
 // PULLS instead of carrying through (t149u). dmg = total (the wrap tick + the boink).
 export const VINES = {
-  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3, grabPop: "MINE!", pop: "JUST ONE MORE!", popColor: "#4f9a2a",
+  grab: { sheet: "fx/faya_vine", dmg: 16, tick: 4, startup: 0.5, recover: 0.5, y: 52, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 10, castFrames: 3, grabPop: "MINE!", pop: null,   /* t195u: one callout (MINE!) */ popColor: "#4f9a2a",
     tail: 48, anchors: { 3: [95, -46], 4: [95, -76], 5: [31, -151], 6: [22, -111] } },   // FGDF-31: the stem runs from the vine tip in her hands (cell px from the pivot, per sp frame) to the head strip end
   // Grandpa St (FGDF-38): Faya's yank with a giant dynamic microphone thrown on its cord; the cable runs from his hand the whole time
   // (cord: black cable, no leaves; tail = the cable end of the strip in cell px; inHand: in the bonk and the skid the mic is the one drawn
   // in his own sp row, so the thrown one is hidden; sp row: 0-2 wind-up, 3 lash, 4 reel, 5-6 the bonk, 7 a crooner bow)
   mic: { sheet: "fx/grandpast_mic", dmg: 16, tick: 4, startup: 0.5, recover: 0.6, y: 60, half: 60, reelSpeed: 900, bonkAt: 0.24, fling: 432, flingSpeed: 1500, stun: 0.9, fps: 8, castFrames: 3,
-    cord: true, tail: 50, inHand: true, hand: [80, 74], grabPop: "CHECK 1-2!", pop: "ENCORE!", popColor: "#ffd23f", bits: ["#2b2b33", "#c9cdd6", "#ffd23f", "#ffffff"] },
+    cord: true, tail: 50, inHand: true, hand: [80, 74], grabPop: "CHECK 1-2!", pop: null,   /* t195u: one callout (CHECK 1-2!) */ popColor: "#ffd23f", bits: ["#2b2b33", "#c9cdd6", "#ffd23f", "#ffffff"] },
 };
 
 // Inna (FGDF-33): a yoga mat pushed along the floor UNROLLS toward the rival (the rolling front is the hit, the jump rule), carries them

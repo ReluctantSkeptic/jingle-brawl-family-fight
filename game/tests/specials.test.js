@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP, potPlant } from "../src/game.js";
+import { Game, GROUND, LEFT, RIGHT, SPECIAL_RULE, BEHIND_KINDS, RAIN_TOP, potPlant, SPECIAL_HIT, FIGHT_BANNER, KO_SLOWMO } from "../src/game.js";
 import { BY_ID, PROJECTILES, RUSHES, SPECIAL_VARIANT, SPECIAL_VARIANTS } from "../src/roster.js";
 // FGDF-55/56: Mars and Ares have new specials; the old ones stay as inactive fallbacks. Run a test body with the old variant switched in (and put back after).
 function withVariant(id, name, fn) {
@@ -288,12 +288,12 @@ function vineRun(xs, rival = "remi", each = () => {}, id = "faya") {
 }
 test("Faya's Vine Yank Boink: wraps the grounded rival, reels them in, boinks the head, they skid back ~4 fighter widths; 16 total", () => {
   assert.equal(BY_ID.faya.specialFx, "vine"); assert.equal(VN.dmg, 16);
-  const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300]);
+  let grabbed = false; const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300], "remi", (g) => { grabbed ||= g.pops.some((p) => p.text === VN.grabPop); });
   assert.equal(100 - b.hp, 16, "wrap tick + boink = 16");
   assert.deepEqual(hits.map((h) => h[0]), [VN.tick, VN.dmg - VN.tick], "a small tick, then the boink");
   assert.ok(minGap < 2 * 54 + 40, `reeled in to her (${minGap})`);
   assert.ok(Math.abs(b.x - bonkX - 4 * 108) < 20, `skids back ~4 fighter widths (${Math.round(b.x - bonkX)} px)`);
-  assert.ok(g.pops.some((p) => p.text === VN.pop)); assert.ok(b.squashT > 0 || b.stun > 0);
+  assert.equal(VN.pop, null, "t195u: MINE! is the only callout"); assert.ok(grabbed, VN.grabPop); assert.ok(b.squashT > 0 || b.stun > 0);
   assert.equal(a.vineE, null); assert.ok(g.recovering(a), "locked recovery after");
 });
 test("Faya's vine: the skid back is clamped at the wall", () => {
@@ -320,7 +320,7 @@ test("Grandpa's Mic Drop Boink: Faya's yank (same timings), the mic grabs, reels
   let grabbed = false; const { g, a, b, minGap, bonkX, hits } = vineRun([400, 1300], "remi", (g) => { grabbed ||= g.pops.some((p) => p.text === M.grabPop); }, "grandpa_st");
   assert.equal(100 - b.hp, 16); assert.deepEqual(hits.map((h) => h[0]), [M.tick, M.dmg - M.tick]);
   assert.ok(minGap < 2 * 54 + 40, `reeled in (${minGap})`); assert.ok(Math.abs(b.x - bonkX - 432) < 20, `skids back ~432 px (${Math.round(b.x - bonkX)})`);
-  assert.ok(g.pops.some((p) => p.text === M.pop)); assert.ok(grabbed, M.grabPop); assert.equal(a.vineE, null); assert.ok(g.recovering(a));
+  assert.equal(M.pop, null, "t195u: CHECK 1-2! is the only callout"); assert.ok(grabbed, M.grabPop); assert.equal(a.vineE, null); assert.ok(g.recovering(a));
 });
 test("Grandpa's mic: the skid stops at the wall; jump-only (a jumper is missed, the mic comes back on its cord)", () => {
   assert.equal(100 - vineRun([1300, 1700], "remi", () => {}, "grandpa_st").b.hp, 16);
@@ -696,10 +696,10 @@ test("FGDF-52: rolling specials reuse Inna's 360 flip on the carried rival (they
 // FGDF-41 (t160u): every fighter's special has a themed impact callout, one per hit, never a generic POW/BONK beside it.
 export const SPECIAL_CALLOUTS = {
   yuriy: "SUPER\nINTELLIGENCE\nACHIEVED!", inna: "NAMASTE!", ares: "BRICKSLIDE!", mars: "BREAK IT DOWN!",
-  grandpa_st: "ENCORE!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
+  grandpa_st: "CHECK 1-2!", grandma_st: "SERVED BORSCHT!", vasily: "НАПАРИЛСЯ!", ally_b: "SOLD!",
   esther: "PERSONAL BEST!", abby: "SPLAT!", gracy: "SPIKE!", esty: "FILLER UP!",
   roman: "FORCE QUIT!", slavic: "FORE!", alla_s: "JINGLE!", harper: "HOT HOT HOT!",
-  nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "JUST ONE MORE!", matt: "TIMBER!",
+  nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "MINE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
   grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "YEEHAW!", paul: "KA-BLAMMO!",
   liliya: "CARDIO!",
@@ -708,8 +708,6 @@ const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JIN
 // JINGLE! is Ally S's themed callout, so the generic list is only banned for everyone else.
 const EXTRA_OK = {
   ares: ["HSSSS..."],
-  grandpa_st: ["CHECK 1-2!"],
-  faya: ["MINE!"],
 };
 test("FGDF-41: every fighter's special shows its themed callout once, and no generic POW/BONK beside it", () => {
   for (const id of Object.keys(BY_ID)) {
@@ -955,4 +953,19 @@ test("FGDF-56 (t188u): Ares STANDS on top of the tower and rises with every laye
   assert.ok(wv, "the wave still comes"); assert.ok(a.hp >= 100 - 1, "he took no damage up there");
   const { g: g2, a: a2, b: b2 } = duel("ares", "remi", [600, 700]); a2.meter = 100; g2.attack("a", "sp", 1); for (let i = 0; i < 900; i++) g2.step(T);
   assert.equal(100 - b2.hp, 16, "a close rival is still carried and hit for 16"); assert.ok(Math.abs(a2.x - 600) < 2 && Math.round(a2.y) === GROUND, "he is back at his start");
+});
+
+// t195u quick fixes
+test("t195u: the five placeholder fighters hit 16; FIGHT! is small and high and short; K.O. is called once with a ~0.5 s slow-mo", () => {
+  for (const id of ["alla_s", "harper", "nora", "shiloh", "remi"]) assert.equal(SPECIAL_HIT[id], 16, id);
+  assert.ok(Math.abs(FIGHT_BANNER.y - 0.25) < 0.03 && Math.abs(FIGHT_BANNER.h - 90) <= 10 && Math.abs(FIGHT_BANNER.t - 0.35) < 0.06);
+  assert.ok(Math.abs(KO_SLOWMO - 0.5) < 0.1);
+  const { g, a, b } = duel("remi", "abby"); b.hp = 1; g.hurt(b, 10, 0, 0, 0.3, a, true);
+  assert.ok(b.ko); assert.equal(g.pops.filter((p) => p.text === "K.O.!").length, 0, "the result banner is the only K.O. call");
+  assert.ok(g.slowmo <= KO_SLOWMO + 1e-9);
+  // FIGHT! banner: drawn at 25% height, scaled to ~90 px, and only in the first ~0.35 s of the round
+  const calls = []; const c = new Proxy({}, { get: (o, k) => k in o ? o[k] : (k === "measureText" ? () => ({ width: 300 }) : (...x) => calls.push([k, ...x])), set: (o, k, v) => (o[k] = v, true) });
+  g.ctx = c; g.drawBanner("FIGHT!", 1, null, undefined, FIGHT_BANNER);
+  const tr = calls.find((x) => x[0] === "translate"), sc = calls.find((x) => x[0] === "scale");
+  assert.equal(tr[2], 270); assert.ok(Math.abs(sc[1] * 139 - 90) < 1);
 });

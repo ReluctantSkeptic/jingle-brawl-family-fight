@@ -44,8 +44,11 @@ export const SPECIAL_RULE = { speed: 500, clear: 90, holdMax: 2.5, pulse: 0.16, 
 // special's damage. A rival who jumps it before contact is still cleared.
 // Damage of the specials not rebuilt yet (they ride the rule as low carriers, see LEGACY); rebuilt ones use their roster config
 // dmg (laptop 16, log 16, venik 16, pan 16, syringe 16, thunder 16, cartwheel 16). Balance comes later (t139u).
-export const SPECIAL_HIT = { abby: 16, ares: 22, em: 20, esther: 18, esty: 14, gracy: 9, harper: 12,
-  mars: 16, nora: 12, phoebe: 15, remi: 12, shiloh: 24, present: 14 };
+// t195u: the FIGHT! call sits at ~25% of the screen height, ~90 px tall, for ~0.35 s (out of the way of the fighters)
+export const FIGHT_BANNER = { y: 0.25, h: 90, t: 0.35 };
+export const KO_SLOWMO = 0.5;   // t195u: K.O. slow motion (real seconds), was 0.95
+export const SPECIAL_HIT = { abby: 16, alla_s: 16, ares: 22, em: 20, esther: 18, esty: 14, gracy: 9, harper: 16,
+  mars: 16, nora: 16, phoebe: 15, remi: 16, shiloh: 16, present: 14 };   // t195u: the five placeholder fighters all hit 16
 // Legacy specials as rule carriers (their signature object rolling/sliding low along the floor) until each is rebuilt.
 // y: centre height above the floor; spin: rolls; half: contact half-width (default from r).
 const LEGACY = {
@@ -292,9 +295,8 @@ export class Game {
     if (target.hp <= 0) {
       target.ko = true; target.koT = 0; target.vy = -900; target.vx = Math.sign(kbx || 1) * 600; target.mode = null;
       if (src) src.kos++;
-      this.pops.push({ text: "K.O.!", x: target.x, y: target.y - 260, t: 0, color: "#ffd23f", big: true });
       this.shake = 20; this.whiteout = 0.22; this.sfx.ko();
-      if (!this.reduceStageMotion()) { this.slowmo = 0.95; this.koFocus = { x: target.x, y: target.y - 120 }; }
+      if (!this.reduceStageMotion()) { this.slowmo = KO_SLOWMO; this.koFocus = { x: target.x, y: target.y - 120 }; }
     }
     if (this.spCtx && target === this.spCtx.target) this.spCtx.dealt += dealt;
     return true;
@@ -1056,7 +1058,7 @@ export class Game {
             const top = { x: o.x, y: o.y - bodyExtent(fightAtlas(o.char)).h * 0.95 };
             this.hurt(o, v.dmg - v.tick, 0, 0, v.stun, f, true, { ...top, noPop: true });
             o.vx = 0; o.vy = 0; o.squashT = 0.4; this.shake = Math.max(this.shake, 8);
-            this.pops.push({ text: v.pop || "BOINK!", x: top.x, y: top.y - 70, t: 0, color: v.popColor || "#7ccf3f", big: true });
+            if (v.pop !== null) this.pops.push({ text: v.pop || "BOINK!", x: top.x, y: top.y - 70, t: 0, color: v.popColor || "#7ccf3f", big: true });
             for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.parts.push({ type: "flake", x: top.x, y: top.y - 10, vx: Math.cos(a) * 220, vy: Math.sin(a) * 120 - 60, nograv: true, t: 0, life: 0.9, r: rand(7, 10), rot: a, gold: true }); }
             leaves(top.x, top.y, 6);
             e.to = clamp(o.x + dir * v.fling, LEFT, RIGHT); e.x0 = o.x; e.phase = "fling"; e.pt = 0;
@@ -1634,7 +1636,7 @@ export class Game {
       else this.drawBanner("ROUND " + this.round, Math.max(0, ROUND_INTRO - this.introT - .8), "GET READY");
     }
     else if (this.phase === "over") this.drawResult();
-    else if (this.phase === "fight" && this.timer > (this.hooks.demo ? 12 : ROUND_TIME) - .55) this.drawBanner("FIGHT!", 1);
+    else if (this.phase === "fight" && this.timer > (this.hooks.demo ? 12 : ROUND_TIME) - FIGHT_BANNER.t) this.drawBanner("FIGHT!", 1, null, undefined, FIGHT_BANNER);   // t195u: short, small, high
   }
 
 
@@ -1820,7 +1822,7 @@ export class Game {
     o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.globalAlpha = 1; o.clearRect(0, 0, S, S);
     o.translate(S / 2, S - 24); drawFightFrame(o, at, row, idx, f.face);
     o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-atop"; o.fillStyle = BY_ID.grandma_st?.projectile?.burn?.color || "#e8203a"; o.fillRect(0, 0, S, S); o.globalCompositeOperation = "source-over";
-    c.save(); c.globalAlpha = 0.55 * Math.min(1, f.burnT / 0.3) * (0.85 + 0.15 * Math.sin(this.time * 30)); c.imageSmoothingEnabled = false; c.drawImage(cv, -S / 2, -(S - 24)); c.restore();
+    c.save(); c.globalAlpha = 0.35 * Math.min(1, f.burnT / 0.3) * (0.85 + 0.15 * Math.sin(this.time * 30)); c.imageSmoothingEnabled = false; c.drawImage(cv, -S / 2, -(S - 24)); c.restore();
   }
 
   // Abby's paint (FGDF-34): the fighter's own frame redrawn off-screen and covered in chunky paint blobs and drips (source-atop, so only
@@ -2207,9 +2209,10 @@ export class Game {
     c.restore();
   }
 
-  drawBanner(text, age, sub, color = "#ffcf33") {
+  drawBanner(text, age, sub, color = "#ffcf33", at = null) {
     const c = this.ctx;
-    c.save(); c.translate(W / 2, H * .40);
+    c.save(); c.translate(W / 2, H * (at?.y ?? .40));
+    if (at?.h) c.scale(at.h / 139, at.h / 139);   // the plate is 139 px tall at scale 1
     const k = this.reduceStageMotion() ? 1 : Math.min(1, .72 + age * 2);
     c.scale(k,k);
     c.font = "124px 'Luckiest Guy', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
