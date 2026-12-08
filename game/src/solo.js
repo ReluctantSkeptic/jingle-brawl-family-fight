@@ -1105,7 +1105,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   addEventListener('pagehide', (e) => { clearControls(); previous = undefined; acc = 0; if (!e.persisted) { alive = false; cancelAnimationFrame(raf); } });
 
   // Debug/test hook (read-only state, plus a fast-forward for automated checks).
-  window.__solo = { game, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats }, mode, players: seats.list.map((x) => ({ source: x.source, soft: !!x.soft, connected: x.connected, port: x.port, team: x.team })), lineup: lineup.map((l) => ({ ...l })), cpus: seats.cpus.map((c) => ({ ...c })), teams: [...seats.list, ...seats.cpus].map((x) => x.team), cursors: seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i) })) }; } };
+  window.__solo = { game, ais: () => ais, setStage(n) { stage = Math.max(0, Math.min(LADDER - 1, n | 0)); stats.wins = stage; }, get state() { return { screen: arc.dataset.screen, player: player?.id, ladder: ladder.map((c) => c.id), stage, stats: { ...stats }, mode, players: seats.list.map((x) => ({ source: x.source, soft: !!x.soft, connected: x.connected, port: x.port, team: x.team })), lineup: lineup.map((l) => ({ ...l })), cpus: seats.cpus.map((c) => ({ ...c })), teams: [...seats.list, ...seats.cpus].map((x) => x.team), cursors: seats.list.map((_, i) => ({ cursor: seatCursor(i), locked: seatLocked(i) })) }; } };
 
   // Two random rivals square off on the title card.
   const titlePool = shuffle(SOLO_ROSTER.filter((c) => c.art !== 'placeholder' && c.id !== 'ally_b'));

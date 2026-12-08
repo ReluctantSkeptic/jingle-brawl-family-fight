@@ -1949,14 +1949,14 @@ export class Game {
         const hx = an ? o.x + d * an[0] * sc : o.x + d * (V.hand?.[0] ?? 70), hy = an ? o.y + an[1] * sc : GROUND - (V.hand?.[1] ?? 92);
         const tx = e.x - d * (V.tail != null ? V.tail * sc : 34), ty = e.y, len = Math.abs(tx - hx), fwd = V.anchors ? len > 1 : (tx - hx) * d > 0;
         const seg = fxSheet(FX_SPRITES.segs);
-        if (seg && len > 4 && fwd) {   // t195u: chained pixel rope segments (vine: frames 0/1, mic cable: 2/3), horizontal unless the line is steep
-          const segW = V.cord ? 40 : 46, n = Math.max(1, Math.ceil(len / (segW * 0.82))), sag = V.cord ? Math.min(34, len * 0.06) : 0;
-          const yAt = (u, x) => hy + (ty - hy) * u + (V.cord ? Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4) : Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI));
-          const ang = Math.atan2(ty - hy, tx - hx), steep = Math.abs(Math.sin(ang)) > 0.3;
+        if (seg && len > 4 && fwd) {   // t195u: chained pixel rope segments (vine: frames 0/1, mic cable: 2/3), each laid from one path point to the next (overlapping, so the line never breaks)
+          const step = V.cord ? 26 : 30, thick = V.cord ? 10 : 26, n = Math.max(1, Math.ceil(len / step)), sag = V.cord ? Math.min(34, len * 0.06) : 0, pts = [];
+          for (let i = 0; i <= n; i++) { const u = i / n, x = hx + (tx - hx) * u; pts.push([x, hy + (ty - hy) * u + (V.cord ? Math.sin(u * Math.PI) * (sag + Math.sin(x / 50 + this.time * 7) * 4) : Math.sin(x / 38 + this.time * 9) * 7 * Math.sin(u * Math.PI))]); }
           for (let i = 0; i < n; i++) {
-            const u = (i + 0.5) / n, x = hx + (tx - hx) * u, y = yAt(u, x), fi = (V.cord ? 2 : 0) + ((i + (V.cord ? 0 : 1)) % 2);
-            c.save(); c.translate(Math.round(x / 2) * 2, Math.round(y / 2) * 2); if (steep) c.rotate(d > 0 ? ang : ang - Math.PI);
-            const b = seg.meta.bbox[fi], sc = segW / Math.max(1, b[2] - b[0]); drawFxFrame(c, seg, fi, d, sc); c.restore();
+            const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], fi = (V.cord ? 2 : 0) + ((i + (V.cord ? 0 : 1)) % 2), b = seg.meta.bbox[fi], bw = Math.max(1, b[2] - b[0]), bh = Math.max(1, b[3] - b[1]);
+            const dl = Math.hypot(x1 - x0, y1 - y0), ang = x1 >= x0 ? Math.atan2(y1 - y0, x1 - x0) : Math.atan2(y0 - y1, x0 - x1), q = Math.abs(ang) < 0.06;   // facing left: the mirrored piece turns by the reversed vector
+            c.save(); c.translate(Math.round((x0 + x1) / 4) * 2, Math.round((y0 + y1) / 4) * 2); if (!q) c.rotate(ang); c.scale((dl + 10) / bw, thick / bh);
+            drawFxFrame(c, seg, fi, x1 >= x0 ? 1 : -1, 1); c.restore();
           }
         } else if (V.cord && len > 4 && fwd) {   // Grandpa's mic cable: a black cord from his hand, sagging a little
           const n = Math.max(2, Math.round(len / 12)), sag = Math.min(34, len * 0.06), pts = [];
