@@ -401,5 +401,25 @@
   "portrait": "polish/forge/pipeline_chibi/kit/portraits/roman_ts_ref.png",
   "_refs": "Dec 5 tracksuit (FGDF-20): portrait = composite of the APPROVED Dec 5 chibi Roman idle (left, identity: face, hair, stubble, proportions) + his own photo panel 1 (right). Outfit comes from the facts (white tracksuit). Photo source: OneDrive/Desktop/portraits/Roman.png (= ImageGen handoff 06 Roman/01 identity-reference.jpg).",
   "sp_prop": "LAPTOP COMPUTER that unmistakably reads as a laptop, NOT a phone or tablet: wide landscape shape about as wide as his shoulders, a thin wide screen lid hinged open about 110 degrees above a flat silver-grey keyboard deck with visible rows of dark key squares and a small trackpad, a dark bezel around a blue screen, shown in three-quarter side view so BOTH the open lid and the keyboard deck are clearly visible"
+ },
+ "aura": {
+  "group": "toddler",
+  "who": "the newborn baby girl Aura (a few weeks old), a tiny chubby baby brawler, cute but fierce",
+  "facts": "a chubby newborn baby: fair skin, very rosy pink cheeks, short soft dark brown baby hair (a light fuzz with a small swirl on top), a BIG knotted Christmas-green bow headband on her head, a puffy WHITE cloth diaper (her only clothing) with a small green safety pin at the hip, a small Christmas-green pacifier in her mouth, dark eyes with a fierce little scowl, bare chubby arms, legs and bare feet",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/aura.png",
+  "poses": {
+   "ih": [
+    "GUARD",
+    "sleepy guard: eyelids drooping half closed, fists sinking a little lower (knees and feet unchanged)",
+    "dozing in guard: eyes peacefully CLOSED, head nodding forward a little, fists lowered to the chest",
+    "asleep standing: eyes peacefully closed, head drooped forward, fists low at the belly, a tiny content smile (feet unchanged)",
+    "SNAPS AWAKE: eyes wide open, head jerks up, fists shoot back up near the chin, fierce scowl",
+    "back in the fierce fighting guard, eyes open (almost the first pose)",
+    "hit: struck in the face, head and torso snap backward, eyes squeezed shut, the pacifier pops half out",
+    "hit: recoil at its furthest, leaning back, arms flung loose",
+    "hit: recovering, leaning back less",
+    "hit: almost back in guard"
+   ]
+  }
  }
 }

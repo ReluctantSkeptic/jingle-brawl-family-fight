@@ -65,6 +65,8 @@ SP_ROLL = [GUARD, "special: a PROP appears with a tiny sparkle, lying on the gro
            "special: release: arms and body fully extended forward to the right at waist height, hands open; the PROP has rolled away, draw NO prop in this pose",
            "special: follow-through: straightening up, arms still forward, EMPTY hands (no prop), weight on the front leg"]
 def spec(i, sh):
+    alt = PEOPLE.get(i, {}).get("poses", {}).get(sh) if i and sh != "sp" else None   # (t197u) per-fighter pose wording for a regular sheet, same grid ("GUARD" = the guard pose)
+    if alt: g_, r_, c_, base = SHEETS[sh]; assert len(alt) == len(base), (sh, len(alt)); return (g_, r_, c_, [GUARD if x == "GUARD" else x for x in alt])
     own = PEOPLE.get(i, {}).get("sp_poses") if i and sh == "sp" else None   # per-fighter 8-frame special row (people.json sp_poses; "GUARD" = the guard pose)
     if own: return ("8", 2, 4, [GUARD if x == "GUARD" else x for x in own])
     kind = PEOPLE.get(i, {}).get("sp_kind") if i and sh == "sp" else None

@@ -702,7 +702,7 @@ export const SPECIAL_CALLOUTS = {
   nora: "SNOWED IN!", shiloh: "LUMP OF COAL!", faya: "MINE!", matt: "TIMBER!",
   em: "FRESH BAKED!", phoebe: "PERFECT 10!", remi: "EXTRA WHIP!", grandpa: "ПОЕХАЛИ!",
   grandma_kb: "HALLELUJAH!", bella: "SPIKY HUG!", elizabeth: "YEEHAW!", paul: "KA-BLAMMO!",
-  liliya: "CARDIO!",
+  liliya: "CARDIO!", aura: "BLOWOUT!",
 };
 const GENERIC_POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
 // JINGLE! is Ally S's themed callout, so the generic list is only banned for everyone else.
@@ -998,4 +998,46 @@ test("t195u: the small FX are pixel strips registered with their fighters; Yuriy
   pixelRectPath(c, 0, 0, 200, 80, 8); pts.push(pts[0]);
   for (let i = 1; i < pts.length; i++) assert.ok(pts[i][0] === pts[i - 1][0] || pts[i][1] === pts[i - 1][1], "only horizontal / vertical steps");
   assert.equal(pts.length - 1, 20, "two steps on each corner");
+});
+
+// t197u: Aura (the newborn Stasyuk sister): Diaper Blowout. A loaded diaper rolls low at 500 px/s (jumpable), carries the rival to the
+// wall for 22 dmg with ONE "BLOWOUT!", a pixel stink cloud bursts, and the rival's left/right are reversed until the stink wears off
+// (a CPU victim stumbles about at random meanwhile); pixel stink lines show over their head.
+test("t197u: Aura's Diaper Blowout: 22 dmg, low at 500 px/s, carried to the wall, one BLOWOUT!, a stink cloud; a jumper is missed", () => {
+  const P = BY_ID.aura.projectile;
+  assert.equal(BY_ID.aura.specialFx, "projectile"); assert.equal(P, PROJECTILES.diaper); assert.equal(P.sheet, "fx/aura_diaper"); assert.equal(P.dmg, 22);
+  assert.ok(P.y - P.r * 0.5 < S.clear && P.stink.t >= 1.8 && P.stink.t <= 2.2, "low enough to jump, ~2 s of stink");
+  for (const xs of [[400, 1300], [700, 860]]) {   // far and close: always carried to the wall and hit for the full 22
+    const { g, a, b } = duel("aura", "abby", xs); a.meter = 100; g.attack("a", "sp", 1); let speed = 0, px = null, pops = [], cloud = false, far = 0;
+    for (let i = 0; i < 480; i++) { g.step(T); far = Math.max(far, b.x); for (const p of g.pops) if (!pops.includes(p)) pops.push(p); if (g.parts.some((p) => p.type === "stinkfx" && p.sheet === "fx/aura_stink")) cloud = true;
+      const e = g.ents.find((x) => x.kind === "projectile" && x.owner === a && x.t < x.life && !x.carry); if (e && px !== null && e.t > 0.3) speed = Math.max(speed, Math.abs(e.x - px) / T); px = e ? e.x : null; }
+    if (xs[0] === 400) assert.ok(Math.abs(speed - 500) < 25, `travels at ~500 px/s (${speed | 0})`);
+    assert.equal(100 - b.hp, 22, `22 dmg from ${xs}`); assert.ok(far > RIGHT - 160, `carried to the wall (${far | 0} of ${RIGHT})`);
+    assert.equal(pops.filter((p) => p.text === "BLOWOUT!").length, 1, "BLOWOUT! exactly once"); assert.ok(cloud, "the stink cloud bursts");
+  }
+  let jumped = false; const j = duel("aura", "abby", [400, 1300]); j.a.meter = 100; j.g.attack("a", "sp", 1);
+  for (let i = 0; i < 400; i++) { if (!jumped && j.g.incomingSpecial(j.b) < 230) { jumped = true; j.g.jump("b"); } j.g.step(T); }
+  assert.ok(jumped); assert.equal(j.b.hp, 100, "a jumper is missed (90 px clearance)"); assert.ok(!(j.b.stinkT > 0), "and is not stinky");
+});
+test("t197u: the stinky rival's left/right are reversed for ~2 s after the stun, then normal again; a CPU victim stumbles at random", async () => {
+  const { g, a, b } = duel("aura", "abby", [400, 1300]); a.meter = 100; g.attack("a", "sp", 1);
+  for (let i = 0; i < 480 && !(b.stinkT > 0); i++) g.step(T);
+  const P = BY_ID.aura.projectile; assert.ok(b.stinkT > P.stink.t, "stinky from the BLOWOUT on (the stun first, then the stink)");
+  while (b.stun > 0 || b.y < GROUND - 1) g.step(T);
+  assert.ok(b.stinkT > 1.5, `still ~2 s of stink once back on the feet (${b.stinkT.toFixed(2)})`);
+  g.setInput("b", { l: false, r: true }); assert.equal(b.input.l, true, "holding right walks left"); assert.equal(b.input.r, false);
+  const x0 = b.x; for (let i = 0; i < 12; i++) g.step(T); assert.ok(b.x < x0, "she moves left while holding right");
+  g.setInput("b", { l: true, r: false }); assert.equal(b.input.r, true, "holding left walks right");
+  const calls = []; const c = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...x) => calls.push(k), set: (o, k, v) => (o[k] = v, true) });
+  g.drawStinkLines(c, b, 100); assert.ok(calls.filter((k) => k === "fillRect").length >= 30, "pixel stink lines over the head");
+  for (let i = 0; i < 200 && b.stinkT > 0; i++) g.step(T);
+  assert.equal(b.stinkT, 0, "the stink wears off");
+  assert.equal(b.input.l, true, "the held stick (left) reads normally again without a new press"); assert.equal(b.input.r, false);
+  g.setInput("b", { l: false, r: true }); assert.equal(b.input.r, true); assert.equal(b.input.l, false);
+  // a CPU victim: random stumbling while stinky (several direction changes and no attacks), its normal brain after
+  const { makeCpu } = await import("../src/cpu.js");
+  const d = duel("abby", "aura", [700, 900]); let k = 0; const rng = () => ((k = (k * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const ai = makeCpu(d.g, "a", () => 4, rng); d.g.stink(d.a, 2); const dirs = new Set(); let atk = 0;
+  for (let i = 0; i < 100; i++) { ai.step(T); d.g.step(T); dirs.add(Math.sign(Number(d.a.input.r) - Number(d.a.input.l))); if (d.a.atk) atk++; }
+  assert.ok(dirs.size >= 2, "stumbles both ways"); assert.equal(atk, 0, "no attacks while stinky");
 });

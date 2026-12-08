@@ -103,6 +103,11 @@ export const PROJECTILES = {
     boom: ["#24222b", "#55525e", "#ff6a1f", "#ffcf33"], pop: "LUMP OF COAL!", popColor: "#ff6a1f" },
   cocoa: { sheet: "fx/remi_cocoa", dmg: 16, kb: 760, up: 620, stun: 0.8, startup: 0.5, recover: 0.6, spawnX: 90, y: 63, r: 50, fps: 8,
     boom: ["#6b3a1f", "#f6e6d0", "#ffffff"], pop: "EXTRA WHIP!", popColor: "#f6e6d0" },
+  // t197u (Aura, the newborn Stasyuk sister): Diaper Blowout. A loaded diaper rolls low at the shared 500 px/s (jump it) and carries the rival to the wall;
+  // 22 dmg (hella strong), BLOWOUT! once, a green pixel stink cloud (fx/aura_stink) bursts on contact and at the wall, and the rival is STINKY for
+  // stink.t s after the stun: left/right reversed (a CPU victim stumbles about at random), pixel stink lines over the head (game.js stink()).
+  diaper: { sheet: "fx/aura_diaper", dmg: 22, kb: 760, up: 620, stun: 0.6, startup: 0.5, recover: 0.6, spawnX: 90, y: 62, r: 50, fps: 8, roll: { turns: 1, hop: 24 },
+    boom: ["#8fdc2a", "#4f9a1c", "#f6efe2", "#c8a03a"], pop: "BLOWOUT!", popColor: "#9be22d", stink: { t: 2, cloud: "fx/aura_stink" } },
   // volleyball (Gracie, FGDF-32): spiked down from a small jump, slams the floor (squash + dust) and rolls like Matt's log; bounces away on the last hit
   volleyball: { sheet: "fx/gracy_volleyball", dmg: 16, kb: 900, up: 760, stun: 0.8, startup: 0.6, recover: 0.54, spawnX: 90, y: 40, r: 50, fps: 14, breakAway: true,
     slam: { h: 190, t: 0.16 }, roll: { turns: 2.5, hop: 42 }, boom: ["#ffffff", "#ffd23f", "#3a7bd5", "#ff5a4e"], pop: "SPIKE!", popColor: "#ff5a4e" },
@@ -247,6 +252,7 @@ export const CHARACTERS = {
   harper: C("harper", "Harper", { title: "Firecracker Captain", ...SPECIAL_VARIANTS.harper[SPECIAL_VARIANT.harper], families: ["stasyuk"] }),
   nora: C("nora", "Nora", { title: "Snow-Day Strategist", ...SPECIAL_VARIANTS.nora[SPECIAL_VARIANT.nora], families: ["stasyuk"] }),
   shiloh: C("shiloh", "Shiloh", { title: "Quiet Eclipse", ...SPECIAL_VARIANTS.shiloh[SPECIAL_VARIANT.shiloh], families: ["stasyuk"] }),
+  aura: C("aura", "Aura", { title: "Newborn Knockout", special: "Diaper Blowout", desc: "The newest Stasyuk dozes off mid-fight, then snaps awake and hurls a loaded diaper low across the yard. BLOWOUT! A green stink cloud bursts and the stinky rival's left and right get swapped for a couple of seconds. Jump it!", specialFx: "projectile", projectile: PROJECTILES.diaper, families: ["stasyuk"] }),
 
   // Kibitskiy-only (existing Grandpa art lives here)
   faya: C("faya", "Faya", { title: "Coming Soon", special: "Vine Yank Boink", desc: "A leafy vine shoots across the yard, wraps a rival, reels them in for a silly BOINK on the head and sends them skidding back.", specialFx: "vine", families: ["kibitskiy"],
@@ -268,7 +274,7 @@ export const CHARACTERS = {
 
 // Display order for each family party (do not alphabetize).
 export const FAMILY_ROSTERS = {
-  stasyuk: ["yuriy", "inna", "ares", "mars", "grandpa_st", "grandma_st", "vasily", "ally_b", "esther", "abby", "gracy", "esty", "roman", "slavic", "alla_s", "harper", "nora", "shiloh"],
+  stasyuk: ["yuriy", "inna", "ares", "mars", "grandpa_st", "grandma_st", "vasily", "ally_b", "esther", "abby", "gracy", "esty", "roman", "slavic", "alla_s", "harper", "nora", "shiloh", "aura"],
   kibitskiy: ["yuriy", "inna", "ares", "mars", "faya", "matt", "em", "phoebe", "remi", "grandpa", "grandma_kb", "bella", "elizabeth", "paul", "liliya"],
 };
 

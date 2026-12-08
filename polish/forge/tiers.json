@@ -2,7 +2,7 @@
   "_doc": "Relative standing height in percent of the tallest fighter (Roman = 100). Yuriy's ranking (t59u/t60u). 'guess' = not placed by Yuriy yet.",
   "reference": "roman",
   "tiers": [
-    {"pct": 66,  "group": "kid",   "ids": ["remi", "shiloh"]},
+    {"pct": 66,  "group": "kid",   "ids": ["remi", "shiloh", "aura"]},
     {"pct": 72,  "group": "kid",   "ids": ["nora"]},
     {"pct": 75,  "group": "kid",   "ids": ["harper", "mars", "elizabeth"]},
     {"pct": 79,  "group": "kid",   "ids": ["phoebe"]},

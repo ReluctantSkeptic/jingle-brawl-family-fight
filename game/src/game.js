@@ -168,22 +168,28 @@ export class Game {
 
   releaseInput(pid) {
     const f = this.get(pid);
-    if (f) { f.input = { l: false, r: false }; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
+    if (f) { f.input = { l: false, r: false }; f.rawInput = { l: false, r: false }; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
   }
 
   setInput(pid, k) {
     const f = this.get(pid); if (!f) return;
     const was = axis(f.input);
-    f.input = { l: !!k.l, r: !!k.r };
+    f.rawInput = { l: !!k.l, r: !!k.r };
+    f.input = this.stinkInput(f);
     if (axis(f.input) && axis(f.input) !== was) this.acted(f);
     // The phone can deliver turn and attack between two host simulation ticks.
     // Record the requested facing immediately, but never turn an ongoing action.
-    const dir = k.aim === -1 || k.aim === 1 ? k.aim : axis(f.input);
+    const dir = k.aim === -1 || k.aim === 1 ? (f.stinkT > 0 ? -k.aim : k.aim) : axis(f.input);
     if (dir && this.phase === "fight" && !f.cast && !this.recovering(f) && !f.atk && !f.mode && !f.ko && f.stun <= 0) {
       this.aim(f, dir);
       f.spPoseT = 0;
     }
   }
+
+  // t197u: Aura's Diaper Blowout leaves the rival STINKY for STINK_T s: their left/right are reversed (the raw stick is kept in
+  // f.rawInput, f.input is what the fight reads). stink(o, t) starts it, the physics tick re-reads the stick when it runs out.
+  stinkInput(f) { const k = f.rawInput || f.input || { l: false, r: false }; return f.stinkT > 0 ? { l: !!k.r, r: !!k.l } : { l: !!k.l, r: !!k.r }; }
+  stink(o, t) { if (!o || o.ko) return; if (!(o.stinkT > 0)) o.rawInput = { ...(o.rawInput || o.input) }; o.stinkT = Math.max(o.stinkT || 0, t); o.input = this.stinkInput(o); }
 
   // Draw order: whoever moved, jumped, attacked or landed a hit most recently draws on top.
   acted(f) { f.actT = ++this.actSeq; }
@@ -524,11 +530,13 @@ export class Game {
         if (p.grow) { const k = Math.min(1, p.grow.from + (1 - p.grow.from) * e.t / p.grow.t); e.k = k; e.y = GROUND - p.y * k; e.r = p.r * k; e.half = p.r * k * 0.7 + 48; }   // Slavic: the golf ball grows to log size as it rolls
         if (p.paint && e.carry) { const o = e.carry.o; o.paintT = Math.max(o.paintT || 0, p.paint.t); if (Math.random() < 0.3) splat(o, 2); }   // Abby: dripping all through the carry
       },
-      onCatch: (e, o) => { ch?.catch(e, o); if (p.cork?.bullet) this.bulletPunch(e, o, p, dir); if (p.roll) this.startRoll(o, dir, p.roll.turns, p.roll.hop); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
+      onCatch: (e, o) => { if (p.stink) this.stinkCloud(o, p, 0.8);   // t197u: the diaper bursts on contact
+        ch?.catch(e, o); if (p.cork?.bullet) this.bulletPunch(e, o, p, dir); if (p.roll) this.startRoll(o, dir, p.roll.turns, p.roll.hop); if (p.spiky) { o.spikeT = p.spiky.t; o.spikeAge = 0; } if (p.explode) this.pops.push({ text: "HSSSS...", x: clamp(o.x, LEFT + 160, RIGHT - 160), y: o.y - 280, t: 0, color: "#ff8a1f", small: true }); if (p.paint) { o.paintT = p.paint.t; splat(o, 10); this.pops.push({ text: p.hitPop || "SPLAT!", x: o.x, y: o.y - 300, t: 0, color: p.popColor || "#fb34ad", big: true }); } },
       onHit: (e, o) => {
         ch?.hit(e, o);
         if (p.roll && o) { this.advanceRoll(o, 1, 0); o.rollHeld = false; }   // FGDF-52: snap the flip so they land upright
         if (p.spiky && o) o.spikeT = p.spiky.t + 0.7;   // the knockdown tumble first, then a full second of hopping with the spikes in
+        if (p.stink && o) { this.stinkCloud(o, p, 1.1); this.stink(o, p.stink.t + p.stun); this.shake = Math.max(this.shake, 9); }   // t197u: the BLOWOUT at the wall: big cloud, reversed controls (the stun first, then ~2 s of stumbling)
 
         if (p.explode) {   // Ares's block buddy: KA-BOOM at the wall
           for (let k = 0; k < 2; k++) this.boom(e.x + rand(-20, 20), e.y - 30 - k * 40, p.boom);
@@ -1419,6 +1427,7 @@ export class Game {
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.burn) this.burnStep(f, dt);
+      if (f.stinkT > 0) { f.stinkT = Math.max(0, f.stinkT - dt); if (f.ko) f.stinkT = 0; if (!(f.stinkT > 0)) f.input = this.stinkInput(f); }   // t197u: the stink wears off: the stick reads normally again
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
       if (f.guard && (f.ko || f.atk || f.mode || f.cast || f.stun > 0 || f.y < GROUND - 1 || axis(f.input))) f.guard = false;
       f.guardFlash = Math.max(0, (f.guardFlash || 0) - dt);
@@ -1809,6 +1818,10 @@ export class Game {
       c.save(); c.lineCap = "round"; for (let i = 0; i < 2; i++) { const a = ph * 1.4 + i * Math.PI, sx = Math.cos(a) * 30, sy = Math.sin(a) * 14 - 12; c.strokeStyle = "#1d1a26"; c.lineWidth = 15; c.beginPath(); c.moveTo(0, -48); c.lineTo(sx, sy); c.stroke(); c.strokeStyle = "#47589e"; c.lineWidth = 9; c.beginPath(); c.moveTo(0, -48); c.lineTo(sx, sy); c.stroke(); c.fillStyle = "#fff"; c.strokeStyle = "#1d1a26"; c.lineWidth = 3; c.beginPath(); c.ellipse(sx + sd * 6, sy + 3, 13, 7, 0, 0, 7); c.fill(); c.stroke(); } c.restore();
       c.translate(-sd * 6 + Math.sin(ph) * 5, -Math.abs(Math.sin(ph * 0.5)) * 12); c.translate(0, -h / 2); c.rotate(-sd * 0.22 + Math.sin(ph) * 0.05); c.translate(0, h / 2);
     }
+    if (f.stinkT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT && !(f.spikeT > 0) && f.stun <= 0) {   // t197u: stinky: a woozy, nose-wrinkling sway (code only)
+      const ph = this.time * 9, h = bodyExtent(at).h;
+      c.translate(Math.sin(ph) * 5, 0); c.translate(0, -h * 0.1); c.rotate(Math.sin(ph) * 0.09 - (f.face || 1) * 0.06); c.translate(0, h * 0.1);
+    }
     if (f.spikeT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.flipT) {   // FGDF-48: spikes in the bottom: OW! a code-only hop with a wobble (about a second)
       const ph = this.time * 17, h = bodyExtent(at).h;
       c.translate(Math.sin(ph * 0.5) * 7, -Math.abs(Math.sin(ph)) * 38); c.translate(0, -h / 2); c.rotate(Math.sin(ph) * 0.13); c.translate(0, h / 2);
@@ -1826,6 +1839,7 @@ export class Game {
     if (f.burnT > 0) this.drawBurn(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
+    if (f.stinkT > 0 && !f.ko) this.drawStinkLines(c, f, bodyExtent(at).h);
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
@@ -2047,10 +2061,39 @@ export class Game {
     }
   }
 
+  // t197u: Aura's green pixel stink cloud (fx/aura_stink, 6 frames) bursts at the rival's feet; see-through so the fight stays readable
+  stinkCloud(o, p, s = 1) {
+    this.parts.push({ type: "stinkfx", sheet: p.stink.cloud, x: o.x + rand(-10, 10), y: GROUND, s, t: 0, life: 0.6 });
+    for (let i = 0; i < 6; i++) this.parts.push({ type: "crumb", x: o.x + rand(-40, 40), y: o.y - rand(40, 160), vx: rand(-320, 320), vy: rand(-480, -80), t: 0, life: rand(0.35, 0.6), r: rand(5, 9), c: p.boom[i % p.boom.length] });
+  }
+  drawStinkFx(c, p, k) {
+    const sh = fxSheet(p.sheet); if (!sh) { fx.smokePuff(c, p.x, p.y - 80, 70 + k * 70, (1 - k) * 0.7); return; }
+    const n = sh.meta.frames.length, fi = Math.min(n - 1, Math.floor(k * n)), at = fightAtlas("aura"), sc = (at ? fighterScale(at) : FIGHT_SCALE) * p.s;
+    c.save(); c.globalAlpha = 0.82; c.translate(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2); drawFxFrame(c, sh, fi, 1, sc); c.restore();
+  }
+  // t197u: stinky = three wavy pixel stink lines rising over the head (2x grid, dark outline), until the reversed controls wear off
+  drawStinkLines(c, f, h) {
+    const P = 6, x0 = Math.round(f.x / 2) * 2, y0 = Math.round((f.y - h - 18) / 2) * 2, fade = Math.min(1, f.stinkT / 0.3);
+    c.save(); c.globalAlpha = fade;
+    for (let i = 0; i < 3; i++) {
+      const bx = x0 + (i - 1) * 22, ph = this.time * 7 + i * 2.1;
+      for (let j = 0; j < 7; j++) {
+        const x = bx + Math.round(Math.sin(ph - j * 0.9) * 1.4) * P - P / 2, y = y0 - j * P - (i === 1 ? 10 : 0);
+        c.fillStyle = "#1d3a0c"; c.fillRect(x - 2, y - 2, P + 4, P + 4);
+      }
+      for (let j = 0; j < 7; j++) {
+        const x = bx + Math.round(Math.sin(ph - j * 0.9) * 1.4) * P - P / 2, y = y0 - j * P - (i === 1 ? 10 : 0);
+        c.fillStyle = j > 4 ? "#d9ff8a" : "#8fdc2a"; c.fillRect(x, y, P, P);
+      }
+    }
+    c.restore();
+  }
+
   drawParts() {
     const c = this.ctx;
     for (const p of this.parts) {
       const k = p.t / p.life;
+      if (p.type === "stinkfx") { this.drawStinkFx(c, p, k); continue; }
       if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover);
       else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s);
       else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24);

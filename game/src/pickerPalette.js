@@ -24,6 +24,12 @@ export const PICKER_PALETTE = {
     "ink": "#fff5dc",
     "shade": "#2b4979"
   },
+  "aura": {
+    "accent": "#b6f07a",
+    "bg": "#1f5a2e",
+    "ink": "#fff5dc",
+    "shade": "#163f21"
+  },
   "bella": {
     "accent": "#e2ccff",
     "bg": "#5d3c96",

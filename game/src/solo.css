@@ -59,7 +59,8 @@
 .sel-timer.is-low b { color: #ff5a6a; }
 .sel-timer b.is-tick { animation: arc-tick .3s cubic-bezier(.3,1.8,.5,1); display: inline-block; }
 @keyframes arc-tick { 0% { transform: scale(1.5); } }
-.sel-grid { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(10, 48px); gap: 2px; z-index: 10; padding: 4px;
+/* t197u: 30 fighters + random = 31 tiles: 11 columns (3 rows) landscape, 7 columns (5 rows) portrait */
+.sel-grid { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(11, 48px); gap: 2px; z-index: 10; padding: 4px;
   background: rgba(8,4,26,.7); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px #6a5cc8, 0 0 0 4px var(--ink); }
 .sel-tile { --t1: #ff5a6a; --t2: #b01c2a; --t3: #5a0618; position: relative; width: 48px; height: 54px; padding: 0; border: 0; cursor: pointer; overflow: visible;
   background: linear-gradient(var(--t1) 0 1px, var(--t2) 1px 45%, var(--t3) 45%); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -273,9 +274,9 @@
 
 .arc[data-orient="port"] .sel-head h2 { top: 54px; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; }
 .arc[data-orient="port"] .sel-timer { top: 6px; }
-.arc[data-orient="port"] .sel-grid { top: 444px; grid-template-columns: repeat(6, 78px); gap: 4px; }
-.arc[data-orient="port"] .sel-tile { width: 78px; height: 78px; }
-.arc[data-orient="port"] .sel-random span { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 68px; line-height: 1; line-height: 78px; }
+.arc[data-orient="port"] .sel-grid { top: 444px; grid-template-columns: repeat(7, 66px); gap: 4px; }
+.arc[data-orient="port"] .sel-tile { width: 66px; height: 66px; }
+.arc[data-orient="port"] .sel-random span { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 58px; line-height: 1; line-height: 66px; }
 .arc[data-orient="port"] .sel-p { top: 96px; bottom: auto; width: 270px; height: 330px; }
 .arc[data-orient="port"] .sel-big { bottom: 60px; transform: scale(.72); }
 .arc[data-orient="port"] .sel-p1 .sel-big { left: -60px; transform-origin: 30% 100%; }

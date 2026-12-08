@@ -5,6 +5,7 @@
   "alla_s",
   "ally_b",
   "ares",
+  "aura",
   "bella",
   "elizabeth",
   "em",
@@ -41,6 +42,7 @@
    "alla_s": 92,
    "ally_b": 90,
    "ares": 83,
+   "aura": 66,
    "bella": 83,
    "elizabeth": 75,
    "em": 87,
@@ -72,6 +74,7 @@
    "alla_s": 92,
    "ally_b": 90.0,
    "ares": 81.25,
+   "aura": 60.0,
    "bella": 81.25,
    "elizabeth": 71.25,
    "em": 86.25,
@@ -103,6 +106,7 @@
    "alla_s": 174.6,
    "ally_b": 171.2,
    "ares": 153.4,
+   "aura": 112.3,
    "bella": 153.4,
    "elizabeth": 134.5,
    "em": 163.4,
@@ -134,6 +138,7 @@
    "alla_s": 1.1118,
    "ally_b": 1.1118,
    "ares": 1.1118,
+   "aura": 1.1118,
    "bella": 1.1118,
    "elizabeth": 1.1118,
    "em": 1.1118,
@@ -166,6 +171,7 @@
    "alla_s",
    "ally_b",
    "ares",
+   "aura",
    "bella",
    "elizabeth",
    "em",
@@ -197,6 +203,7 @@
    "alla_s": 1.0475,
    "ally_b": 1.0186,
    "ares": 0.9195,
+   "aura": 0.6832,
    "bella": 0.9195,
    "elizabeth": 0.8063,
    "em": 0.982,
@@ -228,6 +235,7 @@
    "alla_s": 92,
    "ally_b": 90.0,
    "ares": 81.25,
+   "aura": 60.0,
    "bella": 81.25,
    "elizabeth": 71.25,
    "em": 86.25,
@@ -661,6 +669,20 @@
     "hk": 109,
     "sp": 127
    }
+  },
+  "aura": {
+   "lp": 2.6,
+   "hp": 2.59,
+   "lk": 2.714,
+   "hk": 2.689,
+   "sp": 5.308,
+   "_old": {
+    "lp": 91,
+    "hp": 101,
+    "lk": 95,
+    "hk": 121,
+    "sp": 69
+   }
   }
  },
  "body": {
@@ -683,6 +705,11 @@
    32,
    22,
    137
+  ],
+  "aura": [
+   22,
+   18,
+   101
   ],
   "bella": [
    32,
@@ -815,6 +842,7 @@
   "alla_s",
   "ally_b",
   "ares",
+  "aura",
   "bella",
   "elizabeth",
   "em",
@@ -918,6 +946,10 @@
   ],
   "em": [
    "fx/em_cookies"
+  ],
+  "aura": [
+   "fx/aura_diaper",
+   "fx/aura_stink"
   ]
  }
 }

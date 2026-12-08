@@ -4,6 +4,7 @@
 //   retreat backs off and JUMPS AWAY when the rival gets close
 //   camp    hangs back near the far wall and throws the special from range
 //   block   stands its ground and guards the rival's punches and kicks, then counter-pokes
+// Stinky (t197u, Aura's Diaper Blowout): for the stink's ~2 s it stumbles about at random instead.
 // Every level uses its special sometimes (stage 1 too) and jumps incoming specials sometimes (the jump rule).
 // Higher levels lean on rush, react faster, chain more and dodge more. Stage 1 stays slow and beatable for kids.
 // Pure logic over the Game API (get, nearestEnemy, setInput, releaseInput, aim, attack, jump, guard, incomingSpecial) so it runs in node tests.
@@ -64,6 +65,12 @@ export function makeCpu(game, pid, level = () => 0, rng = Math.random) {
       else this.dodgeRolled = false;
       if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack(pid, this.chain); this.chain = null; }
       if (cpu.atk || cpu.stun > 0 || cpu.mode || cpu.cast) { if (cpu.stun > 0) game.releaseInput(pid); return; }
+      // t197u: stinky (Aura's Diaper Blowout): no plan for the stink's ~2 s, it stumbles about at random (its stick is reversed too)
+      if (cpu.stinkT > 0) {
+        game.guard?.(pid, false); this.chain = null; this.stumbleT = (this.stumbleT || 0) - dt;
+        if (this.stumbleT <= 0) { this.stumbleT = 0.18 + rng() * 0.3; const r = rng(); game.setInput(pid, { l: r < 0.42, r: r > 0.58 }); if (rng() < 0.18 && cpu.y >= GROUND - 1) game.jump(pid); }
+        return;
+      }
       // the rival just started a punch or kick: the reaction clock starts
       if (p.atk && p.atk !== this.seenAtk) { this.seenAtk = p.atk; this.reactT = L.react * (0.8 + rng() * 0.4); }
       if (!p.atk) this.seenAtk = null;
