@@ -196,9 +196,10 @@
 .pad-b b { position: absolute; left: 0; right: 0; top: 50%; margin-top: -9px; text-align: center; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; font-weight: normal; color: #fff; pointer-events: none;
   text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); white-space: nowrap; }
 .pad-b.pressed b { margin-top: -4px; }
-.pad-l b, .pad-r b, .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
-.pad-l.pressed b, .pad-r.pressed b, .pad-j.pressed b { margin-top: -9px; }
-.pad-l { left: 12px; bottom: 12px; } .pad-r { left: 90px; bottom: 12px; } .pad-j { left: 51px; bottom: 84px; }
+.pad-l b, .pad-r b, .pad-j b, .pad-d b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
+.pad-l.pressed b, .pad-r.pressed b, .pad-j.pressed b, .pad-d.pressed b { margin-top: -9px; }
+/* t215u: the move buttons are a d-pad cross (jump on top, crouch below) */
+.pad-l { left: 4px; bottom: 50px; } .pad-r { left: 144px; bottom: 50px; } .pad-j { left: 74px; bottom: 96px; } .pad-d { left: 74px; bottom: 4px; }
 .pad-lp { right: 90px; bottom: 84px; } .pad-hp { right: 12px; bottom: 90px; } .pad-lk { right: 90px; bottom: 9px; } .pad-hk { right: 12px; bottom: 15px; }
 .pad-sp { --b: 78px; right: 168px; bottom: 45px; }
 .pad-sp:disabled { filter: grayscale(.85) brightness(.75); cursor: default; }
@@ -323,13 +324,13 @@
 .pad-grill:first-of-type { left: 27px; } .pad-grill:last-of-type { right: 27px; }
 /* Portrait: the large button sheet at its native 112px cell (no resampling). */
 .arc[data-orient="port"] .pad-b { --b: 112px; background-image: url(/img/ui/px/pad_buttons_lg.png); }
-.arc[data-orient="port"] .pad-l { left: 21px; bottom: 81px; } .arc[data-orient="port"] .pad-r { left: 147px; bottom: 81px; } .arc[data-orient="port"] .pad-j { left: 84px; bottom: 207px; }
+.arc[data-orient="port"] .pad-l { left: 21px; bottom: 135px; } .arc[data-orient="port"] .pad-r { left: 147px; bottom: 135px; } .arc[data-orient="port"] .pad-j { left: 84px; bottom: 249px; } .arc[data-orient="port"] .pad-d { left: 84px; bottom: 21px; }
 .arc[data-orient="port"] .pad-lp { right: 138px; bottom: 207px; } .arc[data-orient="port"] .pad-hp { right: 18px; bottom: 219px; }
 .arc[data-orient="port"] .pad-lk { right: 138px; bottom: 81px; } .arc[data-orient="port"] .pad-hk { right: 18px; bottom: 93px; }
 .arc[data-orient="port"] .pad-sp { --b: 112px; right: 78px; bottom: 339px; }
 .arc[data-orient="port"] .pad-b b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -17px; }
 .arc[data-orient="port"] .pad-b.pressed b { margin-top: -12px; }
-.arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
+.arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b, .arc[data-orient="port"] .pad-d b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
 .arc[data-orient="port"] .pad-sp b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
 
 .arc[data-orient="port"] .cont-spr { left: 50%; margin-left: -192px; bottom: 225px; }

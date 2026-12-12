@@ -127,8 +127,9 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 .status { text-align: center; font-family: var(--display); font-size: 20px; margin: 8px 0; color: var(--gold); min-height: 24px; letter-spacing: .5px; }
 .start { align-self: center; margin-bottom: 8px; }
 .controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "sp sp" "gap gap" "dpad atk"; gap: 12px; }
-.dpad { grid-area: dpad; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "up up" "l r"; gap: 10px; }
-.dpad .up { grid-area: up; } .dpad .left { grid-area: l; } .dpad .right { grid-area: r; }
+.dpad { grid-area: dpad; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-areas: "l up r" "l dn r"; gap: 10px; }   /* t215u: jump over crouch in the middle */
+.dpad .up { grid-area: up; } .dpad .left { grid-area: l; height: auto; } .dpad .right { grid-area: r; height: auto; } .dpad .down { grid-area: dn; }
+.dpad .down .pixel-icon { transform: scaleY(-1); }
 .atk { grid-area: atk; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .special { grid-area: sp; }
 .k, .a, .special { border: 0; color: #fff; border-radius: 22px; touch-action: none; -webkit-tap-highlight-color: transparent; }

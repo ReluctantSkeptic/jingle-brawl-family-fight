@@ -1,5 +1,5 @@
 // Host-side fight simulation + rendering (simple Street Fighter-style team brawl).
-import { BY_ID, TEAMS, MOVES } from "./roster.js";
+import { BY_ID, TEAMS, MOVES, AIR_MOVE, CROUCH_MOVE, ROW_FALLBACK } from "./roster.js";
 import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
@@ -97,7 +97,11 @@ function jumpCel(f) {
 // equal-or-stronger normal with generous timing (Jab -> Kick -> Big Kick). Combo
 // damage scales down and a string ends after COMBO_CAP normal hits, so mashing
 // is fun but never an infinite. Specials keep their authored damage.
-export const CHAIN = { lp: ["lp", "lk", "hp", "hk"], lk: ["lk", "hp", "hk"], hp: ["hk"], hk: [] };
+export const CHAIN = { lp: ["lp", "lk", "hp", "hk"], lk: ["lk", "hp", "hk"], hp: ["hk"], hk: [], clk: ["lp", "hp"], cup: [], jp: [], jk: [] };   // clk -> a held-down punch = the uppercut
+// t215u crouch (hold down): grounded only, no walking; the hurtbox drops from 230 to CROUCH_HURT, so tall punches and kicks and
+// high jump-ins pass over. Specials still use the full body (bodyHit): only a jump dodges them (the jump rule).
+export const CROUCH_HURT = 115;
+export const HURT_H = 230;
 export const COMBO_CAP = 5;
 export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
 export const HIT_STOP = { light: 0.05, heavy: 0.085, finish: 0.13 };
@@ -168,13 +172,13 @@ export class Game {
 
   releaseInput(pid) {
     const f = this.get(pid);
-    if (f) { f.input = { l: false, r: false }; f.rawInput = { l: false, r: false }; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
+    if (f) { f.input = { l: false, r: false, d: false }; f.rawInput = { l: false, r: false, d: false }; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
   }
 
   setInput(pid, k) {
     const f = this.get(pid); if (!f) return;
     const was = axis(f.input);
-    f.rawInput = { l: !!k.l, r: !!k.r };
+    f.rawInput = { l: !!k.l, r: !!k.r, d: !!k.d };
     f.input = this.stinkInput(f);
     if (axis(f.input) && axis(f.input) !== was) this.acted(f);
     // The phone can deliver turn and attack between two host simulation ticks.
@@ -188,7 +192,7 @@ export class Game {
 
   // t197u: Aura's Diaper Blowout leaves the rival STINKY for STINK_T s: their left/right are reversed (the raw stick is kept in
   // f.rawInput, f.input is what the fight reads). stink(o, t) starts it, the physics tick re-reads the stick when it runs out.
-  stinkInput(f) { const k = f.rawInput || f.input || { l: false, r: false }; return f.stinkT > 0 ? { l: !!k.r, r: !!k.l } : { l: !!k.l, r: !!k.r }; }
+  stinkInput(f) { const k = f.rawInput || f.input || { l: false, r: false }; return f.stinkT > 0 ? { l: !!k.r, r: !!k.l, d: !!k.d } : { l: !!k.l, r: !!k.r, d: !!k.d }; }
   stink(o, t) { if (!o || o.ko) return; if (!(o.stinkT > 0)) o.rawInput = { ...(o.rawInput || o.input) }; o.stinkT = Math.max(o.stinkT || 0, t); o.input = this.stinkInput(o); }
 
   // Draw order: whoever moved, jumped, attacked or landed a hit most recently draws on top.
@@ -214,7 +218,7 @@ export class Game {
   }
   // A guarded punch or kick from the front: 1 chip, no stun, a small push back. Specials are never blocked (the jump rule).
   blocked(o, f, m, at) {
-    if (!o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;
+    if (m.low || !o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;   // t215u: the low kick goes under a standing guard
     o.hp = Math.max(1, o.hp - 1); o.vx = f.face * (m.heavy ? 520 : 380); o.guardFlash = 0.18;
     f.hitStopUntil = Math.max(f.hitStopUntil, this.time + 0.05); this.sfx.hit?.(false, 1);
     this.pops.push({ text: "BLOCK!", x: at.x, y: at.y - 40, t: 0, color: "#9fe3ff", small: true });
@@ -259,6 +263,8 @@ export class Game {
     if (dir) this.aim(f, dir);
     this.acted(f);
     if (move === "sp") { this.special(f); return; }
+    move = this.moveFor(f, move);
+    if (!move) return;
     const m = MOVES[move];
     f.spPoseT = 0;
     // If a missing/slow sheet arrives during this move, switch only after recovery:
@@ -267,6 +273,16 @@ export class Game {
     f.chainN = chained ? f.chainN + 1 : 1; f.chainBuffer = null; f.chainQueue = null;
     this.sfx.whoosh();
   }
+
+  // t215u: a button press in the air is the jump punch / jump kick (one per jump), from a crouch the uppercut / low kick
+  moveFor(f, move) {
+    if (f.y < GROUND - 1) { if (!AIR_MOVE[move] && !MOVES[move]?.air) return move; if (f.airAtk) return null; f.airAtk = true; return AIR_MOVE[move] || move; }
+    if (this.crouching(f) || (f.input?.d && !f.atk && !f.dummy)) return CROUCH_MOVE[move] || move;
+    return move;
+  }
+  crouching(f) { return !!f.crouch && f.y >= GROUND - 1; }
+  // the top of the (size-blind) hurtbox above the feet: crouched (also during the low kick) it is CROUCH_HURT, otherwise HURT_H
+  hurtTop(o) { return this.crouching(o) && (!o.atk || o.atk.m.low) ? CROUCH_HURT : HURT_H; }
 
   enemies(f) { return this.fighters.filter((o) => o.team !== f.team && !o.ko); }
   nearestEnemy(f) {
@@ -353,11 +369,12 @@ export class Game {
 
   strikeTip(f, attack) {
     const atlas = attack.atlas; if (!atlas) return null;
-    const meta = atlas.meta, row = facingRows(atlas, f.face)[attack.move], strike = meta.strike[attack.move];
+    const rows = facingRows(atlas, f.face), name = rows[attack.move] ? attack.move : ROW_FALLBACK[attack.move] || attack.move;
+    const meta = atlas.meta, row = rows[name], strike = meta.strike[name];
     if (!row || !strike) return null;
     const tip = row.frames[attackFrame(row.frames.length, strike, attack.m, attack.t, row.ms)]?.tip;
     if (!tip) return null;
-    const o = tipOffset(atlas, f.face, attack.move, tip), d = drawnTipOffset(atlas, tip);
+    const o = tipOffset(atlas, f.face, name, tip), d = drawnTipOffset(atlas, tip);
     return { x: f.x + o.x, y: f.y + o.y, drawX: f.x + d.x, drawY: f.y + d.y };
   }
 
@@ -365,7 +382,7 @@ export class Game {
     if (!tip) return { x: target.x - f.face * 40, y: fallbackY };
     // The extended limb also connects at close range. Allow eight stage pixels at its leading edge.
     // Hit/miss is decided only by the gameplay tip against the size-blind hurtbox above.
-    if ((target.x - tip.x) * f.face > 48 + 8 || tip.y < target.y - 230 - 8 || tip.y > target.y + 8) return null;
+    if ((target.x - tip.x) * f.face > 48 + 8 || tip.y < target.y - this.hurtTop(target) - 8 || tip.y > target.y + 8) return null;
     return this.contactPoint(f, target, tip);
   }
 
@@ -1451,9 +1468,13 @@ export class Game {
       if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
+      // t215u: hold down to crouch (grounded, free or in a crouch move); a standing move started first finishes standing
+      const wasCrouch = f.crouch;
+      f.crouch = !busy && !f.dummy && onGround && !!f.input?.d && (!f.atk || f.atk.move === "clk" || f.atk.move === "cup");
+      f.crouchT = f.crouch ? (wasCrouch ? (f.crouchT || 0) + dt : 0) : 0;
       if (!busy && !f.dummy) {
         let dir = axis(f.input);
-        if (f.atk && onGround) dir = 0;
+        if ((f.atk && onGround) || f.crouch) dir = 0;
         const speed = 540;
         if (dir) {
           f.vx = dir * speed;
@@ -1477,7 +1498,8 @@ export class Game {
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) {
         if (airborne && f.vy > CRASH_VY) this.landPuff(f);
-        f.y = GROUND; f.vy = 0;
+        if (airborne && f.atk?.m.air) { f.atk = null; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }   // t215u: a jump attack ends on landing
+        f.y = GROUND; f.vy = 0; f.airAtk = false;
       }
       if (f.x < LEFT || f.x > RIGHT) {
         const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && Math.abs(f.vx) > 480;
@@ -1518,6 +1540,7 @@ export class Game {
         if (a.t > m.startup + m.active + m.recover) {
           const landed = a.hit.size > 0, from = a.move;
           f.atk = null;
+          if (from === "clk" || from === "cup") f.crouchT = 1;
           const queued = f.nextAttack || (landed && f.chainBuffer);
           f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null;
           if (queued) {
@@ -1784,10 +1807,11 @@ export class Game {
       return ["sp", Math.min(n - 1, spStart + Math.floor(elapsed * (n - spStart)))];
     }
     if (f.atk) {
-      const a = f.atk, r = rows[a.move];
-      if (r) return [a.move, attackFrame(r.frames.length, at.meta.strike[a.move], a.m, a.t, r.ms)];
+      const a = f.atk, name = rows[a.move] ? a.move : ROW_FALLBACK[a.move] || a.move, r = rows[name];
+      if (r) return [name, attackFrame(r.frames.length, at.meta.strike[name], a.m, a.t, r.ms)];
     }
     if (f.y < GROUND - 2) return ["jump", jumpCel(f)];
+    if (f.crouch && rows.crouch) { const r = rows.crouch; return ["crouch", f.crouchT * 1000 < r.ms[0] ? 0 : r.frames.length - 1]; }   // t215u: squat in, then hold
     if (Math.abs(f.vx) > 60) return ["run", Math.floor(f.animT * 12) % rows.run.frames.length];
     return ["idle", Math.floor(f.animT * 6) % rows.idle.frames.length];
   }

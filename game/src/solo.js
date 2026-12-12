@@ -17,7 +17,7 @@ import { PadTracker, Seats, MAX_PLAYERS, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSour
 import { TEAMS } from "./roster.js";
 import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle } from "./audio.js";
 
-const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };
+const KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowDown: 'd', ArrowUp: 'jump', ' ': 'jump', a: 'lp', s: 'hp', z: 'lk', x: 'hk', c: 'sp' };   // t215u: hold down = crouch
 const STEP = 1 / 60;
 const LADDER = 5, WINS = 2, CONTINUE_FROM = 9, SELECT_TIME = 99;
 const attacks = new Set(['lp', 'hp', 'lk', 'hk', 'sp']);
@@ -146,6 +146,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
           ${padBtn("l", 5, "◀", "Move left", "pad-l")}
           ${padBtn("jump", 5, "▲", "Jump", "pad-j")}
           ${padBtn("r", 5, "▶", "Move right", "pad-r")}
+          ${padBtn("d", 5, "▼", "Crouch", "pad-d")}
         </div>
         <div class="pad-hit">
           ${padBtn("lp", 1, "JAB", "", "pad-lp")}
@@ -192,6 +193,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         <li><i class="xb xb-b">B</i><b>BIG KICK</b></li>
         <li><i class="xb xb-t">RB</i><i class="xb xb-t">RT</i><b>SPECIAL</b></li>
         <li><i class="xb xb-t">LB</i><i class="xb xb-t">▲</i><b>JUMP</b></li>
+        <li><i class="xb xb-t">▼</i><b>CROUCH</b></li>
         <li><i class="xb xb-t">L STICK</i><b>MOVE</b></li>
         <li><i class="xb xb-t">START</i><b>PAUSE</b></li>
       </ul>
@@ -199,7 +201,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     <aside class="arc-guide arc-legend" aria-hidden="true">
       <h3>KEYBOARD</h3>
       <ul>
-        ${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"], ["P", "PAUSE"]].map(([g, t]) => `<li>${g.split(" ").map((x) => `<i class="xb xb-t">${glyph(x)}</i>`).join("")}<b>${t}</b></li>`).join("")}
+        ${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["▼", "CROUCH"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"], ["P", "PAUSE"]].map(([g, t]) => `<li>${g.split(" ").map((x) => `<i class="xb xb-t">${glyph(x)}</i>`).join("")}<b>${t}</b></li>`).join("")}
       </ul>
     </aside>
     <i class="px-flashbox arc-wflash" aria-hidden="true"></i>
@@ -885,15 +887,15 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   for (const button of $$('[data-control]')) {
     const move = button.dataset.control;
     const stop = (ev) => {
-      if (move === 'l' || move === 'r') arrows.release(`pointer:${ev.pointerId}`);
-      button.classList.toggle('pressed', (move === 'l' || move === 'r') && arrows.has(move));
+      if (move === 'l' || move === 'r' || move === 'd') arrows.release(`pointer:${ev.pointerId}`);
+      button.classList.toggle('pressed', (move === 'l' || move === 'r' || move === 'd') && arrows.has(move));
     };
     button.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 || arc.dataset.screen !== 'fight') return;
       ev.preventDefault(); unlockAudio(ev);
       button.setPointerCapture?.(ev.pointerId); button.classList.add('pressed');
       if (ev.pointerType === 'touch') { touchSeen(); navigator.vibrate?.(8); }
-      if (move === 'l' || move === 'r') arrows.press(`pointer:${ev.pointerId}`, move);
+      if (move === 'l' || move === 'r' || move === 'd') arrows.press(`pointer:${ev.pointerId}`, move);
       else { action(move); if (move !== 'jump') setTimeout(() => { if (!arrows.has(move)) button.classList.remove('pressed'); }, 110); }
     });
     for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(e, stop);
@@ -909,7 +911,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       const move = KEYS[k.length === 1 ? k.toLowerCase() : k];
       if (down && (k === 'Escape' || k === 'p' || k === 'P' || k === 'Enter')) { ev.preventDefault(); pause(true); return; }
       if (!move) return;
-      const direction = move === 'l' || move === 'r';
+      const direction = move === 'l' || move === 'r' || move === 'd';
       const source = 'key:' + (ev.code || k);
       if (!down && direction) { arrows.release(source); return; }
       ev.preventDefault();
@@ -1000,6 +1002,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       const st = padT.state(Number(seat.source.slice(4)));
       const d = padDir(seat.source), want = st?.l ? 'l' : st?.r ? 'r' : null;
       if (want) d.press('stick', want); else d.release('stick');
+      if (st?.down) d.press('stick-down', 'd'); else d.release('stick-down');   // t215u: d-pad / stick down = crouch
     }
   }
   function onPad(e) {

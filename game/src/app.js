@@ -625,7 +625,7 @@ async function phone(code) {
     }
     if (sit) sit.hidden = !(state?.phase === "lobby" && self()?.needsTurn);
   }
-  const keys = { l: false, r: false };
+  const keys = { l: false, r: false, d: false };   // t215u: d = hold down to crouch
   const net = connect(`/ws/${code}?role=player&pid=${encodeURIComponent(pid)}`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
     if (!ok) { releaseKeys(); receiveState(null); }
@@ -646,7 +646,7 @@ async function phone(code) {
   }
   function sendKeys() { net.send({ t: "in", ...keys }); }
   function releaseKeys() {
-    if (keys.l || keys.r) { keys.l = keys.r = false; sendKeys(); }
+    if (keys.l || keys.r || keys.d) { keys.l = keys.r = keys.d = false; sendKeys(); }
     for (const button of app.querySelectorAll(".controls .on")) button.classList.remove("on");
   }
   addEventListener("blur", releaseKeys);
@@ -784,6 +784,7 @@ async function phone(code) {
           <button class="k left" data-k="l" aria-label="Left">${pixel("back")}<b>Left</b></button>
           <button class="k up" data-j="1" aria-label="Jump">${pixel("jump")}<b>Jump</b></button>
           <button class="k right" data-k="r" aria-label="Right">${pixel("forward")}<b>Right</b></button>
+          <button class="k down" data-k="d" aria-label="Crouch">${pixel("jump")}<b>Crouch</b></button>
         </div>
         <button class="special" id="sp" data-a="sp"><span class="fill" id="spfill"></span><b>SPECIAL</b><small>${esc(c.special)}</small></button>
         <div class="atk" role="group" aria-label="Attack">

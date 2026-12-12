@@ -302,4 +302,15 @@ export const MOVES = {
   hp: { label: "Big Punch", startup: 0.17, active: 0.10, recover: 0.24, dmg: 11, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
   lk: { label: "Kick", startup: 0.049, active: 0.10, recover: 0.14, dmg: 4, range: 165, kb: 260, up: 60, kind: "kick" },
   hk: { label: "Big Kick", startup: 0.19, active: 0.12, recover: 0.28, dmg: 13, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
+  // t215u: the same four buttons in the air (jump punch / jump kick: one move for light and heavy) and from a crouch (hold down):
+  // down+punch = a rising uppercut that launches, down+kick = a low sweep that a standing guard can't block. game.js moveFor() picks them.
+  jp: { label: "Jump Punch", startup: 0.06, active: 0.16, recover: 0.14, dmg: 6, range: 140, kb: 320, up: 160, kind: "punch", air: true },
+  jk: { label: "Jump Kick", startup: 0.08, active: 0.18, recover: 0.16, dmg: 7, range: 170, kb: 380, up: 180, kind: "kick", air: true },
+  clk: { label: "Low Kick", startup: 0.07, active: 0.10, recover: 0.20, dmg: 5, range: 170, kb: 240, up: 140, kind: "kick", low: true },
+  cup: { label: "Uppercut", startup: 0.10, active: 0.10, recover: 0.30, dmg: 9, range: 135, kb: 260, up: 950, kind: "punch", heavy: true, launch: true },
 };
+// t215u: which row a button press becomes: airborne -> jp / jk, crouching -> cup / clk, otherwise the button's own move
+export const AIR_MOVE = { lp: "jp", hp: "jp", lk: "jk", hk: "jk" };
+export const CROUCH_MOVE = { lp: "cup", hp: "cup", lk: "clk", hk: "clk" };
+// a sheet without the t215u rows (the legacy art) draws and aims the new moves with these rows
+export const ROW_FALLBACK = { jp: "lp", jk: "lk", clk: "lk", cup: "hp" };
