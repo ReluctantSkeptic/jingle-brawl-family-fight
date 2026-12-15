@@ -207,7 +207,8 @@
 @keyframes pad-ready { 50% { filter: brightness(1.35); } }
 .pad-ring { position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#ffd23f calc(var(--m, 0) * 1%), rgba(14,6,30,.8) 0); -webkit-mask: radial-gradient(circle, transparent 0 64%, #000 65% 70%, transparent 71%); mask: radial-gradient(circle, transparent 0 64%, #000 65% 70%, transparent 71%); }
-.arc[data-orient="land"] .pad-b { opacity: .88; }
+.arc[data-orient="land"] .pad-b { opacity: .62; }   /* audit: the landscape pad sits over the arena; let the fighters under it show through */
+.arc[data-orient="land"] .pad-b.pressed { opacity: .95; }
 
 /* ------------------------------------------------------------------ continue */
 .arc-cont { background: #000; overflow: hidden; }
