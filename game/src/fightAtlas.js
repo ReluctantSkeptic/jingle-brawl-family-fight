@@ -112,18 +112,21 @@ export function fighterScale(atlas) { return FIGHT_SCALE * heightScale(atlas); }
  *  sizes what follows the figure but is not the sprite itself (floor shadow, name tag, flop hat) */
 export function rankScale(atlas) { return atlas?.rank || heightScale(atlas); }
 
+/** polish 2p: a tip is a PIXEL index, and the left row is the right row mirrored pixel for pixel (x -> cell - 1 - x). Measuring from
+ *  the pixel's centre makes both facings reach exactly as far (the old tip[0] - px gave every left-facing strike 1 cell px more). */
+export const tipX = (tip, px) => tip[0] + 0.5 - px;
 /** stage offset of a strike tip from the feet pivot: height-scaled y; forward reach x = authored, times the fighter's
  *  index.json reach factor for a rebuilt sheet (polish/forge/reach_keep.py keeps the reach the old art was tuned with) */
 export function tipOffset(atlas, face, move, tip) {
   const [px, py] = atlas.meta.pivot;
-  return { x: (tip[0] - px) * FIGHT_SCALE * (atlas.reach?.[move] || 1), y: (tip[1] - py) * fighterScale(atlas) };
+  return { x: tipX(tip, px) * FIGHT_SCALE * (atlas.reach?.[move] || 1), y: (tip[1] - py) * fighterScale(atlas) };
 }
 
 /** where a strike tip is DRAWN (stage offset from the feet pivot, height-scaled like the sprite). Gameplay keeps tipOffset;
  *  this is only for placing the impact burst on the visible fist / foot. */
 export function drawnTipOffset(atlas, tip) {
   const [px, py] = atlas.meta.pivot, s = fighterScale(atlas);
-  return { x: (tip[0] - px) * s, y: (tip[1] - py) * s };
+  return { x: tipX(tip, px) * s, y: (tip[1] - py) * s };
 }
 
 /** visible body extents on stage (index.json body[id] x draw scale): guard = front of the guard fists, chest = front of the

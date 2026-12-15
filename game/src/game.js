@@ -210,7 +210,7 @@ export class Game {
     // A tapped direction sticks through neutral instead of snapping back as soon
     // as the thumb lifts. Resume idle auto-facing when a rival crosses the fighter.
     const target = this.nearestEnemy(f);
-    f.aimSide = target ? Math.sign(target.x - f.x) : 0;
+    f.aimSide = target ? Math.sign(this.seenX(target) - f.x) : 0;
   }
 
   // t195u: guard (the CPU's block mood; no button maps to it). Only while standing still on the ground, not attacking or reeling.
@@ -475,14 +475,15 @@ export class Game {
   }
   sideOf(f, target) { return target ? Math.sign(target.x - f.x) || f.face : f.face; }
   ruleEnd(dir) { return dir > 0 ? RIGHT + 30 : LEFT - 30; }
-  grounded(o) { return GROUND - o.y < SPECIAL_RULE.clear; }
+  grounded(o) { return GROUND - this.seenY(o) < SPECIAL_RULE.clear; }
   // the first grounded enemy of `f` whose centre is inside the swept span [x0, x1] widened by `half` (nearest to x0 along dir)
   ruleVictim(f, x0, x1, half, dir) {
     let best = null, bd = Infinity;
     const lo = Math.min(x0, x1) - half, hi = Math.max(x0, x1) + half;
     for (const o of this.fighters) {
-      if (o.team === f.team || o.ko || o.x < lo || o.x > hi || !this.grounded(o)) continue;
-      const d = (o.x - x0) * dir; if (d < bd) { bd = d; best = o; }
+      const ox = this.seenX(o);
+      if (o.team === f.team || o.ko || ox < lo || ox > hi || !this.grounded(o)) continue;
+      const d = (ox - x0) * dir; if (d < bd) { bd = d; best = o; }
     }
     return best;
   }
@@ -525,6 +526,10 @@ export class Game {
         const hh = e.half ?? half;   // (Slavic's golf ball grows: its hit span grows with it)
         if (e.carry) { if (this.ruleCarry(e.carry, e.x + e.vx * dt, dir, hh, dt, hit)) e.life = 0; return; }   // pushing the rival along
         const o = this.ruleVictim(f, e.x, e.x + dir * S.speed * dt, hh, dir);
+        if (o?.mode?.rule && o.mode.dir === -dir) { this.entClash(e, o); return; }
+        if (o?.ride?.rule && o.ride !== e && o.ride.face === -dir && o.ride.t < o.ride.life) {   // two ridden specials head-on: both poof
+          const q = o.ride; this.endEnt(e); this.endEnt(q); this.shake = Math.max(this.shake, 10); this.boom((e.x + q.x) / 2, GROUND - 120, ["#fff", "#ffd23f", "#9fe3ff"]); this.sfx.hit?.(true); return;
+        }
         if (o && o.inv > 0 && e.hold < S.holdMax) { e.vx = 0; e.hold += dt; return; }   // waits on an invulnerable rival
         if (o) { e.carry = { o, dealt: 0, pulseT: 0 }; look.onCatch?.(e, o); if (this.ruleCarry(e.carry, e.x, dir, hh, 0, hit)) e.life = 0; return; }
         if ((e.x - this.ruleEnd(dir)) * dir >= 0) { e.life = 0; look.onEnd?.(e); }
@@ -1095,7 +1100,7 @@ export class Game {
         e.pt += dt; e.vx = 0; e.vy = 0;
         f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
         const o = e.o;
-        if (f.ko || f.stun > 0) { if (o) o.stun = Math.min(o.stun, 0.2); done(e); return; }   // Faya interrupted: the vine lets go
+        if (this.seenDown(f)) { if (o) o.stun = Math.min(o.stun, 0.2); done(e); return; }   // Faya interrupted: the vine lets go
         if (e.phase === "out") {
           const nx = e.x + dir * S.speed * dt, hit = this.ruleVictim(f, e.x, nx, v.half, dir);
           if (hit && hit.inv > 0 && e.hold < S.holdMax) { e.hold += dt; return; }   // waits on an invulnerable rival
@@ -1160,7 +1165,7 @@ export class Game {
       update: (e, dt) => {
         e.pt += dt; e.vx = 0; e.vy = 0;
         f.vx = 0; f.face = dir; f.spLock = true; f.spPoseDur = 9; f.spPoseT = Math.max(f.spPoseT, 0.1);
-        if (e.phase !== "back" && (f.ko || f.stun > 0)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; e.carry.o.scrambleT = 0; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
+        if (e.phase !== "back" && this.seenDown(f)) { if (e.carry) { e.carry.o.stun = Math.min(e.carry.o.stun, 0.2); e.carry.o.rollHeld = false; e.carry.o.scrambleT = 0; } e.phase = "back"; e.pt = 0; e.rule = false; e.carry = null; }
         if (e.phase === "out") {
           const hit = { f, dmg: m.dmg, kb: m.kb, up: m.up, stun: m.stun, y: GROUND - 70, noPop: true,
             pulse: (at) => { this.parts.push({ type: "pburst", x: at.x + rand(-16, 16), y: at.y + rand(-30, 30), t: 0, life: 0.15, big: false, dir, cover: 0 }); },
@@ -1246,7 +1251,7 @@ export class Game {
     const mat = this.matOf(char);
     if (mat) { this.spawnMat(f, mat, target); return; }
     const rider = this.rushOf(char) || RIDERS[id];
-    if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.inv = Math.max(f.inv, 0.2); return; }
+    if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.y = GROUND - (rider.hover || 0); /* polish 2p: on its travel line from the start (a first-tick clash left one side mid-air) */ f.inv = Math.max(f.inv, 0.2); return; }
     const l = LEGACY[char] || LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
     this.spawnRuleEnt(f, { kind: l.kind, r: l.r, h: l.h, len: l.len, w: l.w, delay: 0, half: l.half, y: GROUND - l.y,
       hitDmg: this.specialHit(char), kb: 600, up: 700, stun: 0.6, pop: l.pop, popColor: l.popColor,
@@ -1274,12 +1279,21 @@ export class Game {
     this.endRider(f); this.endRider(o);
     this.shake = Math.max(this.shake, 10); this.boom(x, GROUND - 120, ["#fff", "#ffd23f", "#9fe3ff"]); this.sfx.hit?.(true);
   }
+  // polish 2p: a travelling special (thrown, rolled or ridden) meets a rush special head-on: both stop, like two riders (riderClash).
+  // Before, each waited holdMax on the other's invulnerability and then carried its caster, so the pair stalled for ~10 s.
+  endEnt(e) { e.life = 0; e.vx = 0; if (e.owner?.ride === e) this.dismountRide(e.owner, e); }
+  entClash(e, o) {
+    const x = (e.x + o.x) / 2;
+    this.endEnt(e); this.endRider(o);
+    this.shake = Math.max(this.shake, 10); this.boom(x, GROUND - 120, ["#fff", "#ffd23f", "#9fe3ff"]); this.sfx.hit?.(true);
+  }
   ruleRiderStep(f, m, dt) {
     const p = m.cfg, S = SPECIAL_RULE, dir = m.dir, reach = p.reach ?? 2 * BODY_HALF + 24;
     f.inv = Math.max(f.inv, 0.1); f.face = dir; f.aimSide = 0;
     f.vy = 0; f.y = GROUND - (p.hover || 0);
     const o = m.carry ? null : this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
-    if (o?.mode?.rule && o.mode.dir === -dir) { this.riderClash(f, o); return; }   // audit 2026-12-15: two rush specials head-on used to push each other in place until the round timed out
+    if (o?.mode?.rule && o.mode.dir === -dir) { this.riderClash(f, o); return; }
+    if (o?.ride?.rule && o.ride.face === -dir && o.ride.t < o.ride.life) { this.entClash(o.ride, f); return; }   // audit 2026-12-15: two rush specials head-on used to push each other in place until the round timed out
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
     if (p.fire) this.fireTick(f, dir, dt, m);
@@ -1402,6 +1416,7 @@ export class Game {
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 0.9);
 
+    this.snapFighters();   // polish 2p: specials that start on the same tick see the same world whichever was pressed first
     if (this.casts.length) {
       for (const c of this.casts.slice()) {
         if (this.phase !== "fight") { c.f.cast = null; this.casts.splice(this.casts.indexOf(c), 1); continue; }
@@ -1415,6 +1430,7 @@ export class Game {
         if (c.t >= c.dur) { this.casts.splice(this.casts.indexOf(c), 1); c.f.cast = null; if (!c.f.ko) { const pr = this.projectileOf(c.char); if (pr?.ride) { c.f.spLock = true; c.f.spPoseT = 0; } else { c.f.spPoseDur = pr?.recover ?? SPECIAL_RELEASE; c.f.spPoseT = c.f.spPoseDur; } this.doSpecial(c.f, c.char, c.target); } }
       }
     }
+    this.tickX = null;
     if (this.phase === "intro") { this.introT -= dt; this.animOnly(dt); if (this.introT <= 0) { this.phase = "fight"; this.sfx.bell(); } return; }
     if (this.phase === "over") { this.overT -= dt; this.physics(dt, true); return; }
     if (this.phase !== "fight") { this.animOnly(dt); return; }
@@ -1428,7 +1444,7 @@ export class Game {
       return false;
     });
     this.physics(dt, false);
-    this.updateEnts(dt);
+    this.snapFighters(); this.updateEnts(dt); this.tickX = null;   // every special in flight sees the fighters where this tick left them
 
     // round end?
     const alive = [0, 1].map((t) => this.fighters.filter((f) => f.team === t && !f.ko).length);
@@ -1454,7 +1470,30 @@ export class Game {
 
   animOnly(dt) { for (const f of this.fighters) f.animT += dt; }
 
+  // the x another fighter is seen at: inside physics()' per-fighter pass, its start-of-tick x, so who the loop reaches first never matters
+  seenX(o) { return this.tickX?.get(o)?.x ?? o.x; }
+  seenY(o) { return this.tickX?.get(o)?.y ?? o.y; }
+  snapFighters() { this.tickX = new Map(this.fighters.map((f) => [f, { x: f.x, y: f.y, stun: f.stun, ko: f.ko }])); }
+  // was f knocked out of its own special at the start of this pass? (a rival special catching it on the same tick is a trade, not an interrupt)
+  seenDown(f) { const s = this.tickX?.get(f); return s ? s.ko || s.stun > 0 : f.ko || f.stun > 0; }
   physics(dt, frozenInputs) {
+    // polish 2p: three passes. 1) each fighter thinks and moves, seeing the others where they stood at the start of the tick;
+    // 2) every active strike is tested against the same moved world; 3) all of them connect at once, then moves end and anims are picked.
+    // A single pass let team 0 (P1) always act first: its hit cancelled a P2 strike landing on the same tick, and it saw P2 a tick late.
+    this.snapFighters();
+    const stepped = [];
+    // pass 0: special modes (rush riders carry, clash and hit) before anyone's clocks run, so a rider never catches one side a tick later
+    for (const f of this.fighters) {
+      if (this.time < f.hitStopUntil) continue;
+      // special modes
+      if (f.mode) {
+        const m = f.mode; m.t += dt; this.spCtx = m.sp || null;
+        if (m.rule) this.ruleRiderStep(f, m, dt);
+        else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); this.sfx.hit(true); } }
+        else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
+        this.spCtx = null;
+      }
+    }
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
       f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
@@ -1469,18 +1508,11 @@ export class Game {
       if (f.meter < 100) f.spCue = false;
       else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
       if (f.ko) { f.koT += dt; }
-      // special modes
-      if (f.mode) {
-        const m = f.mode; m.t += dt; this.spCtx = m.sp || null;
-        if (m.rule) this.ruleRiderStep(f, m, dt);
-        else if (m.type === "flop") { if (m.t > 0.25 && f.y >= GROUND - 1) { f.mode = null; f.vx = 0; this.shake = 24; this.boom(f.x, GROUND - 20, ["#fff", "#e8364a", "#cfe8ff"]); this.areaHit({ team: f.team, owner: f }, f.x, 380, 20, 1000, 0.7); this.sfx.hit(true); } }
-        else if (m.type === "stocking") { f.vx = 0; if (m.t > m.dur) { f.mode = null; this.hurt(f, 20, Math.sign(f.x - m.by.x || 1) * 700, 900, 0.5, m.by, true); } }
-        this.spCtx = null;
-      }
       // movement
       if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
       if (f.slide) { const sl = f.slide; sl.t += dt; const k = Math.min(1, sl.t / sl.dur); f.x = sl.x0 + (sl.x1 - sl.x0) * (1 - (1 - k) * (1 - k)); f.vx = 0; if (k >= 1 || f.ko) f.slide = null; }   // FGDF-53: Paul's blunderbuss recoil
       if (f.spLock && f.spPoseT <= 0 && !f.ride) { f.spLock = f.spLand = false; f.spRow = null; }
+      if (f.ride && !this.ents.includes(f.ride)) this.dismountRide(f, f.ride);   // polish 2p: never left riding a special that is gone
       if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
       const onGround = f.y >= GROUND - 1;
@@ -1498,7 +1530,7 @@ export class Game {
         }
         else if (onGround) f.vx *= Math.pow(0.0005, dt);
         if (!dir && !f.atk && !f.spPoseT && onGround && Math.abs(f.vx) <= 60) {
-          const e = this.nearestEnemy(f), dx = e ? e.x - f.x : 0;
+          const e = this.nearestEnemy(f), dx = e ? this.seenX(e) - f.x : 0;
           if (Math.abs(dx) > 8 && f.aimSide !== Math.sign(dx)) {
             f.face = Math.sign(dx);
             f.aimSide = 0;
@@ -1539,21 +1571,32 @@ export class Game {
           if (next && f.atk) f.chainBuffer = { ...next, at: this.time };
         }
       }
-      if (f.atk && !frozenInputs) {
-        const a = f.atk; a.t += dt; const m = a.m;
-        if (a.t >= m.startup && a.t < m.startup + m.active) {
-          const tip = this.strikeTip(f, a);
-          const hy = f.y - (m.kind === "kick" ? 75 : 145);
-          for (const o of this.fighters) {
-            if (o.team === f.team || o.ko || a.hit.has(o.pid)) continue;
-            const dx = (o.x - f.x) * f.face;
-            if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
-            const at = this.normalImpact(f, o, a, hy, tip);
-            if (at) at.zone = hitZone({ move: a.move, hy: tip ? tip.y : hy, o, hurtTop: this.hurtTop(o), crouched: this.crouching(o) });   // t222u
-            if (at && this.blocked(o, f, m, at)) { a.hit.add(o.pid); continue; }
-            if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
-          }
+      if (f.atk && !frozenInputs) f.atk.t += dt;
+      stepped.push(f);
+    }
+    this.tickX = null;
+    const hits = [];
+    if (!frozenInputs) for (const f of stepped) {
+      const a = f.atk; if (!a) continue; const m = a.m;
+      if (a.t >= m.startup && a.t < m.startup + m.active) {
+        const tip = this.strikeTip(f, a);
+        const hy = f.y - (m.kind === "kick" ? 75 : 145);
+        for (const o of this.fighters) {
+          if (o.team === f.team || o.ko || a.hit.has(o.pid)) continue;
+          const dx = (o.x - f.x) * f.face;
+          if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
+          const at = this.normalImpact(f, o, a, hy, tip);
+          if (at) { at.zone = hitZone({ move: a.move, hy: tip ? tip.y : hy, o, hurtTop: this.hurtTop(o), crouched: this.crouching(o) }); hits.push({ f, o, a, m, at }); }   // t222u
         }
+      }
+    }
+    for (const { f, o, a, m, at } of hits) {
+      if (this.blocked(o, f, m, at)) { a.hit.add(o.pid); continue; }
+      if (this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
+    }
+    for (const f of stepped) {
+      if (f.atk && !frozenInputs) {
+        const a = f.atk, m = a.m;
         if (a.t > m.startup + m.active + m.recover) {
           const landed = a.hit.size > 0, from = a.move;
           f.atk = null;
@@ -1590,7 +1633,9 @@ export class Game {
       const a = live[i], b = live[j], dx = b.x - a.x;
       const overlap = pairGap(a, b) - Math.abs(dx);
       if (overlap <= 0) continue;
-      const side = Math.sign(dx) || a.face || 1;           // b ends up on this side of a
+      // b ends up on this side of a. polish 2p: two bodies on the exact same x (a jump landing on a rival pinned at the wall) keep last
+      // tick's order, else the one coming down is put on the arena-centre side; the old tiebreak (a.face) always favoured team 0.
+      const side = Math.sign(dx) || Math.sign((b.sepX ?? b.x) - (a.sepX ?? a.x)) || (b.y < a.y ? Math.sign(W / 2 - a.x) : a.y < b.y ? Math.sign(b.x - W / 2) : 0) || a.face || 1;
       let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
       if (!wa && !wb) wa = wb = 1;
       if ((side > 0 && a.x <= LEFT) || (side < 0 && a.x >= RIGHT)) wa = 0;
