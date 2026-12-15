@@ -1,5 +1,6 @@
 // Host-side fight simulation + rendering (simple Street Fighter-style team brawl).
 import { BY_ID, TEAMS, MOVES, AIR_MOVE, CROUCH_MOVE, ROW_FALLBACK } from "./roster.js";
+import { hitZone, flinchPick } from "./flinch.js";   // t222u directional flinches
 import * as fx from "./fx.js";
 import { sfx as liveSfx, playMusic } from "./audio.js";
 // The attract demo plays under the title theme, so it stays quiet.
@@ -305,7 +306,7 @@ export class Game {
     if (capped) { kbx *= 1.5; kbUp = Math.max(kbUp, 520); stun = Math.max(stun, 0.5); }
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
-    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.chainBuffer = null; target.chainQueue = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0;
+    target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.chainBuffer = null; target.chainQueue = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0; target.hitZone = at?.zone || "mid";   // t222u
     combo.dmg += dealt; target.combo = combo;
     // The string ends here: a short invulnerability lets the target get back in.
     if (capped) target.inv = Math.max(target.inv, 0.75);
@@ -1533,6 +1534,7 @@ export class Game {
             const dx = (o.x - f.x) * f.face;
             if (dx <= -30 || (!tip && (dx >= m.range + 45 || Math.abs(o.y - 100 - hy) >= 150))) continue;
             const at = this.normalImpact(f, o, a, hy, tip);
+            if (at) at.zone = hitZone({ move: a.move, hy: tip ? tip.y : hy, o, hurtTop: this.hurtTop(o), crouched: this.crouching(o) });   // t222u
             if (at && this.blocked(o, f, m, at)) { a.hit.add(o.pid); continue; }
             if (at && this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
           }
@@ -1630,7 +1632,7 @@ export class Game {
           if (hitting) {
             e.hit.add(o.pid);
             const dir = e.face || Math.sign(e.vx || o.x - e.x) || 1;
-            this.hurt(o, e.dmg, dir * (e.kb || 300), e.up || 200, e.stun || 0.3, e.owner, e.dmg >= 9, e.hitAt ? e.hitAt(e, o) : { x: o.x, y: o.y - 110 });
+            this.hurt(o, e.dmg, dir * (e.kb || 300), e.up || 200, e.stun || 0.3, e.owner, e.dmg >= 9, { ...(e.hitAt ? e.hitAt(e, o) : { x: o.x, y: o.y - 110 }), zone: hitZone({ hy: e.y, o, hurtTop: this.hurtTop(o), crouched: this.crouching(o) }) });   // t222u: specials hit mid unless they land low
             if (e.single) { e.onHitSelf && e.onHitSelf(e); break; }
             if (e.kind === "chestnut" || e.kind === "snowball" || e.kind === "marsh") { e.life = 0; break; }
           }
@@ -1790,7 +1792,7 @@ export class Game {
     const rows = facingRows(at, f.face);
     if (f.ko) return ["fail", Math.min(rows.fail.frames.length - 1, Math.floor(f.koT * 9))];
     if (this.phase === "over") return this.winner === f.team ? ["wave", Math.floor(f.animT * 8) % rows.wave.frames.length] : ["fail", Math.min(rows.fail.frames.length - 1, 3 + Math.floor(f.animT * 3))];
-    if (f.stun > 0) return ["hit", f.hitT < 0.09 ? 0 : f.hitT < 0.24 ? 1 : f.stun < 0.1 ? 3 : 2];
+    if (f.stun > 0) return flinchPick(f, rows);   // t222u: hit_hi / hit_mid / hit_lo by zone, "hit" fallback
     const [spStart, spEnd] = at.meta.strike.sp;
     const sp2 = this.sp2Pick(f); if (sp2) return sp2;   // FGDF-55/56: Mars's breakdance and Ares's tower use a second special row (the old specials keep the first)
     const wind = f.cast && this.rushOf(f.cast.char)?.wind;   // Esther: the feet-spin wheel frames loop through the wind-up
