@@ -172,14 +172,15 @@ def teams_and_cpus(br, errors):
     page.evaluate("__pad.set(1,5,true)"); time.sleep(0.12); page.evaluate("__pad.set(1,5,false)"); time.sleep(0.12)
     shot(page, "special_no_freeze.png")
     cast, moved, clock = page.evaluate("[__solo.game.casts.length, __solo.game.get('human').x-__s0[0], __s0[1]-__solo.game.timer]")
-    assert cast == 1 and moved > 40 and clock > 0.12, (cast, moved, clock)
+    dbg = page.evaluate("(()=>{const h=__solo.game.get('human');return {x:h.x,stun:h.stun,atk:h.atk&&h.atk.move,inR:h.input.r,mode:h.mode||null,ko:h.ko,others:__solo.game.fighters.filter(f=>f!==h).map(f=>[f.pid,Math.round(f.x),f.team])}})()")
+    assert cast == 1 and moved > 40 and clock > 0.12, (cast, moved, clock, dbg)
     time.sleep(0.9)
     page.evaluate("__pad.axis(0,0,0)")
     assert page.evaluate("__solo.game.casts.length") == 0
     time.sleep(0.3)
     shot(page, "team_fight_2v2.png")
     gap = page.evaluate("(()=>{const xs=__solo.game.fighters.filter(f=>f.y>=Math.max(...__solo.game.fighters.map(g=>g.y))-1).map(f=>f.x).sort((a,b)=>a-b);let m=1e9;for(let k=1;k<xs.length;k++)m=Math.min(m,xs[k]-xs[k-1]);return m})()")
-    assert gap >= 100, f"2v2 spacing {gap}"
+    assert gap >= 58, f"2v2 spacing {gap}"   # same rule as the 4P gap: bodies rest at pairGap (60..108 by size)
     page.close()
 
     # A replacement pad takes over a fight seat mid-match (new index, same player).

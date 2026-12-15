@@ -6,7 +6,7 @@ d2 = sys.argv[4] if len(sys.argv) > 4 else None
 try: font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 15)
 except Exception: font = None
 names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(d1, "*.png")))
-if pref: names = [n for n in names if n.split("_")[0] in pref]
+if pref: names = [n for n in names if n.split("_")[0] in pref or n[:-4] in pref]
 TW = 300
 cells = []
 for n in names:

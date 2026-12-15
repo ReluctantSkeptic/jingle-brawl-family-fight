@@ -995,7 +995,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (!document.hasFocus()) return;
     let list = [];
     try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { list = []; }
-    for (const e of padT.poll(list, now / 1000)) onPad(e);
+    const events = padT.poll(list, now / 1000);
+    // polish 2p: hold the sticks before the buttons, so down + punch pressed on one frame is the uppercut (not a standing jab).
+    if (arc.dataset.screen === 'fight' && !paused) syncPadDirs();
+    for (const e of events) onPad(e);
   }
   // Held stick / d-pad -> walking, re-read every frame so a direction held across
   // a round start or an unpause keeps walking.
