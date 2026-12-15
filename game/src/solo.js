@@ -222,7 +222,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     else if (name === 'results') { if (stats.cleared) sfx.win(); else sfx.gameOver(); stopMusic(); }
     else stopMusic(); // continue countdown, pause
   };
-  const setScreen = (name) => { const was = arc.dataset.screen; arc.dataset.screen = name; if (name !== 'fight' && name !== 'pause') arc.classList.remove('is-intro'); arc.scrollTop = arc.scrollLeft = 0; if (was !== name) musicFor(name); };
+  const setScreen = (name) => { const was = arc.dataset.screen; arc.dataset.screen = name; if (name !== 'fight' && name !== 'pause') arc.classList.remove('is-intro'); arc.scrollTop = arc.scrollLeft = 0; if (was !== name) musicFor(name); if (name === 'select') prefetchStage(); };
+  // audit 2026-12-15: the Holiday House (2 MB) starts downloading while the player picks, not at the VS screen, so slow phones
+  // get it for the first round instead of the village fallback.
+  const prefetchStage = () => setTimeout(() => { try { game.houseBackdrop.prepare(STAGES[DEFAULT_STAGE].url); } catch { /* the VS screen loads it */ } }, 1200);
   const go = (name, swap = () => {}, color) => wipe(arc, () => { swap(); setScreen(name); }, { color });
   const touchSeen = () => { if (arc.dataset.touch !== "1") arc.dataset.touch = "1"; };
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
