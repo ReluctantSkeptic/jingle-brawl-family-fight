@@ -126,16 +126,16 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 .bars em { display: block; height: 100%; transition: width .15s; } .hp em { background: linear-gradient(90deg, #4ade80, #a3f7bf); } .mt em { background: linear-gradient(90deg, #7cc8ff, var(--gold)); }
 .status { text-align: center; font-family: var(--display); font-size: 20px; margin: 8px 0; color: var(--gold); min-height: 24px; letter-spacing: .5px; }
 .start { align-self: center; margin-bottom: 8px; }
-.controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "sp sp" "gap gap" "dpad atk"; gap: 12px; }
-.dpad { grid-area: dpad; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-areas: "l up r" "l dn r"; gap: 10px; }   /* t215u: jump over crouch in the middle */
+.controls { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "sp sp" "gap gap" "dpad atk"; gap: 12px; }   /* audit: minmax(0, ...) so a 320 px phone never pushes Big Punch / Big Kick off the edge */
+.dpad { grid-area: dpad; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "l up r" "l dn r"; gap: 10px; }   /* t215u: jump over crouch in the middle */
 .dpad .up { grid-area: up; } .dpad .left { grid-area: l; height: auto; } .dpad .right { grid-area: r; height: auto; } .dpad .down { grid-area: dn; }
 .dpad .down .pixel-icon { transform: scaleY(-1); }
-.atk { grid-area: atk; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.atk { grid-area: atk; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .special { grid-area: sp; }
 .k, .a, .special { border: 0; color: #fff; border-radius: 22px; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .k { font-size: 34px; height: 96px; background: linear-gradient(180deg, #4d5bd6, #2b3394); box-shadow: 0 6px 0 #1b1f5e; }
 .k.up { background: linear-gradient(180deg, #a07bf0, #6a3fc8); box-shadow: 0 6px 0 #3d2278; }
-.atk { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; order: 2; }
+.atk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; order: 2; }
 .a { height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: linear-gradient(180deg, #fffaf0, #e9dcc5); color: var(--ink); box-shadow: 0 6px 0 #a3906d; }
 .a .pixel-icon { height: 36px; } .a b { font-family: var(--display); font-size: 17px; letter-spacing: .5px; }
 .a-hp, .a-hk { background: linear-gradient(180deg, #fff1a6, var(--gold)); box-shadow: 0 6px 0 var(--gold-d); }

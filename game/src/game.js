@@ -107,6 +107,7 @@ export const COMBO_CAP = 5;
 export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
 export const HIT_STOP = { light: 0.05, heavy: 0.085, finish: 0.13 };
 const CHAIN_BUFFER = 0.4;
+export const JUMP_BUFFER = 0.2;
 const PRAISE = ["", "", "", "NICE!", "GREAT!", "AWESOME!"];
 const POPS = ["POW!", "BONK!", "WHAM!", "BOOF!", "ZONK!", "KAPOW!", "JINGLE!", "OOF!"];
 
@@ -229,6 +230,9 @@ export class Game {
   jump(pid) {
     const f = this.get(pid);
     if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    // audit 2026-12-15: a grounded punch / kick finishes on the ground (jumping out of it floated the standing art and hitbox);
+    // a jump pressed in its last JUMP_BUFFER s fires the moment it ends
+    if (f.atk && f.y >= GROUND - 1) { f.jumpAt = this.time; return; }
     if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.acted(f); this.sfx.jump(); }
   }
 
@@ -277,7 +281,8 @@ export class Game {
 
   // t215u: a button press in the air is the jump punch / jump kick (one per jump), from a crouch the uppercut / low kick
   moveFor(f, move) {
-    if (f.y < GROUND - 1) { if (!AIR_MOVE[move] && !MOVES[move]?.air) return move; if (f.airAtk) return null; f.airAtk = true; return AIR_MOVE[move] || move; }
+    // audit 2026-12-15: vy < 0 is the takeoff tick (feet still on the floor): that press is already a jump attack
+    if (f.y < GROUND - 1 || f.vy < 0) { if (!AIR_MOVE[move] && !MOVES[move]?.air) return move; if (f.airAtk) return null; f.airAtk = true; return AIR_MOVE[move] || move; }
     if (this.crouching(f) || (f.input?.d && !f.atk && !f.dummy)) return CROUCH_MOVE[move] || move;
     return move;
   }
@@ -1257,11 +1262,24 @@ export class Game {
   // Fighter-travel step (rush / rodeo) under the jump rule: the caster crosses the arena low at the shared speed toward the locked
   // side, hits the first grounded enemy within reach in front of him once (bursts of the cfg colours at the contact), then push-back
   // and a locked, punishable recovery with the landing frame(s). Reaching the wall without a hit ends the same way.
+  // a rush special ends: the caster hops back and plays its landing (the normal end and a head-on clash)
+  endRider(f, m = f.mode) {
+    const p = m.cfg, dir = m.dir;
+    f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
+    f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true; if (p.row) f.spRow = { row: p.row, seq: p.landSeq };
+  }
+  // two rush specials meet head-on: both bounce off (no damage, no callout), a burst and a shake where they met
+  riderClash(f, o) {
+    const x = (f.x + o.x) / 2;
+    this.endRider(f); this.endRider(o);
+    this.shake = Math.max(this.shake, 10); this.boom(x, GROUND - 120, ["#fff", "#ffd23f", "#9fe3ff"]); this.sfx.hit?.(true);
+  }
   ruleRiderStep(f, m, dt) {
     const p = m.cfg, S = SPECIAL_RULE, dir = m.dir, reach = p.reach ?? 2 * BODY_HALF + 24;
     f.inv = Math.max(f.inv, 0.1); f.face = dir; f.aimSide = 0;
     f.vy = 0; f.y = GROUND - (p.hover || 0);
     const o = m.carry ? null : this.ruleVictim(f, f.x - dir * 20, f.x + dir * (S.speed * dt + reach), 0, dir);
+    if (o?.mode?.rule && o.mode.dir === -dir) { this.riderClash(f, o); return; }   // audit 2026-12-15: two rush specials head-on used to push each other in place until the round timed out
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
     f.vx = dir * S.speed;
     if (p.fire) this.fireTick(f, dir, dt, m);
@@ -1276,10 +1294,7 @@ export class Game {
       else if (p.trail === "zap") this.parts.push({ type: "bolt", x1: x, y1: y, x2: x - dir * rand(40, 110), y2: y + rand(-50, 50), t: 0, life: 0.12 });
       else this.parts.push({ type: "flake", x, y, vx: -dir * rand(80, 220), vy: rand(-120, -20), t: 0, life: 0.5, r: rand(5, 9), rot: 0, gold: true });
     }
-    const end = () => {
-      f.mode = null; f.vx = -dir * (p.pushBack || 200); f.vy = -260;
-      f.spPoseDur = p.recover; f.spPoseT = p.recover; f.spLock = true; f.spLand = true; if (p.row) f.spRow = { row: p.row, seq: p.landSeq };
-    };
+    const end = () => this.endRider(f, m);
     const cols = p.burst || ["#fff", "#ffd23f"];
     const crumbs = (at, n) => { for (let i = 0; i < n; i++) this.parts.push({ type: "crumb", x: at.x, y: at.y, vx: rand(-620, 620), vy: rand(-760, -120), t: 0, life: rand(0.5, 1), r: rand(6, 12), c: cols[i % cols.length] }); };
     const hit = { f, dmg: p.dmg, kb: p.kb, up: p.up, stun: p.stun, y: f.y - (p.hitY ?? 118), noPop: !!(p.pop || p.startPop),   // FGDF-41 / Ally B: themed callout only, no generic POW beside it
@@ -1545,10 +1560,11 @@ export class Game {
           if (from === "clk" || from === "cup") f.crouchT = 1;
           const queued = f.nextAttack || (landed && f.chainBuffer);
           f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null;
+          const jumpLate = !queued && f.jumpAt != null && this.time - f.jumpAt <= JUMP_BUFFER; f.jumpAt = null;
           if (queued) {
             const { move, face } = queued;
             this.attack(f.pid, move, face, landed && f.chainN < 4 && CHAIN[from]?.includes(move));
-          }
+          } else if (jumpLate) this.jump(f.pid);
         }
       }
       // animation state
