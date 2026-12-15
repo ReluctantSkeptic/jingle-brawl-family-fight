@@ -93,7 +93,8 @@
 .pad[data-mode="handoff"] .turn-actions .btn {clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);}
 @media (orientation:portrait) {
   .pad[data-mode="fight"] .controls {flex:0 0 auto;margin-top:auto; min-height:0;}
-  .pad[data-mode="fight"] .controls :is(.k,.a) {height:clamp(53px,10.7vh,92px);}
+  .pad[data-mode="fight"] .controls :is(.k,.a) {height:clamp(53px,12.5vh,112px);}   /* polish 2p: bigger thumbs-first pad in portrait */
+  .pad[data-mode="fight"] .controls .atk .a {max-width:124px;}
 }
 @media (orientation:landscape) {
   .pad .controls .atk .a {aspect-ratio:auto;max-width:none;width:100%;height:100%;border-radius:clamp(12px,4vw,28px);}

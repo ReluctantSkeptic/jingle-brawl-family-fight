@@ -104,6 +104,10 @@ export const CHAIN = { lp: ["lp", "lk", "hp", "hk"], lk: ["lk", "hp", "hk"], hp:
 export const CROUCH_HURT = 115;
 export const HURT_H = 230;
 export const COMBO_CAP = 5;
+// polish 2p: a combo only ends once the rival has been back on its feet and free this long. Before, it ended on the very tick the
+// stun ran out, so a hit landing that same tick (zero frames to act) started a NEW combo: mashing at the wall never reached the cap's
+// knockdown + invulnerability and kept a rival locked ~3 s for ~47 damage.
+export const COMBO_GRACE = 0.1;
 export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
 export const HIT_STOP = { light: 0.05, heavy: 0.085, finish: 0.13 };
 const CHAIN_BUFFER = 0.4;
@@ -304,7 +308,7 @@ export class Game {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
     // A hit landing while the target is still reeling from the same team extends the combo.
     const team = src ? src.team : -1;
-    const combo = target.combo && target.combo.team === team && (target.stun > 0 || target.y < GROUND - 2) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
+    const combo = target.combo && target.combo.team === team && (target.stun > 0 || target.y < GROUND - 2 || (target.freeT || 0) < COMBO_GRACE) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
     combo.n++; if (direction) combo.normals++;
     if (direction && combo.normals > 1) dmg = Math.max(1, Math.round(dmg * COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, combo.normals - 1)]));
     const capped = !!direction && combo.normals >= COMBO_CAP;
@@ -1540,7 +1544,8 @@ export class Game {
         f.vx *= Math.pow(0.02, dt);
       }
       if (f.stun > 0) f.stun -= dt;
-      if (f.combo && f.stun <= 0 && f.y >= GROUND - 1) f.combo = null;
+      f.freeT = f.stun <= 0 && f.y >= GROUND - 1 ? (f.freeT || 0) + dt : 0;
+      if (f.combo && f.freeT >= COMBO_GRACE) f.combo = null;
       if (!f.mode?.rule) f.vy += 3200 * dt;
       const airborne = f.y < GROUND - 1;
       f.x += f.vx * dt; f.y += f.vy * dt;

@@ -37,7 +37,7 @@ function familyCard(id, i) {
 }
 
 const HOWTO = [
-  [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["A"], "JAB"], [["Z"], "KICK"], [["S"], "BIG PUNCH"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
+  [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["▼"], "CROUCH"], [["A"], "JAB"], [["S"], "BIG PUNCH"], [["Z"], "KICK"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
 ];
 
 export function mountHome({ root, startHost, sound = () => {}, loadFighter = null }) {

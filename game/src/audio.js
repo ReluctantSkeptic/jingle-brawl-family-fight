@@ -225,7 +225,8 @@ export function mountMuteToggle(parent = document.body) {
   if (deviceSilent || document.querySelector(".jb-mute")) return;
   const b = document.createElement("button");
   b.type = "button"; b.className = "jb-mute";
-  b.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;width:34px;height:34px;display:grid;place-items:center;padding:0;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;cursor:pointer;opacity:.75";
+  const big = globalThis.matchMedia?.("(pointer: coarse)").matches ? 44 : 34;   // polish 2p: a thumb-size target on phones
+  b.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;width:" + big + "px;height:" + big + "px;display:grid;place-items:center;padding:0;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;cursor:pointer;opacity:.75";
   const paint = () => { b.innerHTML = muted ? ICON_OFF : ICON_ON; b.setAttribute("aria-pressed", String(muted)); b.setAttribute("aria-label", muted ? "Sound off (M)" : "Sound on (M)"); b.title = b.getAttribute("aria-label"); };
   b.addEventListener("click", (e) => { e.stopPropagation(); unlockAudio(e); toggleMuted(); });
   muteListeners.add(paint); paint();

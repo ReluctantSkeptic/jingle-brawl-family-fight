@@ -17,7 +17,7 @@ const NAMES = Object.fromEntries(Object.entries(BTN).map(([k, v]) => [v, k]));
 // kicks below (A/Cross = Kick, B/Circle = Big Kick), Special on RB/R1 or RT/R2,
 // Jump on up (stick or d-pad) or LB/L1 / LT/L2.
 export const FIGHT_BUTTONS = { [BTN.X]: "lp", [BTN.Y]: "hp", [BTN.A]: "lk", [BTN.B]: "hk", [BTN.RB]: "sp", [BTN.RT]: "sp", [BTN.LB]: "jump", [BTN.LT]: "jump" };
-export const PAD_LEGEND = [["X", "JAB"], ["Y", "BIG P"], ["A", "KICK"], ["B", "BIG K"], ["RB", "SP"], ["LB ▲", "JUMP"], ["▼", "CROUCH"], ["START", "PAUSE"]];
+export const PAD_LEGEND = [["X", "JAB"], ["Y", "BIG PUNCH"], ["A", "KICK"], ["B", "BIG KICK"], ["RB", "SPECIAL"], ["LB ▲", "JUMP"], ["▼", "CROUCH"], ["START", "PAUSE"]];   // polish 2p: the same move names on every screen
 export const PAD_HELP = "X/□ JAB · Y/△ BIG PUNCH · A/✕ KICK · B/○ BIG KICK · RB/R1 SPECIAL · ▲ or LB/L1 JUMP · ▼ CROUCH · START PAUSE";
 
 const pressed = (b) => !!b && (typeof b === "object" ? b.pressed || b.value > 0.5 : b > 0.5);

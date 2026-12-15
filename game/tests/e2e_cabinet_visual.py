@@ -1,10 +1,12 @@
+import sys
+import os
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 D=Path("preview-captures");D.mkdir(exist_ok=True)
 with sync_playwright() as pw:
- b=pw.chromium.launch(channel="msedge")
+ b=pw.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or "msedge")
  tv=b.new_page(viewport=dict(width=1366,height=768),reduced_motion="reduce")
- tv.goto("http://127.0.0.1:8911/#family");tv.locator("#host-stasyuk").click();tv.wait_for_url("**/host/*")
+ tv.goto((sys.argv[1].rstrip("/") if len(sys.argv)>1 else "http://127.0.0.1:8911")+"/#family");tv.locator("#host-stasyuk").click();tv.wait_for_url("**/host/*")
  u=tv.url.replace("/host/","/join/")
  expect(tv.locator(".cabinet-window canvas")).to_have_attribute("data-stage","holiday-house")
  tv.locator("#stagePick").click()

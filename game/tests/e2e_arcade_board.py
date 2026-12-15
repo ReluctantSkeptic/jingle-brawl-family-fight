@@ -6,6 +6,7 @@ demo (CPU vs CPU) and its exit on a key press, the 1P select countdown, VS, the
 canvas HUD text mirror, CONTINUE countdown, the ending card rank, and no page
 errors.  usage: python tests/e2e_arcade_board.py http://127.0.0.1:8787
 """
+import os
 import sys, time
 from playwright.sync_api import sync_playwright
 
@@ -13,7 +14,7 @@ BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8787").rstrip("/
 KO = "(who)=>{const g=__solo.game;const v=g.get(who),a=g.get(who==='cpu'?'human':'cpu');g.hurt(v,999,(v.x>a.x?1:-1)*500,600,.5,a,true,{x:v.x,y:v.y-120},v.x>a.x?1:-1)}"
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"))
     errors = []
     for w, h, mob in [(1920, 1080, False), (1280, 720, False), (390, 844, True), (844, 390, True)]:
         pg = b.new_page(viewport={"width": w, "height": h}, is_mobile=mob, has_touch=mob)

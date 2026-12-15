@@ -11,7 +11,7 @@ ART = os.environ.get("ART", ""); FAM = os.environ.get("FAM", "stasyuk")
 Path(OUT).mkdir(parents=True, exist_ok=True)
 errors, report = [], {}
 with sync_playwright() as p:
-    br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    br = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"), args=["--autoplay-policy=no-user-gesture-required"])
     tvc = br.new_context(viewport={"width": 1920, "height": 1080}); tv = tvc.new_page()
     tv.on("pageerror", lambda e: errors.append("tv: " + str(e)))
     tv.on("console", lambda m: m.type == "error" and errors.append("tv console: " + m.text))

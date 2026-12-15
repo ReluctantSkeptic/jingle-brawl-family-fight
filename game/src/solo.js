@@ -201,7 +201,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     <aside class="arc-guide arc-legend" aria-hidden="true">
       <h3>KEYBOARD</h3>
       <ul>
-        ${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["▼", "CROUCH"], ["A", "JAB"], ["Z", "KICK"], ["S", "BIG P"], ["X", "BIG K"], ["C", "SP"], ["P", "PAUSE"]].map(([g, t]) => `<li>${g.split(" ").map((x) => `<i class="xb xb-t">${glyph(x)}</i>`).join("")}<b>${t}</b></li>`).join("")}
+        ${[["◀ ▶", "MOVE"], ["▲", "JUMP"], ["▼", "CROUCH"], ["A", "JAB"], ["S", "BIG PUNCH"], ["Z", "KICK"], ["X", "BIG KICK"], ["C", "SPECIAL"], ["P", "PAUSE"]].map(([g, t]) => `<li>${g.split(" ").map((x) => `<i class="xb xb-t">${glyph(x)}</i>`).join("")}<b>${t}</b></li>`).join("")}
       </ul>
     </aside>
     <i class="px-flashbox arc-wflash" aria-hidden="true"></i>

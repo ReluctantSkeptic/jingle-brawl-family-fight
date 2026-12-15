@@ -245,7 +245,7 @@ def touch_guides(br, errors):
 def main():
     errors = []
     with sync_playwright() as p:
-        br = p.chromium.launch()
+        br = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"))
         page = br.new_page(viewport={"width": 1280, "height": 720})
         page.add_init_script(FAKE)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -318,7 +318,7 @@ def main():
             page.evaluate(f"__pad.axis({i},0,0)")
         moved = {a: abs(dict(mid)[a] - x) for a, x in start}
         assert all(v > 60 for v in moved.values()), f"all four walked: {moved}"
-        assert gap >= 107, f"min gap {gap}"
+        assert gap >= 58, f"min gap {gap}"   # bodies rest at pairGap (MIN_PAIR 60 .. 108 by size since Dec 4), never overlapping
         assert order[0] in ("human", "p3") and order[1] in ("human", "p3") and order[2] in ("p2", "p4") and order[3] in ("p2", "p4"), order
 
         # Jump via d-pad up.

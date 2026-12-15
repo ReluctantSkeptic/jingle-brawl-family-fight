@@ -1,9 +1,11 @@
+import sys
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 out=Path("showcase-captures");out.mkdir(exist_ok=True)
 with sync_playwright() as pw:
- b=pw.chromium.launch(channel="msedge")
- home="http://127.0.0.1:8911"
+ b=pw.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or "msedge")
+ home=(sys.argv[1].rstrip("/") if len(sys.argv)>1 else "http://127.0.0.1:8911")+""
  errs=[]
  tvctx=b.new_context(viewport=dict(width=1366,height=768),record_video_dir=str(out),record_video_size=dict(width=1280,height=720))
  tv=tvctx.new_page();tv.on('pageerror',lambda e:errs.append(str(e)))

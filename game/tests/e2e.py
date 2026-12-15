@@ -1,3 +1,4 @@
+import os
 import sys, time, json, re
 from playwright.sync_api import sync_playwright
 
@@ -9,7 +10,7 @@ def names_on(page):
     return page.locator(".pick b").all_inner_texts()
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    b = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"), args=["--autoplay-policy=no-user-gesture-required"])
     tv = b.new_page(viewport={"width": 1920, "height": 1080})
     tv.on("pageerror", lambda e: errors.append("tv: " + str(e)))
     tv.goto(BASE + "/#family")

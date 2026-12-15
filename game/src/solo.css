@@ -421,3 +421,9 @@
 .arc:not(.has-pad)[data-touch="0"][data-screen="pause"] .arc-legend,
 .arc:not(.has-pad)[data-touch="0"].is-intro[data-screen="fight"] .arc-legend { display: block; }
 .arc[data-touch="1"] .arc-guide { display: none !important; }
+
+/* polish 2p: the pause button keeps its look but takes a thumb-size tap (44 px+) on touch screens */
+.arc-pausebtn::before { content: ""; position: absolute; inset: -12px -8px; }
+/* polish 2p: the paused pad is inert, so hide its buttons (no clash with the sound toggle); menu plates get a 44 px thumb target on touch */
+.arc[data-screen="pause"] .arc-pad .pad-b { visibility: hidden; }
+@media (pointer: coarse) { .arc-btn { min-height: 44px; } }
