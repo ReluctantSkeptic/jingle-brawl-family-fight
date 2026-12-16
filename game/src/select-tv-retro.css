@@ -358,6 +358,7 @@
   .host #lobby.retro-select .select-dock:has(.result:not(:empty)) .lobby-actions {grid-row:3;}
 }
 .arena[data-stage="holiday-house"] canvas { image-rendering: pixelated; }
+.arena[data-stage="fireside"] canvas { image-rendering: pixelated; }
 
 /* On short hosts, show the sprite beside the existing team text. */
 @media (max-height:410px) and (max-width:760px) and (orientation:landscape) {

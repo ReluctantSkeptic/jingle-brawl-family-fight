@@ -52,7 +52,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     let a,b,key;
     const [ia,ib]=nextPair();a=pool.find(c=>c.id===ia);b=pool.find(c=>c.id===ib);key=[a.id,b.id].sort().join("-");
     window.__demoSeq.push(a.id,b.id);
-    let stage=pick(STAGES.filter(s=>s!==stagePrev));stagePrev=stage;lastPair=key;
+    let stage=pick(STAGES.filter(s=>s!==stagePrev&&(s.native||s===STAGES[0])));stagePrev=stage;lastPair=key;
     const stageReady=stage.native ? game.houseBackdrop.prepare().ready : villageReady;
     await Promise.race([Promise.allSettled([loadFighter(a.id,art),loadFighter(b.id,art),stageReady,villageReady]),
       new Promise(resolve=>{loadTimeout=setTimeout(resolve,1800);})]);

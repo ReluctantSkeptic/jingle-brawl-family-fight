@@ -3,6 +3,8 @@
 export const STAGES = [
   { id: "village", label: "Winter Village", url: "/img/stage.webp" },
   { id: "holiday-house", label: "Holiday House", native: true, url: "/img/stages/holiday-house.hpx" },
+  // Fireside Den: the family's living room rebuilt as a pixel-art stage (still image, same 1376x768 pixel grid as the Holiday House).
+  { id: "fireside", label: "Fireside Den", url: "/img/stages/fireside.webp", pixel: true, indoor: true },
 ];
 // The Holiday House is the default arena; the village stays the decode fallback (STAGES[0]).
 export const DEFAULT_STAGE = STAGES.findIndex(s => s.id === "holiday-house");

@@ -1789,6 +1789,13 @@ export class Game {
       c.save(); c.translate(-pad, -pad);
       this.houseBackdrop.draw(c, this.img.stage, this.time-this.stageClockStart, W+pad*2, H+pad*2, this.reduceStageMotion());
       c.restore();
+    } else if (this.stageId === "fireside" && this.img.stage?.naturalWidth) {
+      // Fireside Den: drawn edge to edge like the Holiday House (no overscan crop), crisp pixels, fire flicker.
+      const pad = Math.ceil(this.shake);
+      c.save(); c.translate(-pad, -pad); c.imageSmoothingEnabled = false;
+      c.drawImage(this.img.stage, 0, 0, W + pad * 2, H + pad * 2);
+      this.drawFiresideFire(c, W + pad * 2, H + pad * 2);
+      c.restore();
     } else if (this.img.stage?.naturalWidth) {
       c.drawImage(this.img.stage, -20, -20, W + 40, H + 40);
     } else {
@@ -1805,7 +1812,7 @@ export class Game {
     // Keep the near flakes soft/sparse and the HUD completely unobscured.
     if (holidayHouse) {
       this.houseBackdrop.foreground(c, this.time-this.stageClockStart, W, H, this.reduceStageMotion());
-    } else {
+    } else if (this.stageId !== "fireside") {   // Fireside Den is indoors: no falling snow in front of the fighters
       c.fillStyle = "rgba(255,255,255,.85)";
       for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
     }
@@ -1821,6 +1828,51 @@ export class Game {
     else if (this.phase === "fight" && this.timer > (this.hooks.demo ? 12 : ROUND_TIME) - FIGHT_BANNER.t) this.drawBanner("FIGHT!", 1, null, undefined, FIGHT_BANNER);   // t195u: short, small, high
   }
 
+
+  // Fireside Den: the linear fireplace flickers. Bright flame pixels of the firebox are re-lit in three stepped
+  // brightness levels on a 12 fps clock, plus a soft warm glow on the hearth that breathes with them.
+  drawFiresideFire(c, w, h) {
+    const img = this.img.stage;
+    if (this.firesideFor !== img) {
+      this.firesideFor = img; this.firesideFlames = null;
+      try {
+        const nw = img.naturalWidth, nh = img.naturalHeight;
+        const off = document.createElement("canvas"); off.width = nw; off.height = nh;
+        const oc = off.getContext("2d", { willReadFrequently: true }); oc.drawImage(img, 0, 0);
+        // firebox interior in the 1376x768 art
+        const bx = Math.round(nw * 776 / 1376), by = Math.round(nh * 414 / 768), bw = Math.round(nw * 186 / 1376), bh = Math.round(nh * 68 / 768);
+        const d = oc.getImageData(bx, by, bw, bh).data, pts = [];
+        for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+          const i = (y * bw + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 170 && g > 80 && r - b > 90) pts.push([bx + x, by + y, r, g, b]);
+        }
+        this.firesideFlames = { nw, nh, pts, box: [bx, by, bw, bh] };
+      } catch { this.firesideFlames = null; }
+    }
+    const F = this.firesideFlames; if (!F || !F.pts.length) return;
+    const t = this.reduceStageMotion?.() ? 0 : this.time - this.stageClockStart;
+    const step = Math.floor(t * 12);
+    const wave = Math.sin(step * 1.7) * 0.5 + Math.sin(step * 0.9 + 1.3) * 0.5;
+    const sx = w / F.nw, sy = h / F.nh;
+    c.save();
+    // warm glow breathing over the firebox and hearth top
+    const [bx, by, bw, bh] = F.box, gx = (bx + bw / 2) * sx, gy = (by + bh) * sy;
+    const glow = c.createRadialGradient(gx, gy, 0, gx, gy, bw * sx * 1.6);
+    glow.addColorStop(0, `rgba(255,150,50,${(0.16 + 0.07 * wave).toFixed(3)})`); glow.addColorStop(1, "rgba(255,120,30,0)");
+    c.globalCompositeOperation = "lighter"; c.fillStyle = glow;
+    c.fillRect(gx - bw * sx * 1.6, gy - bw * sx * 1.6, bw * sx * 3.2, bw * sx * 3.2);
+    c.globalCompositeOperation = "source-over";
+    // per-pixel flame flicker: each flame pixel gets its own phase, drawn lighter or darker in steps
+    for (let k = 0; k < F.pts.length; k++) {
+      const [x, y, r, g, b] = F.pts[k];
+      const n = Math.sin(step * 2.3 + k * 0.37 + y * 0.21) + Math.sin(step * 1.1 + x * 0.17);
+      if (n > 0.6) c.fillStyle = `rgb(${Math.min(255, r + 40)},${Math.min(255, g + 45)},${Math.min(255, b + 30)})`;
+      else if (n < -0.6) c.fillStyle = `rgb(${Math.round(r * 0.72)},${Math.round(g * 0.66)},${Math.round(b * 0.6)})`;
+      else continue;
+      c.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy));
+    }
+    c.restore();
+  }
 
   drawFighter(f) {
     if (f.ride) return;   // FGDF-52: she IS the special (the hedgehog / the capybara ride); don't draw a second copy of her
