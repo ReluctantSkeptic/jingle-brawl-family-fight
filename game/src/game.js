@@ -109,7 +109,10 @@ export const COMBO_CAP = 5;
 // knockdown + invulnerability and kept a rival locked ~3 s for ~47 damage.
 export const COMBO_GRACE = 0.1;
 export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
-export const HIT_STOP = { light: 0.05, heavy: 0.085, finish: 0.13 };
+export const HIT_STOP = { light: 0.067, heavy: 0.117, finish: 0.2, block: 0.05, counter: 0.033 };   // polish r2: 4 / 7 / 12 frames, both fighters freeze (fighting-game weight)
+// polish r2: presses made while reeling, blocking or landing a special pose are kept INPUT_BUFFER s and fire on the first free frame (a reversal);
+// a special pressed during a light normal that connects cancels into the special (SP_CANCEL), pressed up to SP_CANCEL_BUF s before the hit
+export const INPUT_BUFFER = 0.1, BLOCK_STUN = 0.12, SP_CANCEL = new Set(["lp", "lk", "clk"]), SP_CANCEL_BUF = 0.25;
 const CHAIN_BUFFER = 0.4;
 export const JUMP_BUFFER = 0.2;
 const PRAISE = ["", "", "", "NICE!", "GREAT!", "AWESOME!"];
@@ -226,14 +229,17 @@ export class Game {
   blocked(o, f, m, at) {
     if (m.low || !o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;   // t215u: the low kick goes under a standing guard
     o.hp = Math.max(1, o.hp - 1); o.vx = f.face * (m.heavy ? 520 : 380); o.guardFlash = 0.18;
-    f.hitStopUntil = Math.max(f.hitStopUntil, this.time + 0.05); this.sfx.hit?.(false, 1);
+    f.hitStopUntil = Math.max(f.hitStopUntil, this.time + HIT_STOP.block); o.hitStopUntil = Math.max(o.hitStopUntil || 0, this.time + HIT_STOP.block); this.sfx.hit?.(false, 1);
+    o.blockT = BLOCK_STUN;   // polish r2: blockstun, so a blocked jab cannot be answered on the very next frame
+    this.parts.push({ type: "pburst", x: at.x, y: at.y, t: 0, life: 0.12, big: false, dir: -f.face, cover: 0, block: true });
     this.pops.push({ text: "BLOCK!", x: at.x, y: at.y - 40, t: 0, color: "#9fe3ff", small: true });
     return true;
   }
 
   jump(pid) {
     const f = this.get(pid);
-    if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (f && !f.ko && this.phase === "fight" && !f.cast && !f.mode && (f.stun > 0 || f.blockT > 0) && f.y >= GROUND - 1) { f.inBuf = { move: "jump", at: this.time }; return; }
+    if (!f || f.ko || f.blockT > 0 || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     // audit 2026-12-15: a grounded punch / kick finishes on the ground (jumping out of it floated the standing art and hitbox);
     // a jump pressed in its last JUMP_BUFFER s fires the moment it ends
     if (f.atk && f.y >= GROUND - 1) { f.jumpAt = this.time; return; }
@@ -250,9 +256,11 @@ export class Game {
 
   attack(pid, move, queuedFace = 0, chained = false) {
     const f = this.get(pid);
-    if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
+    if (f && !f.ko && this.phase === "fight" && !f.cast && !f.mode && (f.stun > 0 || this.recovering(f) || f.blockT > 0)) { f.inBuf = { move, at: this.time }; return; }
+    if (!f || f.ko || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode || f.blockT > 0) return;
     if (f.atk) {
       const { m, t } = f.atk;
+      if (move === "sp") { if (SP_CANCEL.has(f.atk.move)) f.spBuf = { a: f.atk, at: this.time }; return; }
       if (!Object.hasOwn(MOVES, move)) return;
       if (m.startup + m.active + m.recover - t <= 0.1) {
         f.nextAttack = { move, face: axis(f.input) || f.face };
@@ -374,7 +382,7 @@ export class Game {
 
   bodyHit(o, x, y, r) {
     const cx = clamp(x, o.x - 48, o.x + 48), cy = clamp(y, o.y - 230, o.y);
-    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 1e-6;
   }
 
   strikeTip(f, attack) {
@@ -483,7 +491,7 @@ export class Game {
   // the first grounded enemy of `f` whose centre is inside the swept span [x0, x1] widened by `half` (nearest to x0 along dir)
   ruleVictim(f, x0, x1, half, dir) {
     let best = null, bd = Infinity;
-    const lo = Math.min(x0, x1) - half, hi = Math.max(x0, x1) + half;
+    const lo = Math.min(x0, x1) - half - 1e-6, hi = Math.max(x0, x1) + half + 1e-6;   // polish r2: an exact touch counts on both sides (float ties broke the mirror)
     for (const o of this.fighters) {
       const ox = this.seenX(o);
       if (o.team === f.team || o.ko || ox < lo || ox > hi || !this.grounded(o)) continue;
@@ -1597,7 +1605,14 @@ export class Game {
     }
     for (const { f, o, a, m, at } of hits) {
       if (this.blocked(o, f, m, at)) { a.hit.add(o.pid); continue; }
-      if (this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) a.hit.add(o.pid);
+      const counter = !!o.atk && o.atk.t < o.atk.m.startup;   // polish r2: struck during your own wind-up
+      if (this.hurt(o, m.dmg, f.face * m.kb, m.up, m.heavy ? 0.45 : 0.3, f, !!m.heavy, at, f.face)) {
+        a.hit.add(o.pid);
+        if (counter) {
+          const until = Math.max(f.hitStopUntil, o.hitStopUntil) + HIT_STOP.counter; f.hitStopUntil = until; o.hitStopUntil = until;
+          if (!(this.time < (f.counterPopT || 0))) { f.counterPopT = this.time + 2; this.pops.push({ text: "COUNTER!", x: at.x, y: at.y - 90, t: 0, color: "#ffd23f", small: true }); }
+        }
+      }
     }
     for (const f of stepped) {
       if (f.atk && !frozenInputs) {
@@ -1615,6 +1630,7 @@ export class Game {
           } else if (jumpLate) this.jump(f.pid);
         }
       }
+      if (f.blockT > 0) f.blockT = Math.max(0, f.blockT - dt);
       // animation state
       if (f.ko) f.anim = "sad";
       else if (this.phase === "over" && this.winner === f.team) f.anim = "wave";
@@ -1623,6 +1639,23 @@ export class Game {
       else if (f.y < GROUND - 2) f.anim = "jump";
       else if (Math.abs(f.vx) > 60 && !f.atk) f.anim = f.vx > 0 ? "runR" : "runL";
       else f.anim = "idle";
+    }
+    // polish r2: buffered presses and special cancels fire after every fighter has stepped (as if pressed between ticks: order-free)
+    // (who is free is decided for everyone first; normals and jumps start before specials, so one side's special never eats the other's press)
+    const fire = [];
+    for (const f of stepped) {
+      if (f.spBuf && f.atk === f.spBuf.a && f.atk.hit.size > 0 && !frozenInputs && f.meter >= 100 && !this.projectileLive(f)
+        && this.time - f.spBuf.at <= SP_CANCEL_BUF + f.atk.m.startup + f.atk.m.active) { f.spBuf = null; fire.push([f, "cancel"]); }
+      if (f.spBuf && f.atk !== f.spBuf.a) f.spBuf = null;
+      if (f.inBuf && !f.atk && !f.ko && f.stun <= 0 && !(f.blockT > 0) && !this.recovering(f) && !f.mode && !f.cast && !frozenInputs) {
+        const b = f.inBuf; f.inBuf = null;
+        if (this.time - b.at <= INPUT_BUFFER + dt / 2) fire.push([f, b.move]);
+      }
+    }
+    for (const [f, mv] of fire) if (mv !== "sp" && mv !== "cancel") { if (mv === "jump") this.jump(f.pid); else this.attack(f.pid, mv); }
+    for (const [f, mv] of fire) {
+      if (mv === "sp") this.attack(f.pid, "sp");
+      else if (mv === "cancel" && f.atk && !f.ko && f.stun <= 0) { f.atk = null; f.chainBuffer = f.chainQueue = f.nextAttack = null; this.acted(f); this.special(f); }
     }
     this.separate(dt);
   }
