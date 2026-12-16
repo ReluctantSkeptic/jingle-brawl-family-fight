@@ -528,7 +528,9 @@ async function host(code) {
   $("#stagePick").onclick = (e) => {
     if (phase !== "lobby" || starting) return;
     playMenuSound("focus", e);
-    stageIndex = (stageIndex + 1) % STAGES.length;
+    // Arena cycle keeps the original order first (Holiday House -> Winter Village), then any added stage (Fireside Den).
+    const order = [DEFAULT_STAGE, ...STAGES.map((_, i) => i).filter(i => i !== DEFAULT_STAGE)];
+    stageIndex = order[(order.indexOf(stageIndex) + 1) % order.length];
     const stage = STAGES[stageIndex];
     setText($("#stagePick span"), stage.label);
     $("#stagePick").setAttribute("aria-label", `Arena: ${stage.label}. Choose next arena`);
