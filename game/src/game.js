@@ -358,6 +358,8 @@ export class Game {
     }
     if (capped) this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: 0.3, big: true, dir: direction || 1, cover: (at?.cover || 0) + 20 });
     if (heavy || dmg >= 9) this.shake = Math.max(this.shake, heavy ? 14 : 8);
+    // polish r2: a grounded rival skids back on the knockback: a dust kick at the heels (one puff for a light, three for a heavy)
+    if (direction && target.y >= GROUND - 1 && !target.ko) this.dust(target.x - direction * 22, GROUND - 6, direction, heavy ? 3 : 1);
     if ((heavy || dmg >= 9) && !at?.noPop) this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color });
     // FGDF-42 impact juice (visual only, damage untouched): a big hit shakes the rival up/down/side to side with a mild wiggle; a knockdown
     // or KO tumbles them (an exaggerated tilt through the air). Specials add the same wiggle every tick of the carry (ruleCarry).
@@ -2219,7 +2221,7 @@ export class Game {
     for (const p of this.parts) {
       const k = p.t / p.life;
       if (p.type === "stinkfx") { this.drawStinkFx(c, p, k); continue; }
-      if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover);
+      if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover, !!p.block);
       else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s);
       else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24);
       else if (p.type === "flame") this.drawFlame(c, p.x, p.y, p.s, k, p.ph + p.t * 14);

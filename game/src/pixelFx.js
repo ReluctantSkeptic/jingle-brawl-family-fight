@@ -8,6 +8,7 @@ export const ART_PX = 1.4;            // ~ an adult sprite's stage scale (1.25 x
 export const MAX_COVER = 4;          // horizontal stretch cap (a kid's short drawn jab at full gameplay range)
 export const BURST_FRAMES = 5, PUFF_FRAMES = 4;
 const PAL = [null, "#1c1020", "#ff8a24", "#ffd84a", "#fff8e0", "#ffffff", "#d6e2f6", "#9fb1d4"];
+const PAL_BLOCK = [null, "#10203a", "#3f8fe0", "#9fe3ff", "#e8f8ff", "#ffffff", "#d6e2f6", "#9fb1d4"];   // polish r2: a guarded hit sparks cool blue
 const cache = new Map();
 
 /** palette-index grid for burst frame k (0..BURST_FRAMES-1); n x n, values index PAL (0 = empty). Pure, testable. */
@@ -52,13 +53,13 @@ function outline(g, width, color = 1) {
   return g;
 }
 
-function frameCanvas(key, make) {
+function frameCanvas(key, make, pal = PAL) {
   let cv = cache.get(key);
   if (cv) return cv;
   const g = make(), n = g.length;
   cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(n, n) : Object.assign(document.createElement("canvas"), { width: n, height: n });
   const c = cv.getContext("2d");
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (g[y][x]) { c.fillStyle = PAL[g[y][x]]; c.fillRect(x, y, 1, 1); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (g[y][x]) { c.fillStyle = pal[g[y][x]]; c.fillRect(x, y, 1, 1); }
   cache.set(key, cv); return cv;
 }
 
@@ -75,10 +76,10 @@ function blit(ctx, cv, x, y, w, h = w, alpha = 1) {
 }
 
 /** impact burst at (x, y); t 0..1 over its life; dir = which way the hit travels (the burst leans that way a little). */
-export function burst(ctx, x, y, t, big = false, dir = 1, cover = 0) {
+export function burst(ctx, x, y, t, big = false, dir = 1, cover = 0, block = false) {
   const k = Math.min(BURST_FRAMES - 1, Math.floor(t * BURST_FRAMES)), n = big ? 33 : 25;
   const sx = burstRadius(big, cover) / baseRadius(big);
-  blit(ctx, frameCanvas(`b${big ? 1 : 0}${k}`, () => burstGrid(k, big)), x + dir * k * 1.5, y, n * ART_PX * sx, n * ART_PX * Math.sqrt(sx));
+  blit(ctx, frameCanvas(`b${block ? "g" : ""}${big ? 1 : 0}${k}`, () => burstGrid(k, big), block ? PAL_BLOCK : PAL), x + dir * k * 1.5, y, n * ART_PX * sx, n * ART_PX * Math.sqrt(sx));
 }
 
 /** pixel dust puff (landings, crashes, wall bounces, skids); scale 1 ~ 24 stage px across. */
