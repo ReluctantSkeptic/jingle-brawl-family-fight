@@ -23,3 +23,11 @@ Branch polish/2p-2026-12-15, after fb927d1. Nothing pushed, merged or deployed.
 ## Notes
 - After changing art, run fireside/v2/build_v2.py and then npm run build. public/app.js bundles firesideAtlas.js.
 - Solo mode only offers the two original arenas, so the phone-portrait shot and the clip inject the stage.
+
+# Round 3 (2026-12-16): tree moved, right window floor-to-ceiling
+- Yuriy: "Move the Christmas tree in the big window area on right and the window is same height as other window in it floor to ceiling."
+- fireside/v2/r3_edit.py edits room_layer.png inside build_v2.py: the right sliding door's top frame is lifted to y52 (floor-to-ceiling, same top line as the tall windows); the tree and its presents move to stand in front of that window (its cut-off left side completed by mirroring); the old tree spot on the left becomes the tall corner window from the reference photo over oak lower cabinets, with a multicolour light string on its frame.
+- The right door's light string now runs around the taller frame. Glass holes, the low (tree base) layer and bulbs were updated to match.
+- Still 480x270 / 4x pixels, 61 colours, no people, no indoor snow. Fire, sleigh, train, cat and jiggles unchanged; the sleigh still reads in the big left window and in the right window beside the tree.
+- npm test 208/208 (mirror-2p 7/7). e2e 2p_inputs and full_match pass. e2e_select and e2e_fight_atlas fail on lobby selectors (".choose" text is now "PLAYER SELECT", ".family-tag" missing), unrelated to the stage.
+- Deliverables: fireside_r3_preview.jpg (committed), fireside_r3_clip.mp4 (15 s, not committed).

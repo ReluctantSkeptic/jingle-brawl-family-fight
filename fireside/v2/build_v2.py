@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 import numpy as np
 from scipy import ndimage
 import palette as P
+import r3_edit
 GAME='/workspace/projects/jb-polish-2p-2026-12-15/game'
 pal=np.load('pal.npy')
 def snap(rgb):
@@ -13,13 +14,14 @@ def snap(rgb):
 def hexs(h): return snap(P.hexrgb(h))
 R=np.asarray(Image.open('room_layer.png').convert('RGB')).astype(int)   # 512x270, scene x = layer x - 16
 SKY=np.asarray(Image.open('sky_layer.png').convert('RGB')).astype(int) # 544x270, scene x = sky x - 32
+R,_tm=r3_edit.edit(R)   # round 3: right door floor-to-ceiling, tree moved in front of it, left corner window restored
 H,W,_=R.shape; YF=222; M=16; MS=32
 mx=R.max(2); mn=R.min(2); Sat=np.where(mx>0,(mx-mn)/np.maximum(mx,1),0); Val=mx/255
 r,g,b=R[...,0],R[...,1],R[...,2]
 def box(x0,y0,x1,y1): m=np.zeros((H,W),bool); m[y0:y1,x0:x1]=True; return m
 # ---- windows -> transparent (the yard layer shows through)
-glass=(box(24,56,48,142)|box(66,80,174,176)|box(369,90,428,206)) & (b>r+10) & (mx<120)
-glass=ndimage.binary_closing(glass,iterations=1) & (box(24,56,48,142)|box(66,80,174,176)|box(369,90,428,206))
+glass=(box(24,56,48,142)|box(66,80,174,176)|box(369,90,428,206)|box(7,60,46,173)|box(369,58,428,90)) & (b>r+10) & (mx<120)
+glass=ndimage.binary_closing(glass,iterations=1) & (box(24,56,48,142)|box(66,80,174,176)|box(369,90,428,206)|box(7,60,46,173)|box(369,58,428,90))
 # ---- moon on the sky layer, only where the sky is open
 sky=SKY.copy(); smx=sky.max(2)
 mxc,myc,mr=140,74,8
@@ -65,11 +67,18 @@ for i,sl in enumerate(ndimage.find_objects(lab)):
 # extra multicolour string on the sliding door frame
 cols=['#e0393e','#2f9a45','#f2b632','#3b78e7','#ff9a3c']
 wire=hexs('#123d22'); k=0
-pts=[(x,88) for x in range(368,432,5)]+[(367,y) for y in range(93,200,6)]+[(431,y) for y in range(93,200,6)]
+pts=[(x,54) for x in range(368,432,5)]+[(367,y) for y in range(59,200,6)]+[(431,y) for y in range(59,200,6)]
 for (x,y) in pts:
-    yy=y+(1 if (k%2) else 0) if y==88 else y
+    yy=y+(1 if (k%2) else 0) if y==54 else y
     wall[yy,x]=snap(P.hexrgb(cols[k%5])); bulbs.append([x-M,yy]+list(snap(P.hexrgb(cols[k%5])))); k+=1
-for x in range(368,432): wall[88 if x%5 else 88,x]=wall[88,x] if any(p[0]==x for p in pts) else wire
+for x in range(368,432):
+    if not any(p[0]==x and p[1] in (54,55) for p in pts): wall[54,x]=wire
+lp=[(x,55) for x in range(4,46,5)]+[(3,y) for y in range(60,172,6)]+[(46,y) for y in range(60,172,6)]
+for (x,y) in lp:
+    yy=y+(1 if (k%2) else 0) if y==55 else y
+    wall[yy,x]=snap(P.hexrgb(cols[k%5])); bulbs.append([x-M,yy]+list(snap(P.hexrgb(cols[k%5])))); k+=1
+for x in range(4,46):
+    if not any(p[0]==x and p[1] in (55,56) for p in lp): wall[55,x]=wire
 # ---- fire: 4 flicker frames of the firebox
 FX0,FY0,FX1,FY1=290,148,371,177
 base=wall[FY0:FY1,FX0:FX1].copy()
@@ -94,14 +103,10 @@ wallA[glass[:YF]]=0
 # left cluster (tree + presents) continues below the floor split: it moves with the wall, floor-like pixels stay floor
 floorlike=(Sat<0.33)&(Val>0.5)
 low=np.zeros((H-YF,W,4),np.uint8); low[...,:3]=wall[YF:]; 
-lm=box(0,YF,108,H)[YF:]&~floorlike[YF:]
+lm=box(r3_edit.TREE_DX-24,YF,r3_edit.TREE_DX+92,H)[YF:]&~floorlike[YF:]
 lm=ndimage.binary_opening(lm,iterations=1); low[...,3]=lm*255
 floor=wall[YF:].copy()
 # floor behind the presents: copy floor rows from the right of the pile
-for yy in range(H-YF):
-    row=floor[yy]; src=row[110:118].mean(0)
-    for xx in range(0,110):
-        if lm[yy,xx]: row[xx]=row[xx+110] if xx+110<W else src
 # toy-train track along the back edge of the floor
 TRY=YF+9
 rail=hexs('#5a2e1a'); tie=hexs('#2a1610')
