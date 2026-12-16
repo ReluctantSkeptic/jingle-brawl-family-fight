@@ -594,3 +594,7 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
   mask: url(/img/ui/bulb.svg) center / 100% 100% no-repeat;
   border-radius: 0;
 }
+/* polish r2: a short landscape TV/laptop window (e.g. 668x375): ten across, so all 30 faces fit above the team bars */
+@media (max-height: 520px) and (orientation: landscape) {
+  .char-grid.cols-6, .char-grid.cols-5 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}

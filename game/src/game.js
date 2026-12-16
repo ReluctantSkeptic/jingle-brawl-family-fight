@@ -1612,7 +1612,7 @@ export class Game {
         a.hit.add(o.pid);
         if (counter) {
           const until = Math.max(f.hitStopUntil, o.hitStopUntil) + HIT_STOP.counter; f.hitStopUntil = until; o.hitStopUntil = until;
-          if (!(this.time < (f.counterPopT || 0))) { f.counterPopT = this.time + 2; this.pops.push({ text: "COUNTER!", x: at.x, y: at.y - 90, t: 0, color: "#ffd23f", small: true }); }
+          if (!(this.time < (f.counterPopT || 0))) { f.counterPopT = this.time + 2; this.pops.push({ text: "COUNTER!", x: at.x, y: at.y - 150, t: 0, color: "#ffd23f", small: true }); }
         }
       }
     }
