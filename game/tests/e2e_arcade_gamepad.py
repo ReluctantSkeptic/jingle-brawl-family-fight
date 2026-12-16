@@ -167,6 +167,9 @@ def teams_and_cpus(br, errors):
     assert len(fs) == 4 and sorted(f[1] for f in fs) == sorted(t), (fs, t)
     # A special must not freeze anyone else: 2P casts while 1P keeps walking and the clock runs.
     page.evaluate("__solo.game.get('p2').meter=100")
+    # a clear lane: the flake was the human walking into a teammate standing in front (a wall, not a freeze)
+    page.evaluate("(()=>{const g=__solo.game,h=g.get('human');h.x=800;for(const f of g.fighters)if(f!==h&&f.team===h.team)f.x=300;})()")
+    time.sleep(0.05)
     page.evaluate("window.__s0=[__solo.game.get('human').x,__solo.game.timer]")
     page.evaluate("__pad.axis(0,0,1)")
     page.evaluate("__pad.set(1,5,true)"); time.sleep(0.12); page.evaluate("__pad.set(1,5,false)"); time.sleep(0.12)
