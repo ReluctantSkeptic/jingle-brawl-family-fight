@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 :is(#char-grid,.pick-grid) .char-tile .tile-portrait {
-  object-fit: contain; object-position: center bottom; image-rendering: auto;
+  object-fit: contain; object-position: center bottom; image-rendering: pixelated;
   transform-origin: 50% 88%;
 }
 :is(#char-grid,.pick-grid) .char-tile.soon .tile-portrait { padding: 0; }
@@ -42,16 +42,15 @@
 .retro-picker .pick .tile-art { height: auto; aspect-ratio: 3 / 4; }
 .retro-picker .char-tile.pick { aspect-ratio: auto; }
 
-/* FGDF-39: select portraits and the featured in-game sprite stay at their native
-   sheet resolution and are scaled with a smooth filter, never nearest-neighbour. */
+/* Pixel-art portraits & sprites stay razor-sharp with nearest-neighbour scaling across every menu and HUD. */
 :is(#char-grid,.pick-grid) .char-tile .tile-portrait,
-.feat-face, .vs-face, .sel-tile img {
-  image-rendering: auto !important;
+.feat-face, .vs-face, .sel-tile img, .ts-fam img, .hud-face {
+  image-rendering: pixelated !important;
 }
 .feat-spr-slot canvas.feat-duel,
 .sel-big, .vs-l canvas, .vs-r canvas, .ts-pv-spr, .ts-fighter, .arc-tspr-l, .arc-tspr-r,
 .cont-spr, .res-hero canvas {
-  image-rendering: auto !important;
+  image-rendering: pixelated !important;
   object-fit: contain;
   max-width: 100%;
   max-height: 100%;
