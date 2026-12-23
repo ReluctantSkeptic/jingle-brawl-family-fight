@@ -84,7 +84,13 @@ export function facingRows(atlas, face) {
 /** Map sim time inside an attack (startup / active / recover) onto the atlas row so the strike frames land on the active window. */
 export function attackFrame(n, strike, m, t, ms) {
   const [s0, s1] = strike;
-  if (t < m.startup) return Math.min(s0 - 1, Math.floor((t / m.startup) * s0));
+  if (t < m.startup) {
+    if (s0 <= 1) return 0;
+    const u = t / m.startup;
+    // Hold wind-up anticipation for ~60% of startup, then snap into the pre-strike frame.
+    if (u < 0.6) return Math.min(s0 - 2, Math.floor((u / 0.6) * (s0 - 1)));
+    return s0 - 1;
+  }
   if (t < m.startup + m.active) {
     const progress = (t - m.startup) / m.active;
     if (ms && s1 === s0 + 1) return progress < ms[s0] / (ms[s0] + ms[s1]) ? s0 : s1;

@@ -299,9 +299,9 @@ export const TEAMS = [
 
 export const MOVES = {
   lp: { label: "Jab", startup: 0.033, active: 0.08, recover: 0.14, dmg: 3, range: 130, kb: 200, up: 80, kind: "punch" },
-  hp: { label: "Big Punch", startup: 0.17, active: 0.10, recover: 0.24, dmg: 11, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
+  hp: { label: "Big Punch", startup: 0.17, active: 0.10, recover: 0.223, dmg: 11, range: 155, kb: 560, up: 320, kind: "punch", heavy: true },
   lk: { label: "Kick", startup: 0.049, active: 0.10, recover: 0.14, dmg: 4, range: 165, kb: 260, up: 60, kind: "kick" },
-  hk: { label: "Big Kick", startup: 0.19, active: 0.12, recover: 0.28, dmg: 13, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
+  hk: { label: "Big Kick", startup: 0.19, active: 0.12, recover: 0.263, dmg: 13, range: 195, kb: 680, up: 460, kind: "kick", heavy: true },
   // t215u: the same four buttons in the air (jump punch / jump kick: one move for light and heavy) and from a crouch (hold down):
   // down+punch = a rising uppercut that launches, down+kick = a low sweep that a standing guard can't block. game.js moveFor() picks them.
   jp: { label: "Jump Punch", startup: 0.06, active: 0.16, recover: 0.14, dmg: 6, range: 140, kb: 320, up: 160, kind: "punch", air: true },

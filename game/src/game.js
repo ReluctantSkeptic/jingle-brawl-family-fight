@@ -146,7 +146,7 @@ export class Game {
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
     this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop(); this.fireside = new FiresideBackdrop();
     this.reduceStageMotion = () => false;
-    this.time = 0; this.shake = 0; this.casts = []; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
+    this.time = 0; this.realTime = 0; this.shake = 0; this.shakeDir = null; this.koPunchT = 0; this.casts = []; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0; this.actSeq = 0;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     // Game feel: a camera that tracks and zooms a little, KO slow motion, impact frames.
@@ -156,7 +156,7 @@ export class Game {
   // players: [{pid,name,char,team}]
   startRound(players) {
     this.round++;
-    this.pending = []; this.shake = 0; this.dark = 0; this.spRecs = []; this.spCtx = null;
+    this.pending = []; this.shake = 0; this.shakeDir = null; this.koPunchT = 0; this.realTime = 0; this.dark = 0; this.spRecs = []; this.spCtx = null;
     this.ents = []; this.parts = []; this.pops = []; this.casts = []; this.winner = null;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     this.slowmo = 0; this.impact = 0; this.koFocus = null; this.cam = { x: W / 2, z: 1 };
@@ -170,7 +170,7 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, actT: 0, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitFlash: 0, hitT: 9, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, actT: 0, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitStopDir: 0, hitFlash: 0, spFlashT: 0, hitT: 9, recoilT: 0, recoilDur: 0.18, recoilDir: 1, recoilAmp: 1, spRecoilT: 0, spRecoilDur: 0.16, spRecoilDir: 1, koSpin: null, winHopT: 0, winHopDur: 0.42, trail: Array.from({ length: 4 }, () => ({ active: false, x: 0, y: 0, face: 1, row: "sp", idx: 0, age: 0 })), trailHead: 0, trailAcc: 0, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
     this.finishReason = null;
@@ -230,7 +230,7 @@ export class Game {
   blocked(o, f, m, at) {
     if (m.low || !o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;   // t215u: the low kick goes under a standing guard
     o.hp = Math.max(1, o.hp - 1); o.vx = f.face * (m.heavy ? 520 : 380); o.guardFlash = 0.18;
-    f.hitStopUntil = Math.max(f.hitStopUntil, this.time + HIT_STOP.block); o.hitStopUntil = Math.max(o.hitStopUntil || 0, this.time + HIT_STOP.block); this.sfx.hit?.(false, 1);
+    f.hitStopUntil = Math.max(f.hitStopUntil, this.time + HIT_STOP.block); o.hitStopUntil = Math.max(o.hitStopUntil || 0, this.time + HIT_STOP.block); o.hitStopDir = f.face; f.hitStopDir = -f.face; this.sfx.hit?.(false, 1);
     o.blockT = BLOCK_STUN;   // polish r2: blockstun, so a blocked jab cannot be answered on the very next frame
     this.parts.push({ type: "pburst", x: at.x, y: at.y, t: 0, life: 0.12, big: false, dir: -f.face, cover: 0, block: true });
     this.pops.push({ text: "BLOCK!", x: at.x, y: at.y - 40, t: 0, color: "#9fe3ff", small: true });
@@ -324,7 +324,13 @@ export class Game {
     if (capped) { kbx *= 1.5; kbUp = Math.max(kbUp, 520); stun = Math.max(stun, 0.5); }
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
+    const hitDir = direction || Math.sign(kbx) || (src ? src.face : -target.face) || 1;
     target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.chainBuffer = null; target.chainQueue = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0; target.hitZone = at?.zone || "mid";   // t222u
+    target.recoilT = 0.18; target.recoilDur = 0.18; target.recoilDir = hitDir; target.recoilAmp = heavy || capped || target.hp <= 0 ? 1.35 : 1;
+    target.squashT = Math.max(target.squashT || 0, heavy || capped || target.hp <= 0 ? 0.14 : 0.1);
+    target.hitStopDir = hitDir;
+    if (src) src.hitStopDir = -hitDir;
+    if (this.spCtx || !direction) target.spFlashT = Math.max(target.spFlashT || 0, 0.045);
     combo.dmg += dealt; target.combo = combo;
     // The string ends here: a short invulnerability lets the target get back in.
     if (capped) target.inv = Math.max(target.inv, 0.75);
@@ -368,10 +374,12 @@ export class Game {
     this.sfx.hit(heavy || dmg >= 9, dmg);
     this.hooks.onHit?.(target.dummy ? null : target.pid, dmg, src?.dummy ? null : src?.pid, !!heavy);
     if (target.hp <= 0) {
-      target.ko = true; target.koT = 0; target.vy = -900; target.vx = Math.sign(kbx || 1) * 600; target.mode = null;
+      const koDir = Math.sign(kbx || hitDir || 1) || 1;
+      target.ko = true; target.koT = 0; target.vy = -900; target.vx = koDir * 600; target.mode = null; target.tumbleT = 0; target.rollA = 0; target.rolling = false; target.rollHeld = false; target.flipT = 0;
+      target.koSpin = { dir: koDir, angle: 0, turns: 1.75, landed: false, bounceT: 0, bounceDur: 0.28, bounceAmp: 0 };
       if (src) src.kos++;
-      this.shake = 20; this.whiteout = 0.22; this.sfx.ko();
-      if (!this.reduceStageMotion()) { this.slowmo = KO_SLOWMO; this.koFocus = { x: target.x, y: target.y - 120 }; }
+      this.shake = 20; this.shakeDir = { x: koDir, y: -0.35 }; this.whiteout = 0.22; this.sfx.ko();
+      if (!this.reduceStageMotion()) { this.slowmo = KO_SLOWMO; this.koPunchT = 0.26; this.koFocus = { x: target.x, y: target.y - 120 }; }
     }
     if (this.spCtx && target === this.spCtx.target) this.spCtx.dealt += dealt;
     return true;
@@ -516,6 +524,7 @@ export class Game {
     const wall = dir > 0 ? RIGHT : LEFT;
     o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
     const at = { x: o.x - dir * 36, y: hit.y };
+    if (!c.flashed) { c.flashed = true; o.spFlashT = Math.max(o.spFlashT || 0, 0.045); this.impact = Math.max(this.impact, 0.04); }
     this.juice(o, 0.1, 1);   // FGDF-42: shoved along, they jitter up/down/side to side
     if ((x + dir * gap - wall) * dir >= 0) {   // pinned at the wall: the last hit, with the knockdown
       const stop = this.time + 0.1; o.hitStopUntil = Math.max(o.hitStopUntil, stop);   // FGDF-42: a short hitstop on the rival for the big one (the caster's recovery timing is untouched)
@@ -1268,13 +1277,14 @@ export class Game {
   runSpecial(f, char, target) {
     const id = BY_ID[char]?.specialFx || char, dir = this.sideOf(f, target);
     const proj = this.projectileOf(char);
-    if (proj) { this.spawnProjectile(f, proj, target); f.spLock = true; if (proj.row && proj.landSeq) f.spRow = { row: proj.row, seq: proj.landSeq }; return; }   // t192u: Paul machine gun recovers on its own sp2 row
+    if (proj) { if (!proj.ride && !proj.tower) { f.spRecoilT = 0.16; f.spRecoilDur = 0.16; f.spRecoilDir = -dir; } this.spawnProjectile(f, proj, target); f.spLock = true; if (proj.row && proj.landSeq) f.spRow = { row: proj.row, seq: proj.landSeq }; return; }   // t192u: Paul machine gun recovers on its own sp2 row
     const vine = this.vineOf(char);
     if (vine) { this.spawnVine(f, vine, target); return; }
     const mat = this.matOf(char);
     if (mat) { this.spawnMat(f, mat, target); return; }
     const rider = this.rushOf(char) || RIDERS[id];
     if (rider) { if (rider.startPop) this.pops.push({ text: rider.startPop, x: f.x, y: f.y - 300, t: 0, color: "#e8364a", big: true }); f.mode = { type: rider.mode || "rush", rule: true, t: 0, hold: 0, cfg: rider, dir }; f.face = dir; f.aimSide = 0; f.vy = 0; f.y = GROUND - (rider.hover || 0); /* polish 2p: on its travel line from the start (a first-tick clash left one side mid-air) */ f.inv = Math.max(f.inv, 0.2); return; }
+    f.spRecoilT = 0.16; f.spRecoilDur = 0.16; f.spRecoilDir = -dir;
     const l = LEGACY[char] || LEGACY[id] || LEGACY.present, S = SPECIAL_RULE;
     this.spawnRuleEnt(f, { kind: l.kind, r: l.r, h: l.h, len: l.len, w: l.w, delay: 0, half: l.half, y: GROUND - l.y,
       hitDmg: this.specialHit(char), kb: 600, up: 700, stun: 0.6, pop: l.pop, popColor: l.popColor,
@@ -1455,12 +1465,15 @@ export class Game {
   // --- Simulation ---------------------------------------------------------
   step(dt) {
     const real = dt;
+    this.realTime += real;
+    if (this.koPunchT > 0) this.koPunchT = Math.max(0, this.koPunchT - real);
     if (this.slowmo > 0) { this.slowmo = Math.max(0, this.slowmo - real); dt *= 0.3; if (!this.slowmo) this.koFocus = null; }
     this.impact = Math.max(0, this.impact - real);
     this.updateCamera(real);
     this.time += dt;
     if (this.stageId !== "holiday-house") for (const s of this.flakes) { s.y += s.v * dt; s.x += Math.sin(this.time + s.s) * 20 * dt; if (s.y > H) { s.y = -10; s.x = rand(0, W); } }
     this.shake = Math.max(0, this.shake - dt * 60);
+    if (this.shake <= 0) this.shakeDir = null;
     this.whiteout = Math.max(0, this.whiteout - dt);
     for (const c of this.combos) c.t += dt;
     this.combos = this.combos.filter((c) => c.t < 1.3);
@@ -1523,7 +1536,10 @@ export class Game {
   endRound(win, reason = null) {
     if (this.phase !== "fight") return;
     this.phase = "over"; this.overT = 6; this.winner = win; this.finishReason = reason;
-    if (win >= 0) this.score[win]++;
+    if (win >= 0) {
+      this.score[win]++;
+      for (const f of this.fighters) if (f.team === win && !f.ko) { f.winHopT = 0.42; f.winHopDur = 0.42; }
+    }
     this.sfx.win();
     this.hooks.onRoundEnd && this.hooks.onRoundEnd(win);
   }
@@ -1556,7 +1572,7 @@ export class Game {
     }
     for (const f of this.fighters) {
       if (this.time < f.hitStopUntil) continue;
-      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
+      f.animT += dt; f.hitT += dt; f.hitFlash = Math.max(0, f.hitFlash - dt); f.spFlashT = Math.max(0, (f.spFlashT || 0) - dt); f.recoilT = Math.max(0, (f.recoilT || 0) - dt); f.spRecoilT = Math.max(0, (f.spRecoilT || 0) - dt); f.winHopT = Math.max(0, (f.winHopT || 0) - dt); f.squashT = Math.max(0, (f.squashT || 0) - dt); f.flipT = Math.max(0, (f.flipT || 0) - dt); f.paintT = Math.max(0, (f.paintT || 0) - dt); f.burnT = Math.max(0, (f.burnT || 0) - dt); f.jitT = Math.max(0, (f.jitT || 0) - dt); f.tumbleT = Math.max(0, (f.tumbleT || 0) - dt); f.danceT = Math.max(0, (f.danceT || 0) - dt); f.scrambleT = Math.max(0, (f.scrambleT || 0) - dt); f.spikeT = Math.max(0, (f.spikeT || 0) - dt); f.spikeAge = (f.spikeAge || 0) + dt; if (!f.jitT) f.jitA = 0;
       if (f.steamT > 0) { f.steamT -= dt; f.steamAcc = (f.steamAcc || 0) + dt; while (f.steamAcc > 0.03) { f.steamAcc -= 0.03; const h = bodyExtent(fightAtlas(f.char)).h; this.parts.push({ type: "steam", x: f.x + rand(-34, 34), y: f.y - rand(h * 0.3, h * 0.95), r: rand(16, 28), rise: rand(110, 190), ph: rand(0, 6), t: 0, life: rand(0.7, 1.0) }); } }
       if (f.burn) this.burnStep(f, dt);
       if (f.stinkT > 0) { f.stinkT = Math.max(0, f.stinkT - dt); if (f.ko) f.stinkT = 0; if (!(f.stinkT > 0)) f.input = this.stinkInput(f); }   // t197u: the stink wears off: the stick reads normally again
@@ -1567,7 +1583,30 @@ export class Game {
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
       if (f.meter < 100) f.spCue = false;
       else if (!f.spCue && !f.ko && !f.dummy && f.pid !== "cpu" && this.phase === "fight") { f.spCue = true; this.sfx.specialReady(); }
-      if (f.ko) { f.koT += dt; }
+      if (f.ko) {
+        f.koT += dt;
+        if (f.koSpin) {
+          if (!f.koSpin.landed && f.y < GROUND - 1) f.koSpin.angle = Math.min(f.koSpin.turns * Math.PI * 2, f.koSpin.angle + Math.PI * 2 * 2.8 * dt);
+          else if (f.koSpin.bounceT > 0) f.koSpin.bounceT = Math.max(0, f.koSpin.bounceT - dt);
+        }
+      }
+      if (f.trail) {
+        for (let ti = 0; ti < f.trail.length; ti++) {
+          const sl = f.trail[ti];
+          if (sl.active) { sl.age += dt; if (sl.age > 0.18) sl.active = false; }
+        }
+        if (f.mode?.type === "rush" && !f.ko && !this.reduceStageMotion()) {
+          f.trailAcc = (f.trailAcc || 0) + dt;
+          if (f.trailAcc >= 0.032) {
+            f.trailAcc = 0;
+            const at = f.char && fightAtlas(f.char);
+            const [trRow, trIdx] = at ? this.atlasPick(f, at) : ["sp", 0];
+            const sl = f.trail[f.trailHead];
+            sl.active = true; sl.x = f.x; sl.y = f.y; sl.face = f.face; sl.row = trRow; sl.idx = trIdx; sl.age = 0;
+            f.trailHead = (f.trailHead + 1) % f.trail.length;
+          }
+        }
+      }
       // movement
       if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
       if (f.slide) { const sl = f.slide; sl.t += dt; const k = Math.min(1, sl.t / sl.dur); f.x = sl.x0 + (sl.x1 - sl.x0) * (1 - (1 - k) * (1 - k)); f.vx = 0; if (k >= 1 || f.ko) f.slide = null; }   // FGDF-53: Paul's blunderbuss recoil
@@ -1607,6 +1646,13 @@ export class Game {
       f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.y >= GROUND) {
         if (airborne && f.vy > CRASH_VY) this.landPuff(f);
+        if (airborne && f.ko && f.koSpin && !f.koSpin.landed) {
+          f.koSpin.landed = true;
+          f.koSpin.bounceDur = 0.28;
+          f.koSpin.bounceT = 0.28;
+          f.koSpin.bounceAmp = clamp(Math.abs(f.vy) * 0.045, 22, 46);
+          this.dust(f.x, GROUND - 6, -Math.sign(f.vx || f.koSpin.dir || 1), 4);
+        }
         if (airborne && f.atk?.m.air) { f.atk = null; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }   // t215u: a jump attack ends on landing
         f.y = GROUND; f.vy = 0; f.airAtk = false;
       }
@@ -1721,7 +1767,7 @@ export class Game {
       if (overlap <= 0) continue;
       // b ends up on this side of a. polish 2p: two bodies on the exact same x (a jump landing on a rival pinned at the wall) keep last
       // tick's order, else the one coming down is put on the arena-centre side; the old tiebreak (a.face) always favoured team 0.
-      const side = Math.sign(dx) || Math.sign((b.sepX ?? b.x) - (a.sepX ?? a.x)) || (b.y < a.y ? Math.sign(W / 2 - a.x) : a.y < b.y ? Math.sign(b.x - W / 2) : 0) || a.face || 1;
+      const side = Math.sign(dx) || Math.sign((b.sepX ?? b.x) - (a.sepX ?? a.x)) || (b.y < a.y ? Math.sign(W / 2 - a.x) : a.y < b.y ? Math.sign(b.x - W / 2) : 0) || (a.atk && !b.atk ? Math.sign(W / 2 - a.x) : b.atk && !a.atk ? Math.sign(a.x - W / 2) : 0) || a.face || 1;
       let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
       if (!wa && !wb) wa = wb = 1;
       if ((side > 0 && a.x <= LEFT) || (side < 0 && a.x >= RIGHT)) wa = 0;
@@ -1812,9 +1858,9 @@ export class Game {
         const xs = live.map((f) => f.x), lo = Math.min(...xs), hi = Math.max(...xs);
         tx = (lo + hi) / 2; tz = clamp(W / (hi - lo + 760), 1, 1.09);
       }
-      if (this.koFocus) { tx = this.koFocus.x; tz = 1.2; }
+      if (this.koFocus) { tx = this.koFocus.x; tz = 1.2 + (this.koPunchT > 0 ? 0.06 * (this.koPunchT / 0.26) : 0); }
     }
-    const k = Math.min(1, dt * (this.koFocus ? 7 : 3.2));
+    const k = Math.min(1, dt * (this.koPunchT > 0 ? 15 : this.koFocus ? 7 : 3.2));
     this.cam.z += (tz - this.cam.z) * k;
     const half = W / (2 * this.cam.z);
     this.cam.x += (clamp(tx, half, W - half) - this.cam.x) * k;
@@ -1825,7 +1871,14 @@ export class Game {
   render() {
     const c = this.ctx;
     c.save();
-    if (this.shake > 0) c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+    if (this.shake > 0) {
+      if (this.shakeDir) {
+        const s = Math.sin(this.realTime * 95) * this.shake;
+        c.translate(s * this.shakeDir.x + rand(-this.shake * 0.3, this.shake * 0.3), s * this.shakeDir.y + rand(-this.shake * 0.3, this.shake * 0.3));
+      } else {
+        c.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+      }
+    }
     { const cf = this.ents.find((e) => e.kind === "chordfx"); if (cf && cf.beat > 0.001 && !this.reduceStageMotion()) { const s = 1 + 0.016 * cf.beat, ay = H * 0.64; c.translate(W / 2, ay); c.scale(s, s); c.translate(-W / 2, -ay); } }   // FGDF-45: the screen gently pulses to the chord's beat
     const z = this.cam.z;
     if (z > 1.0005) { const ay = H * 0.64; c.translate(W / 2, ay); c.scale(z, z); c.translate(-this.cam.x, -ay); }
@@ -1978,8 +2031,132 @@ export class Game {
   drawFighterAtlas(f, at, name = f.name) {
     const c = this.ctx;
     const [row, idx] = this.atlasPick(f, at);
+    const still = this.reduceStageMotion();
+    // Pre-allocated rush ghost afterimages drawn behind the main fighter (zero per-frame allocations)
+    if (f.trail && !still) {
+      for (let ti = 0; ti < f.trail.length; ti++) {
+        const sl = f.trail[ti];
+        if (!sl.active) continue;
+        const a = Math.max(0, 1 - sl.age / 0.18) * 0.36;
+        if (a <= 0.01) continue;
+        c.save();
+        c.translate(Math.round(sl.x), Math.round(sl.y));
+        c.globalAlpha = a;
+        drawFightFrame(c, at, sl.row, sl.idx, sl.face);
+        c.restore();
+      }
+    }
     c.save();
     c.translate(Math.round(f.x), Math.round(f.y));
+    const h = bodyExtent(at).h;
+    // Hitstop micro-vibration: directional +-2-3 px buzz while frozen
+    if (this.time < f.hitStopUntil && !still) {
+      const vibDir = f.hitStopDir || f.recoilDir || -f.face || 1;
+      const vib = ((Math.floor(this.realTime * 60 + 0.25) % 2) ? 1 : -1) * (f.ko ? 3 : 2.5);
+      c.translate(Math.round(vibDir * vib), 0);
+    }
+    // Special cast wind-up: pulsing team-color ground glow + anticipation crouch/squash -> release stretch
+    if (f.cast && !f.ko && !still) {
+      const p = clamp(f.cast.t / (f.cast.dur || SPECIAL_CAST), 0, 1);
+      const col = TEAMS[f.team]?.color || "#ffcf33";
+      const rx = 50 + 36 * p + Math.sin(this.realTime * 30) * 6, ry = 14 + 8 * p;
+      c.save();
+      c.fillStyle = col; c.globalAlpha = 0.22 + 0.38 * p;
+      c.beginPath(); c.ellipse(0, 2, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#fff8d6"; c.lineWidth = 3; c.globalAlpha = 0.45 + 0.45 * p;
+      c.beginPath(); c.ellipse(0, 2, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      if (p < 0.55) {
+        const sq = Math.sin((p / 0.55) * Math.PI * 0.5);
+        c.scale(1 + 0.09 * sq, 1 - 0.11 * sq);
+      } else {
+        const st = (p - 0.55) / 0.45;
+        c.scale(1 + 0.09 * (1 - st) - 0.05 * st, 1 - 0.11 * (1 - st) + 0.08 * st);
+      }
+    }
+    // Winner celebration hop + landing squash when round ends
+    if (this.phase === "over" && f.winHopT > 0 && !f.ko && !still) {
+      const u = 1 - f.winHopT / (f.winHopDur || 0.42);
+      if (u < 0.75) {
+        const hu = u / 0.75, lift = Math.sin(hu * Math.PI) * 34, stretch = Math.sin(hu * Math.PI);
+        c.translate(0, -Math.round(lift));
+        c.scale(1 - 0.05 * stretch, 1 + 0.07 * stretch);
+      } else {
+        const su = (u - 0.75) / 0.25, sq = Math.sin(su * Math.PI);
+        c.scale(1 + 0.14 * sq, 1 - 0.14 * sq);
+      }
+    }
+    // Subtle idle breathing & weight shift / run forward lean & step bounce / attack anticipation & lunge
+    if (!f.ko && !f.mode && !f.cast && f.stun <= 0 && !still) {
+      if (f.atk) {
+        const a = f.atk, m = a.m;
+        if (a.t < m.startup) {
+          const pull = Math.sin((a.t / Math.max(1e-4, m.startup)) * Math.PI * 0.5);
+          c.translate(Math.round(-f.face * 2 * pull), 0);
+        } else if (a.t < m.startup + m.active) {
+          c.translate(Math.round(f.face * (m.heavy ? 6 : 4)), 0);
+        } else {
+          const r = clamp((a.t - m.startup - m.active) / Math.max(1e-4, m.recover), 0, 1);
+          c.translate(Math.round(f.face * (m.heavy ? 6 : 4) * (1 - r) * (1 - r)), 0);
+        }
+      } else if (f.y >= GROUND - 1 && !f.crouch) {
+        if (Math.abs(f.vx) > 60) {
+          const runDir = Math.sign(f.vx), bob = Math.abs(Math.sin(f.animT * Math.PI * 3));
+          c.translate(0, -Math.round(bob * 3));
+          c.rotate(runDir * 0.04);
+        } else if (!(f.guardFlash > 0)) {
+          const br = Math.sin(f.animT * Math.PI * 2 * 1.25);
+          c.translate(Math.round(br), 0);
+          if (at.smooth) c.scale(1 - 0.006 * br, 1 + 0.012 * br);
+        }
+      }
+    }
+    // Block brace lean + compression on guard impact
+    if (f.guardFlash > 0 && !f.ko && !still) {
+      const bk = clamp(f.guardFlash / 0.18, 0, 1);
+      c.translate(Math.round(-f.face * 4 * bk), 0);
+      c.rotate(-f.face * 0.065 * bk);
+      c.scale(1 - 0.06 * bk, 1 + 0.03 * bk);
+    }
+    // Thrown/projectile special backward recoil lean
+    if (f.spRecoilT > 0 && !f.ko && !f.mode && !still) {
+      const u = 1 - f.spRecoilT / (f.spRecoilDur || 0.16);
+      const rk = Math.exp(-u * 4.5) * Math.cos(u * Math.PI * 1.2);
+      c.translate(Math.round((f.spRecoilDir || -f.face) * 9 * rk), 0);
+      c.rotate((f.spRecoilDir || -f.face) * 0.085 * rk);
+    }
+    // Directional hit recoil lean-back + spring recovery (light & heavy hits) + extra head-hit upper-body snap
+    if (f.recoilT > 0 && !f.ko && !f.tumbleT && !f.rollA && !f.burn && !still) {
+      const u = 1 - f.recoilT / (f.recoilDur || 0.18);
+      const sp = Math.exp(-u * 5.2) * Math.cos(u * Math.PI * 1.5);
+      const rDir = f.recoilDir || -f.face || 1, rAmp = f.recoilAmp || 1;
+      c.translate(Math.round(rDir * 6 * rAmp * sp), 0);
+      c.rotate(rDir * 0.08 * rAmp * sp);
+      if (f.hitZone === "hi" && f.hitT < 0.12) {
+        const hk = Math.sin((1 - f.hitT / 0.12) * Math.PI * 0.5);
+        c.translate(0, -h * 0.45);
+        c.rotate(rDir * 0.065 * rAmp * hk);
+        c.translate(0, h * 0.45);
+      }
+    }
+    // Full 1.5-2 turn KO air tumble + crisp draw-only ground bounce settling cleanly to fail pose
+    if (f.ko && f.koSpin && !f.rollA && !f.burn && !still) {
+      if (!f.koSpin.landed) {
+        c.translate(0, -h / 2); c.rotate(f.koSpin.dir * f.koSpin.angle); c.translate(0, h / 2);
+      } else if (f.koSpin.bounceT > 0) {
+        const bu = 1 - f.koSpin.bounceT / (f.koSpin.bounceDur || 0.28);
+        if (bu < 0.82) {
+          const hu = bu / 0.82, lift = Math.sin(hu * Math.PI) * f.koSpin.bounceAmp;
+          c.translate(0, -Math.round(lift));
+          const rem = ((f.koSpin.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          const shortest = rem > Math.PI ? rem - Math.PI * 2 : rem;
+          c.translate(0, -h / 2); c.rotate(f.koSpin.dir * shortest * (1 - hu)); c.translate(0, h / 2);
+        } else {
+          const su = (bu - 0.82) / 0.18, sq = Math.sin(su * Math.PI);
+          c.scale(1 + 0.12 * sq, 1 - 0.12 * sq);
+        }
+      }
+    }
     if (f.inv > 0 && Math.floor(this.time * 20) % 2 === 0 && !f.mode) c.globalAlpha = 0.6;
     if (f.mode && f.mode.type === "rodeo") { fx.reindeer(c, 0, 20, f.face, this.time); c.translate(-10 * f.face, -100); }
     if (f.squashT > 0) { const s = f.squashT / 0.4; c.scale(1 + 0.3 * s, 1 - 0.32 * s); }   // BOINK squash
@@ -2023,6 +2200,7 @@ export class Game {
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
     if (f.stinkT > 0 && !f.ko) this.drawStinkLines(c, f, bodyExtent(at).h);
+    if (f.spFlashT > 0) { c.save(); c.globalAlpha = Math.min(0.85, f.spFlashT * 20); c.fillStyle = "#fff7c2"; c.beginPath(); c.ellipse(f.x, f.y - 115, 68, 108, 0, 0, Math.PI * 2); c.globalCompositeOperation = "screen"; c.fill(); c.restore(); }
     if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
@@ -2033,6 +2211,13 @@ export class Game {
     const k = 3, w = 4 * P * k, hh = 6 * P * k, x0 = f.face * 46 - w / 2, y0 = -h * 0.62 - hh / 2;
     const fill = f.guardFlash > 0 ? "#ffffff" : "#7fd3ff", lite = "#d6f3ff", K = "#1a1430";
     c.save(); c.globalAlpha = 0.9; c.imageSmoothingEnabled = false;
+    if (f.guardFlash > 0) {
+      const pk = clamp(f.guardFlash / 0.18, 0, 1), cx = x0 + w / 2, cy = y0 + hh / 2, sc = 1 + 0.18 * pk;
+      c.translate(cx, cy); c.scale(sc, sc); c.translate(-cx, -cy);
+      c.save(); c.strokeStyle = "#d6f3ff"; c.lineWidth = 4; c.globalAlpha = 0.7 * pk;
+      c.strokeRect(x0 - 8 * (1.2 - pk), y0 - 8 * (1.2 - pk), w + 16 * (1.2 - pk), hh + 16 * (1.2 - pk));
+      c.restore();
+    }
     for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++) if (cols[r][q]) { c.fillStyle = K; c.fillRect(x0 + q * P * k - 4, y0 + r * P * k - 4, P * k + 8, P * k + 8); }
     for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++) if (cols[r][q]) { c.fillStyle = (q === 1 && r < 3) ? lite : fill; c.fillRect(x0 + q * P * k, y0 + r * P * k, P * k, P * k); }
     c.restore();

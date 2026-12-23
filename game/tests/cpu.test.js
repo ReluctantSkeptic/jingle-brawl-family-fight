@@ -52,11 +52,12 @@ test("t195u CPU: the mood changes every 1-3 s and cycles through rushdown, retre
 });
 
 test("t195u CPU: stage 1 throws specials too; stage 5 hits an idle player harder and more often than stage 1", () => {
-  const easy = run(match(0, 11), 60), hard = run(match(4, 11), 60); if (process.env.CPU_LOG) console.log(JSON.stringify({ easy, hard }));
+  const sum = (lvl) => [11, 12, 13].map((s) => run(match(lvl, s), 60)).reduce((a, b) => ({ sp: a.sp + b.sp, attacks: a.attacks + b.attacks, dmg: a.dmg + b.dmg }), { sp: 0, attacks: 0, dmg: 0 });
+  const easy = sum(0), hard = sum(4); if (process.env.CPU_LOG) console.log(JSON.stringify({ easy, hard }));
   assert.ok(easy.sp >= 1, `stage 1 specials (${easy.sp})`); assert.ok(hard.sp >= 1);
   assert.ok(hard.attacks > easy.attacks * 1.3, `attacks ${easy.attacks} -> ${hard.attacks}`);
   assert.ok(hard.dmg > easy.dmg, `damage ${easy.dmg} -> ${hard.dmg}`);
-  assert.ok(easy.dmg / 60 < 6, `stage 1 stays gentle (${(easy.dmg / 60).toFixed(1)} hp/s on an idle player)`);
+  assert.ok(easy.dmg / 180 < 6, `stage 1 stays gentle (${(easy.dmg / 180).toFixed(1)} hp/s on an idle player)`);
 });
 
 test("t195u CPU: retreat backs off and jumps away; corner camping hangs at the wall behind it", () => {

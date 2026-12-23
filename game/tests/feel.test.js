@@ -71,3 +71,65 @@ test("hitting a fighter during their wind-up is a COUNTER: extra freeze and one 
   assert.ok(g.pops.some((p) => p.text === "COUNTER!"), "COUNTER! callout");
   assert.ok(p1.hitStopUntil - g.time > HIT_STOP.light, "counter freezes longer than a plain jab");
 });
+
+test("juice pass: light hits trigger recoil lean + squash + hitstop dir; KOs trigger full air spin, ground bounce, camera punch, and winner hop", async () => {
+  const { MOVES } = await import("../src/roster.js");
+  const { attackFrame } = await import("../src/fightAtlas.js");
+  // 1-frame (~0.017 s) heavy recovery trim
+  assert.equal(MOVES.hp.recover, 0.223);
+  assert.equal(MOVES.hk.recover, 0.263);
+
+  // Snappier anticipation-to-strike curve holds wind-up for ~60% of startup then snaps
+  const m = { startup: 0.1, active: 0.1, recover: 0.2 };
+  assert.equal(attackFrame(6, [2, 3], m, 0.055), 0, "holds wind-up past 50% of startup");
+  assert.equal(attackFrame(6, [2, 3], m, 0.065), 1, "snaps to pre-strike after 60% of startup");
+
+  // Light hit recoil + squash + hitstop vibration direction
+  const { g, p1, p2 } = duel();
+  g.attack("p1", "lp");
+  for (let i = 0; i < 20 && p2.hp === 100; i++) g.step(1 / 60);
+  assert.ok(p2.recoilT > 0 && p2.recoilDir === 1, "light hit triggers directional recoil");
+  assert.ok(p2.squashT > 0, "light hit triggers impact squash");
+  assert.equal(p2.hitStopDir, 1);
+
+  // KO spin, ground bounce, camera punch, directional shake, and winner hop
+  const k = duel();
+  k.p2.hp = 5;
+  k.g.attack("p1", "hp");
+  for (let i = 0; i < 30 && !k.p2.ko; i++) k.g.step(1 / 60);
+  assert.ok(k.p2.ko && k.p2.koSpin, "KO sets koSpin");
+  assert.ok(k.g.koPunchT > 0 && k.g.shakeDir, "KO sets camera punch and directional shake");
+  assert.ok(k.p1.winHopT > 0, "winner gets celebratory hop on round end");
+  let spun = 0, bounced = false;
+  for (let i = 0; i < 120; i++) {
+    k.g.step(1 / 60);
+    spun = Math.max(spun, k.p2.koSpin.angle);
+    if (k.p2.koSpin.landed && k.p2.koSpin.bounceT > 0) bounced = true;
+  }
+  assert.ok(spun > Math.PI * 2, "KO spins at least 1+ full turn in air");
+  assert.ok(bounced, "KO triggers draw-only ground bounce on landing");
+});
+
+test("juice pass: rush specials populate pre-allocated trail ring buffer and projectile specials trigger caster recoil", () => {
+  const r = duel("esther", "paul", 400);
+  r.p1.meter = 100;
+  r.g.attack("p1", "sp");
+  let activeSlots = 0;
+  for (let i = 0; i < 80; i++) {
+    r.g.step(1 / 60);
+    const n = r.p1.trail.filter((s) => s.active).length;
+    if (n > activeSlots) activeSlots = n;
+  }
+  assert.equal(r.p1.trail.length, 4, "pre-allocated 4-slot trail ring buffer");
+  assert.ok(activeSlots >= 2, "rush special populates ghost afterimage slots");
+
+  const p = duel("slavic", "paul", 500);
+  p.p1.meter = 100;
+  p.g.attack("p1", "sp");
+  let sawRecoil = false;
+  for (let i = 0; i < 60; i++) {
+    p.g.step(1 / 60);
+    if (p.p1.spRecoilT > 0) sawRecoil = true;
+  }
+  assert.ok(sawRecoil, "thrown/projectile special triggers backward caster recoil");
+});
