@@ -22,7 +22,8 @@
 /* Generic plates */
 .arc-home { position: absolute; left: 12px; top: 12px; z-index: 30; height: 33px; --cut: 10px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; gap: 8px; }
 .arc-home b { color: var(--gold); font-weight: normal; }
-.arc-home:hover, .arc-home:focus-visible { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); }
+.arc-home:hover, .arc-home:focus-visible, .arc-home.is-selected { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); outline: none; }
+.arc-home:hover b, .arc-home:focus-visible b, .arc-home.is-selected b { color: var(--ink); }
 .arc-btns { display: flex; gap: 15px; justify-content: center; }
 .arc-btns.is-col { flex-direction: column; align-items: center; gap: 12px; }
 .arc-btn { height: 45px; --cut: 14px; padding: 0 30px; justify-content: center; transition: transform .18s cubic-bezier(.3,1.8,.5,1); }
@@ -41,9 +42,10 @@
 .arc-mode { display: inline-block; margin-top: 6px; padding: 4px 21px 1px; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; letter-spacing: 2px; color: #fff; transform: skewX(-12deg);
   background: linear-gradient(#ffb0b8 0 1px, #ff5a6a 1px 40%, #e2283c 40% 75%, #9a1028 75%); box-shadow: 0 0 0 1px var(--ink), 2px 2px 0 1px var(--ink); text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink);
   animation: px-slam .5s cubic-bezier(.3,.9,.4,1) .35s both; }
-.arc .arc-press { position: absolute; left: 0; right: 0; top: 402px; margin: 0 auto; width: 390px; z-index: 22; padding: 9px 0; border: 0; background: none; cursor: pointer; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; color: var(--gold); }
+.arc .arc-press { position: absolute; left: 0; right: 0; top: 382px; margin: 0 auto; width: 390px; z-index: 22; padding: 9px 0; border: 0; background: none; cursor: pointer; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; color: var(--gold); }
 .arc-press span { display: block; color: var(--gold); text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 2px 2px 0 var(--ink); }
 .arc .arc-press:focus-visible { outline: none; }
+.arc-title .title-hints { bottom: 32px; z-index: 22; }
 .arc-tspr { position: absolute; bottom: 9px; z-index: 10; animation: arc-fin .6s cubic-bezier(.2,1.4,.4,1) .3s both; }
 .arc-tspr-l { left: 15px; } .arc-tspr-r { right: 15px; animation-name: arc-fin-r; }
 @keyframes arc-fin { from { transform: translateX(-300px); } } @keyframes arc-fin-r { from { transform: translateX(300px); } }
@@ -259,7 +261,8 @@
 .res-stats dt { font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); }
 .res-stats dd { margin: 0; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 41px; line-height: 1; line-height: .9; color: #fff; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink); }
 .res-stats dd small { font-family: "Jersey 15", "Jersey 10", monospace; font-size: 27px; line-height: 1; margin-left: 6px; color: #cfe3ff; }
-.res-btns { position: absolute; left: 0; right: 0; bottom: 18px; }
+.res-btns { position: absolute; left: 0; right: 0; bottom: 42px; }
+.arc-results .px-prompts, .arc-pause .px-prompts { bottom: 10px; z-index: 30; }
 
 /* ------------------------------------------------------------------ pause */
 .arc-pause { background: rgba(8,4,26,.78); z-index: 50; }
@@ -350,7 +353,7 @@
 .arc[data-orient="port"] .res-stats { left: 36px; right: 36px; width: auto; top: 525px; flex-direction: row; flex-wrap: wrap; gap: 9px; }
 .arc[data-orient="port"] .res-stats div { flex: 1 1 210px; }
 .arc[data-orient="port"] .res-stats dd { font-family: "Jersey 25", "Jersey 10", monospace; font-size: 41px; line-height: 1; }
-.arc[data-orient="port"] .res-btns { flex-direction: column; align-items: center; bottom: 24px; gap: 12px; }
+.arc[data-orient="port"] .res-btns { flex-direction: column; align-items: center; bottom: 48px; gap: 12px; }
 .arc[data-orient="port"] .res-btns .arc-btn { width: 330px; height: 57px; }
 .arc[data-orient="port"] .pause-h { top: 180px; }
 .arc[data-orient="port"] .arc-pause .arc-btns { top: 315px; }
@@ -359,7 +362,7 @@
 
 /* ---- local players: gamepads + 2-4P (gamepad.js) ---- */
 .px-key-pad { border-radius: 11px; color: #fff; background: #2a1b5e; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 1px 0 #6a5ab8, 0 2px 0 var(--ink); }
-.arc-padhint { position: absolute; left: 0; right: 0; top: 462px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); z-index: 22; pointer-events: none; }
+.arc-padhint { position: absolute; left: 0; right: 0; top: 438px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); z-index: 22; pointer-events: none; }
 .arc[data-touch="1"]:not(.pad-seen) .arc-padhint, .arc[data-orient="port"] .arc-padhint { display: none; }
 
 .sel-join { position: absolute; left: 50%; top: 380px; width: 214px; transform: translateX(-50%); margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; z-index: 21; }
@@ -371,7 +374,7 @@
 .sel-seat[data-team="0"] em { background: #e8364a; } .sel-seat[data-team="1"] em { background: #22a35a; }
 .sel-seat span { display: none; }
 .sel-seat[data-seat="0"] { --c: #ff2e48; } .sel-seat[data-seat="1"] { --c: #2e8bff; } .sel-seat[data-seat="2"] { --c: #23b45a; } .sel-seat[data-seat="3"] { --c: #e8961a; }
-.sel-seat:not(.is-on) { opacity: .8; } .sel-seat:not(.is-on) b { animation: sel-q 1s steps(2) infinite; color: var(--gold); }
+.sel-seat:not(.is-on) { opacity: .8; } .sel-seat:not(.is-on) b { animation: px-blink 1.2s steps(1) infinite; color: var(--gold); }
 .sel-seat.is-on b { color: #fff; } .sel-seat.is-ready b { color: var(--gold); } .sel-seat.is-off b { color: #ff6a6a; }
 .arc[data-orient="port"] .sel-join { display: none; }
 .arc[data-touch="1"]:not(.pad-seen):not(.is-multi) .sel-join { display: none; }
@@ -390,14 +393,6 @@
 .arc-results.is-versus .res-vs { display: block; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 54px; line-height: 1; font-weight: normal; color: var(--gold); text-transform: uppercase; text-align: center; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 4px 4px 0 var(--ink); }
 
 .sel-seat.is-cpu { --c: #7a72a8; }
-.sel-cpubtns { position: absolute; left: calc(50% + 116px); top: 380px; display: flex; flex-direction: column; gap: 3px; z-index: 21; }
-.sel-cpubtns button { height: 20px; padding: 0 6px; border: 0; cursor: pointer; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); background: rgba(14,6,30,.78); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px var(--plum); }
-.sel-cpubtns button:hover:not(:disabled) { color: #fff; background: var(--plum); }
-.sel-cpubtns button:disabled { opacity: .4; cursor: default; }
-.arc[data-orient="port"] .sel-cpubtns, .arc[data-touch="1"]:not(.pad-seen):not(.is-multi) .sel-cpubtns { display: none; }
-.arc-select .px-prompts.sel-teamhelp { bottom: 30px; z-index: 30; }
-.sel-th-pad { display: none; } .arc.has-pad .sel-th-pad { display: flex; } .arc.has-pad .sel-th-kb { display: none; }
-.arc[data-touch="1"]:not(.pad-seen) .sel-teamhelp, .arc[data-orient="port"] .sel-teamhelp { display: none; }
 
 /* ---- stable player colours (port = 1P red, 2P blue, 3P green, 4P orange) ---- */
 .sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #ff2e48; } .sel-mk .mk-p1 { background: #ff2e48; }
@@ -424,9 +419,7 @@
 .arc[data-screen="pause"] .arc-pad .pad-b { visibility: hidden; }
 @media (pointer: coarse) { .arc-btn { min-height: 44px; } }
 
-/* Single-mode hints: team/CPU hints follow the input mode; touch hides every key-hint bar. */
-.arc[data-hint="gamepad"] .sel-th-pad { display: flex; } .arc[data-hint="gamepad"] .sel-th-kb { display: none; }
-.arc[data-hint="keyboard"] .sel-th-pad { display: none; } .arc[data-hint="keyboard"] .sel-th-kb { display: flex; }
+/* Single-mode hints: touch hides every key-hint bar. */
 .arc[data-hint="touch"] .px-prompts, .arc [data-solo-hints][hidden] { display: none !important; }
 
 /* Arcade 2-player overhaul: P1 blue (left), P2 red / CPU (right); only two player slots. */
@@ -441,7 +434,6 @@
 .sel-seat[data-seat="0"] { --c: #2e8bff; }
 .sel-seat[data-seat="1"] { --c: #ff2e48; }
 .sel-seat.is-cpu { --c: #8a82b8; }
-.sel-cpubtns, .sel-teamhelp { display: none !important; }
 .sel-mk .mk-p1 { background: #2e8bff; }
 .sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #2e8bff; }
 .sel-mk .mk-p2 { background: #ff2e48; }

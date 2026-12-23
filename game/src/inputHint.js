@@ -44,6 +44,22 @@ export function getInputHintMode() {
   return detectInputHintMode();
 }
 
+// Resolve positional face-button tokens (OK/BK, SOUTH/EAST/WEST/NORTH, or Xbox-named A/B/X/Y)
+// to the printed face-button letter for the active controller layout:
+//   xbox:     SOUTH/OK/A -> A, EAST/BK/B -> B, WEST/X -> X, NORTH/Y -> Y
+//   nintendo: SOUTH/OK/A -> B, EAST/BK/B -> A, WEST/X -> Y, NORTH/Y -> X
+// Non-face labels (D-PAD, LB, RB, START, etc.) are returned unchanged.
+const PAD_FACE_LABELS = {
+  xbox: { OK: "A", BK: "B", SOUTH: "A", EAST: "B", WEST: "X", NORTH: "Y", A: "A", B: "B", X: "X", Y: "Y" },
+  nintendo: { OK: "B", BK: "A", SOUTH: "B", EAST: "A", WEST: "Y", NORTH: "X", A: "B", B: "A", X: "Y", Y: "X" },
+};
+
+export function resolvePadLabel(label, layout) {
+  const k = String(label || "").toUpperCase();
+  const style = (layout ?? getPadLayout()) === "nintendo" ? "nintendo" : "xbox";
+  return PAD_FACE_LABELS[style][k] ?? label;
+}
+
 // Calls fn(mode) now and whenever the mode may change: gamepad connect/disconnect
 // events, pointer-type media changes, and a light poll (browsers only reveal a
 // pad after a button press, so events alone are not enough).

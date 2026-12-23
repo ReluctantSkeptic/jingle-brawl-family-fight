@@ -1,21 +1,35 @@
 /* TV character select only: one arcade screen, not a collection of portrait cards. */
 .host #lobby.retro-select {
-  --tv-ink:#080e1c; --tv-gold:#ffdd88; --tv-white:#fff5db; --tv-mute:#dee3f4;
-  --tv-red:#e66575; --tv-green:#66c9a1;
-  --tv-qr:clamp(64px,9.2vmin,103px);
-  --tv-gap:clamp(6px,1.2vh,15px);
+  --ink:#0e061e; --navy:#1a1446; --deep:#120c34; --plum:#2a1b5e;
+  --gold:#ffd23f; --gold2:#ffa21f; --gold3:#c0641a;
+  --red:#e2283c; --red2:#9a1028; --blue:#2a78e6; --blue2:#133a8a;
+  --snow:#cfe3ff; --mint:#4fd16b;
+  --tv-ink:#0e061e; --tv-gold:#ffd23f; --tv-white:#fff5db; --tv-mute:#cfe3ff;
+  --tv-red:#e2283c; --tv-green:#2db34c;
+  --tv-qr:clamp(92px,11.2vmin,132px);
+  --tv-gap:clamp(6px,1.2vh,14px);
   --tv-stage:minmax(0,1fr);
   --tray-overhang:clamp(0px, (100vw - 1260px) * .16, 130px);
   --rail-inner: max(0px, calc(var(--tray-overhang) / 2 - 12px));
   position:fixed; isolation:isolate; display:grid;
   grid-template-columns:minmax(0,1fr); grid-template-rows:auto var(--tv-stage) auto;
-  gap:var(--tv-gap); padding:clamp(29px,3.9vh,46px) clamp(14px,2.7vw,52px) clamp(10px,2.2vh,22px);
+  gap:var(--tv-gap); padding:clamp(28px,3.6vh,42px) clamp(14px,2.7vw,52px) clamp(8px,1.6vh,16px);
   overflow:hidden;
   background:
     linear-gradient(180deg,#15173540,transparent 47%,#1116339e 85%,#11142d),
     repeating-linear-gradient(0deg,#070c161a 0 1px,transparent 1px 4px),
     linear-gradient(111deg,#512b83,#29398b 43%,#26337d 60%,#286170);
   color:var(--tv-white);
+}
+.host #lobby.retro-select [hidden] { display: none !important; }
+.host #lobby.retro-select .is-selected:focus, .host #lobby.retro-select .is-selected:focus-visible { outline: none; }
+.host #lobby.retro-select .host-lights {
+  position: absolute; left: 0; top: 0; width: 100%; height: clamp(28px, 3.8vh, 42px);
+  z-index: 4; pointer-events: none; image-rendering: pixelated;
+}
+.host #lobby.retro-select .host-snow {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 2; pointer-events: none; image-rendering: pixelated;
 }
 .host #lobby.retro-select::before {
   content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
@@ -32,42 +46,69 @@
 .host #lobby.retro-select .lights i::before { width:5px;height:4px;left:1.5px;top:-3px; }
 
 .host #lobby.retro-select .select-top {
-  display:grid;position:relative;
-  grid-template-columns:1fr 1fr;
-  align-items:center; gap:clamp(6px,1.6vw,25px);padding:0 0 2px;border:0;
+  display:grid;position:relative;z-index:5;
+  grid-template-columns:1fr auto;
+  align-items:center; gap:clamp(8px,1.6vw,25px);padding:0 0 2px;border:0;
 }
-.host #lobby.retro-select .select-top .logo.small { justify-self:start;align-items:flex-start;font-style:italic; }
-.host #lobby.retro-select .select-top .logo.small span {
-  font-size:clamp(21px,2.8vw,50px);line-height:.76;letter-spacing:-.02em;color:var(--tv-white);
-  -webkit-text-stroke:1px #613e34;
-  text-shadow:0 3px #ad683e,0 6px #672c39,0 8px #171323;
+.host #lobby.retro-select .select-brand {
+  display:flex;align-items:center;gap:clamp(10px,1.4vw,20px);justify-self:start;
 }
-.host #lobby.retro-select .select-top .logo.small span+span {
-  color:#ffcd78;margin-left:.075em;transform:none;
-  text-shadow:0 3px #b65b48,0 6px #672b46,0 8px #171323;
+.host #lobby.retro-select .host-back {
+  height:36px;--cut:10px;font-family:"Neo","Press Start 2P",monospace;font-size:16px;line-height:1;
+  gap:8px;white-space:nowrap;flex:none;
+}
+.host #lobby.retro-select .host-back b { color:var(--gold);font-weight:normal; }
+.host #lobby.retro-select .host-back.is-selected b { color:var(--ink); }
+.host #lobby.retro-select .host-logo {
+  height:clamp(44px,6.4vh,66px);width:auto;display:block;
+  image-rendering:pixelated;filter:drop-shadow(0 3px 0 #0e061e);
 }
 .host #lobby.retro-select .select-title {
   width:100%;flex:none;text-align:center;
 }
 .host #lobby.retro-select .choose {
-  margin:0;animation:none;font-size:clamp(23px,3.15vw,58px);line-height:.92;font-style:italic;
-  letter-spacing:.005em;color:var(--tv-gold);-webkit-text-stroke:1.4px #7e3d32;
-  text-shadow:0 3px #ba5a3e,0 5px #632c43,0 7px 12px #101328;
+  margin:0;animation:none;font-family:"Jersey 25","Jersey 10",monospace;
+  font-size:clamp(28px,3.6vw,56px);line-height:1;letter-spacing:1px;
+  -webkit-text-stroke:0;text-shadow:none;
 }
-.host #lobby.retro-select .select-room {
-  grid-column:2;justify-self:end;display:grid;grid-template-columns:auto var(--tv-qr);
-  grid-template-rows:1fr auto;align-items:center;gap:2px 7px;padding:0;
+.host #lobby.retro-select .select-room.px-frame {
+  grid-column:2;justify-self:end;display:flex;flex-direction:row;align-items:center;gap:clamp(10px,1.1vw,16px);
+  padding:6px 10px;background:rgba(14,10,44,0.94);background-clip:padding-box;
+  filter:drop-shadow(0 4px 0 #0e061e);
+}
+.host #lobby.retro-select .select-room-meta {
+  display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:3px;min-width:0;
+}
+.host #lobby.retro-select .select-room-eyebrow {
+  font-family:"Neo","Press Start 2P",monospace;font-size:12px;line-height:1;
+  background:var(--gold);color:var(--ink);padding:2px 6px 1px;border-radius:0;
+  box-shadow:0 0 0 1px var(--ink);letter-spacing:1px;text-transform:uppercase;
+}
+.host #lobby.retro-select .select-room .join-caption {
+  color:#cfe3ff;font-family:"Neo","Press Start 2P",monospace;font-size:12px;line-height:1.1;
+  font-weight:normal;letter-spacing:1px;text-transform:uppercase;text-shadow:1px 1px 0 var(--ink);
+}
+.host #lobby.retro-select .select-room-code {
+  display:block;font-family:"Jersey 25","Jersey 10",monospace;
+  font-size:clamp(30px,2.9vw,46px);line-height:0.9;letter-spacing:3px;
+  color:var(--gold);font-weight:normal;
+}
+.host #lobby.retro-select .select-room .url {
+  margin:0;color:#b9b2e8;opacity:1;font-family:"Neo","Press Start 2P",monospace;
+  font-size:11px;line-height:1.1;max-width:30ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .host #lobby.retro-select .select-room .qr.mini {
-  grid-column:2;grid-row:1 / 3;width:var(--tv-qr);height:var(--tv-qr);
-  margin:0;padding:4px;border:0;border-radius:0;box-shadow:0 0 0 2px #eac98a,0 3px 0 2px #131321;
+  width:var(--tv-qr);height:var(--tv-qr);flex:none;
+  margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
 }
-.host #lobby.retro-select .select-room .code {
-  grid-column:1;grid-row:1;margin:0;line-height:1.05;text-transform:uppercase;white-space:nowrap;
+.host #lobby.retro-select .select-room .qr-quiet {
+  width:100%;height:100%;background:#ffffff;padding:6px;
+  border:2px solid #0e061e;box-shadow:0 0 0 2px #ffd23f;border-radius:0;
+  display:grid;place-items:center;
 }
-.host #lobby.retro-select .select-room .join-caption {color:var(--tv-mute);font-size:clamp(8px,.78vw,14px);font-weight:900;letter-spacing:.025em;}
-.host #lobby.retro-select .select-room .code b {display:block;margin-top:4px;font-size:clamp(17px,2.1vw,32px);letter-spacing:.12em;color:var(--tv-gold);}
-.host #lobby.retro-select .select-room .url {grid-column:1;grid-row:2;margin:0;color:var(--tv-mute);opacity:.92;font-size:10px;word-break:normal;overflow-wrap:anywhere;max-width:24ch;justify-self:end;}
+.host #lobby.retro-select .select-room .qr-quiet svg {
+  width:100%;height:100%;display:block;
+}
 
 .host #lobby.retro-select .select-body {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);
@@ -112,10 +153,11 @@
 }
 .host #lobby.retro-select .char-grid .char-tile b {
   display:block;align-self:stretch;align-content:center;
-  margin:0;padding:0 1px;min-width:0;height:auto;max-width:100%;
-  font:900 clamp(7px,16.3cqw,15px)/1.05 var(--body);letter-spacing:0;text-transform:uppercase;
-  text-align:center;color:var(--tv-white);text-shadow:0 1px #080c17;
-  background:#10182f;border-top:1px solid #acbdd07a;
+  margin:0;padding:0 2px;min-width:0;height:auto;max-width:100%;
+  font-family:"Neo","Press Start 2P",monospace;font-weight:normal;
+  font-size:clamp(8px,15.5cqw,14px);line-height:1.05;letter-spacing:0;text-transform:uppercase;
+  text-align:center;color:#fff;text-shadow:1px 1px 0 #0e061e;
+  background:#120c34;border-top:1px solid #6a5cc8;
 }
 .host #lobby.retro-select .char-grid .tile-art {
   grid-row:1;position:relative;min-width:0;min-height:0;width:100%;height:100%;border-radius:0;overflow:hidden;
@@ -267,22 +309,46 @@
 .host #lobby.retro-select .featured-col:has(.feat:nth-child(n+5)) {--art-scale:4.75;}
 
 .host #lobby.retro-select .select-dock {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 12px;
-  padding:clamp(5px,1.05vh,11px) 0 0;
-  border-top:1px solid #e5bc7359;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 14px;
+  padding:clamp(6px,1.05vh,10px) 0 0;
+  border-top:2px solid rgba(255,210,63,.45);
 }
 .host #lobby.retro-select .select-dock .hint {
-  grid-column:1;grid-row:1;margin:0;color:var(--tv-mute);font-size:clamp(11px,1.18vw,19px);line-height:1.27;opacity:1;
+  grid-column:1;grid-row:1;margin:0;padding-left:48px;color:#cfe3ff;
+  font-family:"Neo","Press Start 2P",monospace;font-size:14px;line-height:1.25;opacity:1;
+  text-shadow:1px 1px 0 #0e061e;
 }
 .host #lobby.retro-select .select-dock:has(.result:not(:empty)) .hint {grid-row:2;}
-.host #lobby.retro-select .select-dock .lobby-actions {grid-column:2;grid-row:1 / span 2;margin:0;gap:clamp(4px,.7vw,11px);}
-.host #lobby.retro-select .select-dock .btn {
-  min-height:35px;padding:8px 10px 6px;border:1px solid #e4c285a6;border-radius:0;background:#273451;
-  box-shadow:inset 0 2px #ffdfa440,0 2px #080d1b;color:var(--tv-white);
-  font-size:clamp(12px,1.43vw,23px);line-height:1;white-space:nowrap;
+.host #lobby.retro-select .select-dock .lobby-actions {grid-column:2;grid-row:1 / span 2;margin:0;gap:clamp(6px,.8vw,12px);align-items:center;}
+.host #lobby.retro-select .select-dock .dock-btn {
+  height:clamp(36px,4.4vh,44px);--cut:11px;
+  font-family:"Neo","Press Start 2P",monospace;font-size:clamp(12px,1.05vw,16px);line-height:1;
+  gap:7px;text-transform:uppercase;white-space:nowrap;
 }
-.host #lobby.retro-select .select-dock .btn-gold {background:#e7b666;color:#321c2b;border-color:#ffe6aa;}
-.host #lobby.retro-select .select-dock .btn-gold:disabled {filter:none;background:#413b49;color:#d6c9ba;border-color:#9e866c;}
+.host #lobby.retro-select .select-dock .dock-btn.is-selected .pixel-icon {
+  filter:brightness(0);
+}
+.host #lobby.retro-select .select-dock .dock-start {
+  height:clamp(40px,5vh,48px);--cut:13px;padding:0 calc(var(--cut) + 14px);
+}
+.host #lobby.retro-select .select-dock .dock-start b {
+  font-family:"Jersey 20","Jersey 10",monospace;font-size:clamp(24px,2.2vw,34px);line-height:1;
+  font-weight:normal;letter-spacing:1px;text-shadow:1px 1px 0 var(--ink);
+}
+.host #lobby.retro-select .select-dock .dock-start.is-selected b { color:var(--ink);text-shadow:1px 1px 0 #fffbe0; }
+.host #lobby.retro-select .select-dock .dock-start:disabled {
+  --f1:#3b3556;--f2:#2a2444;--f3:#1b1730;--edge:#6a6290;color:#9c95be;cursor:not-allowed;
+}
+.host #lobby.retro-select .select-dock .dock-start:disabled b { color:#9c95be; }
+.host #lobby.retro-select .select-dock #seriesMode[aria-pressed="true"]:not(.is-selected) {
+  --f1:#2b7a58;--f2:#1c5840;--f3:#10382a;--edge:#7dff9b;color:#fff;
+}
+.host #lobby.retro-select .select-dock .host-prompts {
+  grid-column:1 / -1;display:flex;justify-content:center;padding-top:2px;
+}
+.host #lobby.retro-select .select-dock .host-prompts .px-prompts {
+  position:static;margin:0;gap:18px;font-size:14px;
+}
 .host #lobby.retro-select .select-dock .result {grid-column:1;grid-row:1;}
 .host #lobby.retro-select .select-dock .result:empty {display:none;}
 .host #lobby.retro-select .select-dock .result .res {border:0;border-left:3px solid var(--tv-red);border-radius:0;background:none;padding:0 0 0 6px;gap:7px;}
@@ -306,7 +372,7 @@
 }
 @media (max-height:530px) and (min-width:761px) {
   .host #lobby.retro-select {--tv-qr:64px;--tv-gap:5px;padding-top:31px;}
-  .host #lobby.retro-select .select-top .logo.small span {font-size:25px;}
+  .host #lobby.retro-select .select-top .host-logo {height:clamp(28px,6vh,40px);}
   .host #lobby.retro-select .choose {font-size:clamp(22px,4vw,37px);}
   .host #lobby.retro-select .featured-col {--art-scale:2.85;}
   .host #lobby.retro-select .featured-col:has(.feat:nth-child(n+3)) {--art-scale:2.45;}
@@ -315,11 +381,11 @@
 @media (max-width:760px) {
   .host #lobby.retro-select {--tv-qr:50px;--tv-gap:6px;padding:34px 10px 9px;}
   .host #lobby.retro-select .select-top {grid-template-columns:1fr 1fr;gap:4px;}
-  .host #lobby.retro-select .select-top .logo.small span {font-size:clamp(16px,4.8vw,31px);}
+  .host #lobby.retro-select .select-top .host-logo {height:clamp(26px,7vw,42px);}
   .host #lobby.retro-select .select-title {order:0;}
   .host #lobby.retro-select .choose {font-size:clamp(15px,4.1vw,29px);text-shadow:0 2px #9c483e,0 4px #502639;}
       .host #lobby.retro-select .select-room .join-caption {font-size:8px;white-space:normal;max-width:13ch;}
-  .host #lobby.retro-select .select-room .code b {font-size:15px;}
+  .host #lobby.retro-select .select-room .select-room-code {font-size:clamp(20px,5.2vw,28px);letter-spacing:2px;}
   .host #lobby.retro-select .select-body {grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;row-gap:8px;}
   .host #lobby.retro-select .select-mid {grid-column:1 / -1;grid-row:1;}
   .host #lobby.retro-select .select-mid::before {max-width:450px;max-height:clamp(74px,31vh,280px);flex-basis:clamp(64px,24vh,240px);}
@@ -334,7 +400,9 @@
   .host #lobby.retro-select .featured-col:has(.feat:nth-child(n+3)) {height:154px;}
   .host #lobby.retro-select .featured-col:has(.feat:nth-child(n+5)) > .feat:first-child {min-height:112px;}
   .host #lobby.retro-select .select-dock {gap:3px 5px;padding-top:5px;}
-  .host #lobby.retro-select .select-dock .btn {min-height:32px;padding:5px 4px 4px;}
+  .host #lobby.retro-select .select-dock .dock-btn {height:32px;--cut:9px;font-size:11px;padding:0 calc(var(--cut) + 8px);}
+  .host #lobby.retro-select .select-dock .dock-start {height:36px;--cut:10px;padding:0 calc(var(--cut) + 10px);}
+  .host #lobby.retro-select .select-dock .dock-start b {font-size:20px;}
 }
 @media (max-height:410px) and (max-width:760px) {
   .host #lobby.retro-select .featured-col {height:90px;}
@@ -346,10 +414,6 @@
 
 .host #lobby.retro-select .select-dock #stagePick {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  border-color:#c8965db5;color:#f6dca4;font-size:clamp(11px,1.24vw,20px);
-}
-.host #lobby.retro-select .select-dock #stagePick:focus-visible {
-  outline:2px solid #ffe6aa;outline-offset:3px;
 }
 @media (max-width:540px) {
   .host #lobby.retro-select .select-dock .lobby-actions {

@@ -32,28 +32,30 @@
   text-shadow:2px 3px #262031,3px 5px #0e1223;
 }
 .host #lobby.retro-select .featured-col::before {
-  border-top:0; padding-block:5px 4px;
-  background:linear-gradient(96deg,#6e2c46,#351d37);
-  box-shadow:inset 0 1px #e2a197;
+  border-top:2px solid #ffd23f; padding-block:5px 4px;
+  background:linear-gradient(180deg,var(--red),var(--red2));
+  color:#fff;
+  font-family:"Jersey 20","Jersey 10",monospace;font-weight:normal;
+  font-size:clamp(18px,1.9vw,28px);line-height:1;letter-spacing:2px;
+  text-shadow:1px 1px 0 #0e061e;
+  box-shadow:0 2px 0 #0e061e;
 }
 .host #lobby.retro-select .featured-col.right::before {
-  background:linear-gradient(264deg,#23634e,#182f39);box-shadow:inset 0 1px #a3e2bc;
+  background:linear-gradient(180deg,#2db34c,#187530);
+  box-shadow:0 2px 0 #0e061e;
 }
 .host #lobby.retro-select .select-title .choose {
-  font-size:clamp(22px,3.8vw,68px);color:#fff0b5;-webkit-text-stroke:1px #75454b;
-  text-shadow:0 2px #cf8054,0 5px #6c354b,0 7px #181426;
+  font-size:clamp(28px,3.6vw,56px);
 }
 .host #lobby.retro-select .select-mid {gap:8px;padding-bottom:1px;}
 .host #lobby.retro-select .char-grid {
-  padding:0;gap:2px;border:0;background:#0c101e;
-  box-shadow:0 0 0 2px #d2a16a,0 6px #060d22;
+  padding:2px;gap:2px;border:2px solid #ffd23f;background:#120c34;
+  box-shadow:0 0 0 2px #0e061e,0 5px 0 #0e061e;
 }
-.host #lobby.retro-select .char-grid .char-tile {border-color:#aa95ac;}
+.host #lobby.retro-select .char-grid .char-tile {border-color:#6a5cc8;}
 .host #lobby.retro-select .char-grid .char-tile.is-picked {
-  border-color:#ffe7a4; z-index:1; box-shadow:inset 0 0 0 2px #ffe2a0,0 0 0 1px #ffe2a0;
+  border-color:#ffd23f; z-index:1; box-shadow:inset 0 0 0 2px #ffd23f,0 0 0 1px #ffd23f;
 }
-.host #lobby.retro-select .select-dock .btn-ghost {background:#211c36c9;border-top-color:#e6c387;box-shadow:none;}
-.host #lobby.retro-select .select-dock #seriesMode[aria-pressed="true"] {background:#efbf72;color:#240d25;}
 @media (max-width:760px) {
   .host #lobby.retro-select .cabinet-versus {top:30%;font-size:46px;}
   .host #lobby.retro-select .featured-col {padding-bottom:0;}

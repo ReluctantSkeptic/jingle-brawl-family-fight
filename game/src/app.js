@@ -10,7 +10,12 @@ import { Game, W, H } from "./game.js";
 import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
 import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
-import { unlockAudio, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
+import { unlockAudio, unlockAudioFromGamepad, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
+import { PadTracker } from "./gamepad.js";
+import { createMenuStack } from "./menuEngine.js";
+import { BACK_KEYS } from "./consoleNav.js";
+import { LightString, PixelSnow, prompts } from "./pixelkit.js";
+import { watchInputHintMode } from "./inputHint.js";
 import { PICKER_PALETTE } from "./pickerPalette.js";
 import {
   portraitUrl, prefetchAtlas,
@@ -50,14 +55,15 @@ async function startHost(familyId, { tournament = false } = {}) {
   try {
     const res = await fetch(`/api/new?family=${encodeURIComponent(familyId)}`);
     const room = await res.json();
-    if (res.ok && room.code) { location.href = `/host/${room.code}${tournament ? "?tournament=1" : ""}`; return; }
+    if (res.ok && room.code) { location.href = `/host/${room.code}${tournament ? "?tournament=1" : ""}`; return true; }
   } catch {}
   for (const button of buttons) button.disabled = false;
   if (location.hostname === "127.0.0.1" || location.hostname === "localhost" || window.ShieldBridge) {
     location.hash = "#offline";
-    return;
+    return false;
   }
   alert("Could not open a room. Please try again.");
+  return false;
 }
 
 // --------------------------------------------------------------------------- landing
@@ -182,8 +188,10 @@ async function host(code) {
   window.__roster = ROSTER;
 
   const joinUrl = `${location.origin}/join/${code}`;
+  const crispSvg = (svg) => svg.replace("<svg ", '<svg shape-rendering="crispEdges" ');
   const qr = qrcode(0, "M"); qr.addData(joinUrl); qr.make();
-  const qrSvg = qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
+  const qrSvg = crispSvg(qr.createSvgTag({ cellSize: 8, margin: 16, scalable: true }));
+  const cornerQrSvg = crispSvg(qr.createSvgTag({ cellSize: 3, margin: 12, scalable: true })); // 4-module white quiet zone
   const players = new Map();
   let phase = "lobby";
   let lastWinner = null, replayRound = false;
@@ -248,27 +256,39 @@ async function host(code) {
     $("#stagePick").setAttribute("aria-label", "Arena: " + stageButtonLabel() + ". Choose next arena");
     paintArenaPreview();
   }
+  const initTitle = tourneyMode ? "FAMILY TOURNAMENT" : "PLAYER SELECT";
   app.innerHTML = `
   <div class="host">
-    <section class="lobby select-screen retro-select" id="lobby">${LIGHTS}${SNOW}
+    <section class="lobby select-screen retro-select" id="lobby">
+      <canvas class="host-lights" aria-hidden="true"></canvas>
+      <canvas class="host-snow" aria-hidden="true"></canvas>
           <div class="cabinet-window" aria-hidden="true">
             <canvas width="1376" height="768"></canvas><span class="cabinet-versus" hidden>VS</span>
           </div>
       <header class="select-top">
-        <h1 class="logo small"><span>Jingle</span><span>Brawl</span></h1>
-        <div class="select-room" aria-label="Join this room from a phone">
-          <div class="qr mini">${qrSvg}</div>
-          <p class="code"><span class="join-caption">${esc(family.name)}</span><b>${code}</b></p>
-          <p class="url">${esc(joinUrl.replace(/^https?:\/\//, ""))}</p>
+        <div class="select-brand">
+          <a class="host-back px-plate" id="hostBack" href="/#family"><b>◀</b> BACK</a>
+          <img class="host-logo" src="/img/ui/px/logo.png" alt="Jingle Brawl" draggable="false" />
+        </div>
+        <div class="select-room px-frame" aria-label="Join this room from a phone">
+          <div class="select-room-meta">
+            <span class="select-room-eyebrow">SCAN TO JOIN</span>
+            <span class="join-caption">${esc(family.name)}</span>
+            <b class="select-room-code px-jy px-ol">${code}</b>
+            <p class="url">${esc(joinUrl.replace(/^https?:\/\//, ""))}</p>
+          </div>
+          <div class="qr mini">
+            <div class="qr-quiet">${qrSvg}</div>
+          </div>
         </div>
       </header>
       <div class="select-body">
         <div class="featured-col left" id="feat-left"></div>
         <div class="select-mid">
           <div class="select-title">
-            <h2 class="choose">${tourneyMode ? "FAMILY TOURNAMENT" : "PLAYER SELECT"}</h2>
+            <h2 class="choose px-title" data-t="${initTitle}"><span>${initTitle}</span></h2>
           </div>
-          ${tourneyMode ? '<div class="tourney-host-bar" id="tourneyBanner"></div>' : ""}
+          ${tourneyMode ? '<div class="tourney-host-bar px-frame" id="tourneyBanner"></div>' : ""}
           <div class="char-grid cols-${cols}" id="char-grid" role="list" aria-label="Fighter roster">${ROSTER.map((c) => tileHtml(c, { eager: true })).join("")}</div>
         </div>
         <div class="featured-col right" id="feat-right"></div>
@@ -276,21 +296,40 @@ async function host(code) {
       <div class="select-dock">
         <div class="result" id="result"></div>
         <div class="lobby-actions">
-          <button class="btn btn-ghost" id="stagePick" type="button" title="Change arena" aria-label="Arena: ${STAGES[stageIndex].label}. Choose next arena">
+          <button class="dock-btn px-plate" id="stagePick" type="button" title="Change arena" aria-label="Arena: ${STAGES[stageIndex].label}. Choose next arena">
             ${pixel("arena")} <span>${tourneyMode ? "Auto · " : ""}${STAGES[stageIndex].label}</span>
           </button>
-          <button class="btn btn-ghost" type="button" id="seriesMode" aria-pressed="false">First to 2</button>
-          <button class="btn btn-gold big" id="start">Start the Brawl!</button>
-          <button class="btn btn-ghost" id="demoStart" type="button">Demo</button>
-          <button class="btn btn-ghost" id="fs">${pixel("screen")} Full screen</button>
+          <button class="dock-btn px-plate" type="button" id="seriesMode" aria-pressed="${firstToTwo ? "true" : "false"}">FIRST TO 2</button>
+          <button class="dock-btn dock-start px-plate is-red" id="start" type="button"><b class="px-jy">START THE BRAWL!</b></button>
+          <button class="dock-btn px-plate" id="fs" type="button">${pixel("screen")} <span>FULL SCREEN</span></button>
         </div>
         <p class="hint" id="hint">Scan to join.</p>
+        <div class="host-prompts" id="hostPrompts" aria-hidden="true"></div>
       </div>
     </section>
     <section class="arena hidden" id="arena"><canvas id="cv" width="${W}" height="${H}"></canvas>
-      <div class="corner-qr">${qr.createSvgTag({ cellSize: 3, margin: 1, scalable: true })}<span>${code}</span></div>
+      <div class="corner-qr" aria-label="Join room ${code}">
+        <div class="corner-qr-box">${cornerQrSvg}</div>
+        <span class="corner-qr-code px-jy px-ol">${code}</span>
+      </div>
     </section>
   </div>`;
+
+  const lobbyEl = $("#lobby");
+  new LightString($(".host-lights"));
+  const hostSnow = new PixelSnow($(".host-snow"), { count: 48 });
+  hostSnow.resize(960, 540);
+  const fsBtn = $("#fs");
+  if (fsBtn) fsBtn.hidden = !!window.ShieldBridge || !document.documentElement.requestFullscreen;
+
+  function setChooseTitle(text) {
+    const h = $(".select-title .choose");
+    if (!h) return;
+    if (h.dataset.t !== text) h.dataset.t = text;
+    const sp = h.querySelector("span");
+    if (sp) setText(sp, text);
+    else setText(h, text);
+  }
 
   const stageLoads = new Map();
   function loadStage(entry) {
@@ -484,14 +523,14 @@ async function host(code) {
     const pending = waitingTurns();
     const done = champion() !== null;
     const mode = $("#seriesMode");
-    mode.hidden = game.round > 0 || replayRound;
+    mode.hidden = tourneyMode || game.round > 0 || replayRound;
     mode.disabled = starting;
     mode.setAttribute("aria-pressed", String(firstToTwo));
     $("#start").disabled = starting || ready.length === 0 || pending.length > 0 || missingSide(ready);
     $("#stagePick").disabled = starting;
-    $("#demoStart").disabled = starting;
-    setText($(".select-title .choose"), done ? "NEXT MATCH" : replayRound ? "RESTART ROUND" : turn ? "NEXT ROUND" : "PLAYER SELECT");
-    setText($("#start"), starting ? "Loading fighters..." : replayRound ? "Restart round " + (game.round + 1) : turn ? nextRoundName(game.round, done) : firstToTwo ? "Start match" : "Start the Brawl!");
+    setChooseTitle(done ? "NEXT MATCH" : replayRound ? "RESTART ROUND" : turn ? "NEXT ROUND" : tourneyMode ? "FAMILY TOURNAMENT" : "PLAYER SELECT");
+    setText($("#start b"), (starting ? "Loading fighters..." : replayRound ? "Restart round " + (game.round + 1) : turn ? nextRoundName(game.round, done) : firstToTwo ? "Start match" : "Start the Brawl!").toUpperCase());
+    if (phase === "lobby" && hostMenus.size() > 0) hostMenus.refresh({ animate: false, focus: false });
     $("#hint").textContent = pending.length
       ? `On ${pending.map(p => PLAYER_COLORS[p.slot].label).join(", ")}: choose who plays next.`
       : missingSide(ready) ? "First to 2 needs a player on each team."
@@ -520,20 +559,7 @@ async function host(code) {
   }
   let frame, stateTimer, last, acc, starting = false;
 
-  let demoActive = false;
-  $("#demoStart").onclick = (e) => {
-    if (starting || demoActive || phase !== "lobby") return;
-    playMenuSound("confirm", e);
-    demoActive = true;
-    const lobby=$("#lobby");lobby.classList.add("hidden");lobby.inert=true;
-    mountDemo({parent:app,roster:ROSTER,loadFighter:preloadFighter,onExit:()=>{
-      demoActive=false;lobby.inert=false;lobby.classList.remove("hidden");
-      renderLobby();$("#demoStart").focus();
-    }});
-  };
-
   async function startFight() {
-    if(demoActive)return;
     if (phase === "fight" || starting) return;
     const list = readyRoster();
     if (!list.length || waitingTurns().length || missingSide(list)) return;
@@ -563,6 +589,7 @@ async function host(code) {
     game.stageClockStart = game.time;
     if (champion() !== null) { game.round = 0; game.score = [0, 0]; }
     phase = "fight"; lastWinner = null; replayRound = false;
+    hostMenus.clear({ lock: true });
     returning.clear();
     for (const p of list) returning.add(p.pid);
     // Checkpoint completed rounds and reserve a fresh ticket. Refreshing the TV
@@ -581,8 +608,8 @@ async function host(code) {
     if (!el || !tourney) return;
     if (tourney.status === "complete") {
       const c = BY_ID[tourney.championId];
-      el.innerHTML = `<span class="thb-pill">🏆 FAMILY CHAMPION</span><img class="thb-face" src="${face(tourney.championId)}" alt=""><b>${esc(c?.name || tourney.championId)}</b><button type="button" class="btn btn-gold" id="thbNew">New Bracket</button><a class="btn btn-ghost" href="/#standings">Standings</a>`;
-      $("#thbNew")?.addEventListener("click", () => { tourney = createTournament({ familyId }); renderTourneyBanner(); });
+      el.innerHTML = `<span class="thb-pill">🏆 FAMILY CHAMPION</span><img class="thb-face" src="${face(tourney.championId)}" alt=""><b class="px-jy px-ol">${esc(c?.name || tourney.championId)}</b><span class="thb-acts"><button type="button" class="thb-btn px-plate is-red" id="thbNew">NEW BRACKET</button><a class="thb-btn px-plate" href="/#standings">STANDINGS</a></span>`;
+      if (phase === "lobby" && hostMenus.size() > 0) hostMenus.refresh({ animate: false, focus: false });
       return;
     }
     const cur = getCurrentMatch(tourney);
@@ -591,24 +618,11 @@ async function host(code) {
     const c1 = BY_ID[cur.p1], c2 = BY_ID[cur.p2];
     const wcTag = rd.wildcardId ? ` · ★ WILDCARD: ${esc(BY_ID[rd.wildcardId]?.name || rd.wildcardId)}` : "";
     el.innerHTML = `<span class="thb-pill">${esc(rd.name)} · M${cur.matchIndex + 1}/${cur.totalInRound}${wcTag}</span>` +
-      `<span class="thb-vs"><img class="thb-face" src="${face(cur.p1)}" alt=""><b>${esc(c1?.name || cur.p1)}</b><em>vs</em><img class="thb-face" src="${face(cur.p2)}" alt=""><b>${esc(c2?.name || cur.p2)}</b></span>` +
-      `<span class="thb-acts">${canReshuffle(tourney) ? '<button type="button" class="btn btn-ghost" id="thbShuf">Reshuffle</button>' : ""}<a class="btn btn-ghost" href="/tournament?family=${encodeURIComponent(familyId)}&input=gamepads">Use Gamepads</a></span>`;
-    $("#thbShuf")?.addEventListener("click", () => { tourney = createTournament({ familyId }); renderTourneyBanner(); });
+      `<span class="thb-vs"><img class="thb-face" src="${face(cur.p1)}" alt=""><b class="px-jy px-ol">${esc(c1?.name || cur.p1)}</b><em>VS</em><img class="thb-face" src="${face(cur.p2)}" alt=""><b class="px-jy px-ol">${esc(c2?.name || cur.p2)}</b></span>` +
+      `<span class="thb-acts">${canReshuffle(tourney) ? '<button type="button" class="thb-btn px-plate" id="thbShuf">RESHUFFLE</button>' : ""}<a class="thb-btn px-plate" href="/tournament?family=${encodeURIComponent(familyId)}&input=gamepads">USE GAMEPADS</a></span>`;
+    if (phase === "lobby" && hostMenus.size() > 0) hostMenus.refresh({ animate: false, focus: false });
   }
-  renderTourneyBanner();
-  function backToLobby() {
-    cancelAnimationFrame(frame); clearInterval(stateTimer);
-    phase = "lobby"; game.phase = "idle";
-    advanceHostStage();
-    renderTourneyBanner();
-    for (const p of players.values()) {
-      if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
-    }
-    $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
-    playMusic("select"); showMuteToggle(true);
-    renderLobby(); broadcast();
-  }
-  $("#stagePick").onclick = (e) => {
+  function cycleHostStage(e) {
     if (phase !== "lobby" || starting) return;
     playMenuSound("focus", e);
     if (tourneyMode) {
@@ -626,15 +640,129 @@ async function host(code) {
     $("#stagePick").setAttribute("aria-label", "Arena: " + stageButtonLabel() + ". Choose next arena");
     try { sessionStorage.setItem(stageKey, STAGES[stageIndex].id); } catch {}
     paintArenaPreview();
-  };
-  $("#seriesMode").onclick = (e) => {
-    if (phase !== "lobby" || starting || game.round > 0 || replayRound) return;
+  }
+  function toggleSeriesMode(e) {
+    if (phase !== "lobby" || starting || tourneyMode || game.round > 0 || replayRound) return;
     firstToTwo = !firstToTwo;
     try { sessionStorage.setItem(seriesKey, firstToTwo ? "on" : "off"); } catch {}
     playMenuSound("focus", e); renderLobby(); broadcast();
+  }
+
+  // Unified menuEngine + keyboard + gamepad navigation for /host/:CODE
+  const hostMenus = createMenuStack({ onSound: (k) => playMenuSound(k) });
+  hostMenus.bindPointer(lobbyEl);
+  function getHostRows() {
+    const rows = [[$("#hostBack")]];
+    if (tourneyMode) {
+      const bannerBtns = [...lobbyEl.querySelectorAll("#tourneyBanner button, #tourneyBanner a")];
+      if (bannerBtns.length) rows.push(bannerBtns);
+    }
+    rows.push([$("#stagePick"), $("#seriesMode"), $("#start"), $("#fs")]);
+    return rows;
+  }
+  function activateHostItem(el, meta) {
+    if (!el || hostMenus.gate.isNavigationLocked()) return;
+    if (el.id === "hostBack") {
+      playMenuSound("back", meta?.event);
+      hostMenus.lockNavigation();
+      location.assign("/#family");
+      return;
+    }
+    if (el.tagName === "A" && el.href) {
+      playMenuSound("confirm", meta?.event);
+      hostMenus.lockNavigation();
+      location.assign(el.href);
+      return;
+    }
+    if (el.id === "stagePick") { cycleHostStage(meta?.event); return; }
+    if (el.id === "seriesMode") { toggleSeriesMode(meta?.event); return; }
+    if (el.id === "start") { playMenuSound("confirm", meta?.event); startFight(); return; }
+    if (el.id === "fs") { playMenuSound("tap", meta?.event); document.documentElement.requestFullscreen?.().catch(() => {}); return; }
+    if (el.id === "thbShuf" || el.id === "thbNew") {
+      playMenuSound("confirm", meta?.event);
+      tourney = createTournament({ familyId });
+      returning.clear();
+      for (const p of players.values()) {
+        const hadAssignment = p.ready || p.char !== null || p.team !== null || p.sitting;
+        p.char = null;
+        p.name = "";
+        p.team = null;
+        p.ready = false;
+        p.sitting = false;
+        game.releaseInput(p.pid);
+        if (hadAssignment) net.send({ t: "to", pid: p.pid, msg: { t: "reselect" } });
+      }
+      renderTourneyBanner();
+      renderLobby();
+      broadcast();
+      hostMenus.refresh({ animate: false, focus: true });
+    }
+  }
+  function mountHostMenu({ silent = false } = {}) {
+    hostMenus.replace({
+      id: "host-lobby",
+      container: lobbyEl,
+      getRows: getHostRows,
+      initial: () => (!$("#start").disabled ? $("#start") : $("#stagePick")),
+      onConfirm: activateHostItem,
+      onBack: () => {
+        if (phase !== "lobby") return;
+        playMenuSound("back");
+        hostMenus.lockNavigation();
+        location.assign("/#family");
+      },
+    }, { lock: true, silent });
+  }
+  watchInputHintMode((mode) => {
+    const el = $("#hostPrompts");
+    if (!el) return;
+    if (mode === "touch") {
+      el.hidden = true;
+      el.innerHTML = "";
+    } else if (mode === "gamepad") {
+      el.hidden = false;
+      el.innerHTML = prompts([["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "BACK", "pad"]]);
+    } else {
+      el.hidden = false;
+      el.innerHTML = prompts([["◀ ▶ ▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]);
+    }
+  });
+  addEventListener("keydown", (e) => {
+    if (phase !== "lobby") {
+      if (BACK_KEYS.has(e.key)) e.preventDefault();
+      return;
+    }
+    hostMenus.handleKeyDown(e);
+  });
+  addEventListener("keyup", (e) => hostMenus.handleKeyUp(e));
+  const hostPads = new PadTracker();
+  const hostPadLoop = (now) => {
+    if (!lobbyEl.isConnected) return;
+    if (phase === "lobby" && document.hasFocus()) {
+      let list = [];
+      try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { list = []; }
+      for (const e of hostPads.poll(list, now / 1000)) {
+        if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
+        hostMenus.handlePadEvent(e);
+      }
+    }
+    requestAnimationFrame(hostPadLoop);
   };
-  $("#start").onclick = (e) => { playMenuSound("confirm", e); startFight(); };
-  $("#fs").onclick = (e) => { playMenuSound("tap", e); document.documentElement.requestFullscreen?.().catch(() => {}); };
+  requestAnimationFrame(hostPadLoop);
+
+  renderTourneyBanner();
+  function backToLobby() {
+    cancelAnimationFrame(frame); clearInterval(stateTimer);
+    phase = "lobby"; game.phase = "idle";
+    advanceHostStage();
+    renderTourneyBanner();
+    for (const p of players.values()) {
+      if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
+    }
+    $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
+    playMusic("select"); showMuteToggle(true);
+    renderLobby(); mountHostMenu(); broadcast();
+  }
   for (const type of ["click", "pointerdown", "keydown"]) document.addEventListener(type, unlockAudio, { capture: true });
   playMusic("select"); mountMuteToggle();
 
@@ -652,6 +780,7 @@ async function host(code) {
     frame = requestAnimationFrame(loop);
   }
   renderLobby();
+  mountHostMenu({ silent: true });
 }
 
 // --------------------------------------------------------------------------- phone
@@ -758,6 +887,7 @@ async function phone(code) {
         { duration: m.heavy ? 210 : 130 });
       navigator.vibrate?.(landed ? (m.heavy ? 28 : 12) : (m.heavy ? 50 : 30));
     }
+    else if (m.t === "reselect") { if (state?.phase === "lobby" || view !== "pick") newPlayer(); }
     else if (m.t === "hostgone") { releaseKeys(); receiveState(null); }
   }
 

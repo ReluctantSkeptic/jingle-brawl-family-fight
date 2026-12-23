@@ -137,7 +137,10 @@ export function createInputGate({ dupMs = 180, lockMs = 320, now = () => (global
       return false;
     },
     // Should this Gamepad API menu action ("confirm" | "back" | "nav:up" ...) be ignored?
-    padAction(action) {
+    // Pass { padId } when multiple controllers may press the same button simultaneously
+    // (e.g. Tournament dual-ready) so per-controller 40ms debounce doesn't drop the second pad,
+    // while still enforcing screen-change lock and cross-source (Android TV Enter) echo suppression.
+    padAction(action, { padId } = {}) {
       if (navLocked) return true;
       const t = now();
       this.notePadActivity();
@@ -145,8 +148,11 @@ export function createInputGate({ dupMs = 180, lockMs = 320, now = () => (global
       if (isBtn && (t < lockUntil || (action === "confirm" && confirmLockedUntilRelease))) return true;
       const prev = lastAction.get(action);
       if (prev && prev.src !== "pad" && t - prev.t < dupMs) return true;
-      if (prev && prev.src === "pad" && t - prev.t < 40 && !action.startsWith("nav:")) return true;
+      const debounceKey = padId != null ? `${action}:${padId}` : action;
+      const prevSame = lastAction.get(debounceKey);
+      if (prevSame && prevSame.src === "pad" && t - prevSame.t < 40 && !action.startsWith("nav:")) return true;
       lastAction.set(action, { t, src: "pad" });
+      if (debounceKey !== action) lastAction.set(debounceKey, { t, src: "pad" });
       if (action === "confirm") heldConfirm = true;
       return false;
     },

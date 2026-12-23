@@ -170,15 +170,8 @@ const PAD_SVGS = {
   Y: '<svg class="px-pad-svg" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" fill="#ca8a04" stroke="#261804" stroke-width="2"/><circle cx="14" cy="13.2" r="10.2" fill="#facc15"/><ellipse cx="11.5" cy="8.2" rx="4.6" ry="2.2" fill="#fef9c3" opacity="0.65"/><text x="14" y="19.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="15.5" fill="#1e1304">Y</text></svg>',
   "D-PAD": '<svg class="px-pad-svg px-pad-dpad" viewBox="0 0 28 28" aria-hidden="true"><path d="M10.5 2.5h7a1.5 1.5 0 0 1 1.5 1.5v5h5a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 9 24v-5H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 9h5V4a1.5 1.5 0 0 1 1.5-1.5Z" fill="#3f4656" stroke="#0c0a18" stroke-width="2" stroke-linejoin="round"/><path d="M11 4.5h6v5.5h5.5v6H17v5.5h-6V16H5.5v-6H11Z" fill="#525b6e"/><circle cx="14" cy="14" r="2.3" fill="#2c3240"/><path d="M14 5.5l2 2.5h-4zM14 22.5l-2-2.5h4zM5.5 14l2.5-2v4zM22.5 14l-2.5 2v-4z" fill="#cbd5e1"/></svg>',
 };
-import { getPadLayout, menuButtonLetters } from "./gamepad.js";
-// "OK" / "BK" are action tokens: they draw whichever printed letter is Confirm / Back on the
-// connected pad (Xbox layout: A / B; 8BitDo SN30 Pro Nintendo letters: B / A).
-export function resolvePadLabel(label, layout) {
-  const k = String(label || "").toUpperCase();
-  if (k !== "OK" && k !== "BK") return label;
-  const L = menuButtonLetters(layout ?? getPadLayout());
-  return k === "OK" ? L.confirm : L.back;
-}
+import { resolvePadLabel } from "./inputHint.js";
+export { resolvePadLabel };
 export function glyph(label, kind = "key") {
   if (kind === "pad") {
     label = resolvePadLabel(label);

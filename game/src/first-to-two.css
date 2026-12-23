@@ -1,9 +1,6 @@
 
 .host #lobby.retro-select .select-dock #seriesMode[hidden] { display: none; }
-.host #lobby.retro-select .select-dock #seriesMode[aria-pressed="true"] {
-  border-color:#ffe6aa; color:#241a29; background:#e7b666; box-shadow:inset 0 2px #ffe8af, 0 2px #080d1b;
-}
-.host #lobby.retro-select .select-dock #seriesMode:focus-visible {outline:2px solid #ffe6aa;outline-offset:3px;}
+.host #lobby.retro-select .select-dock #seriesMode:focus-visible { outline: none; }
 .host #lobby.retro-select .series-score {color:#f6dca4;font-variant-numeric:tabular-nums;letter-spacing:.035em;}
 .pad-series { color:#ffdc9c; text-align:center; font-size:.85rem; font-variant-numeric:tabular-nums; margin:0; }
 @media (max-width:850px) {

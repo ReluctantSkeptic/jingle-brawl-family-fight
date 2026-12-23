@@ -53,9 +53,23 @@ function familyCard(id, i) {
   </button>`;
 }
 
-const HOWTO = [
+const HOWTO_KB = [
   [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["▼"], "CROUCH"], [["A"], "JAB"], [["S"], "BIG PUNCH"], [["Z"], "KICK"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
 ];
+const HOWTO_PAD = [
+  [["D-PAD"], "MOVE", "pad"], [["LB"], "JUMP", "pad"], [["▼"], "CROUCH", "key"], [["WEST"], "JAB", "pad"], [["NORTH"], "BIG PUNCH", "pad"], [["SOUTH"], "KICK", "pad"], [["EAST"], "BIG KICK", "pad"], [["RB"], "SPECIAL", "pad"],
+];
+function renderHowToMoves(mode) {
+  const isPad = mode === "gamepad";
+  const rows = isPad ? HOWTO_PAD : HOWTO_KB;
+  const sub = isPad ? "COMMAND LIST · CONTROLLER" : "COMMAND LIST · KEYBOARD";
+  const combo = isPad
+    ? `${glyph("WEST", "pad")}<em>▸</em>${glyph("SOUTH", "pad")}<em>▸</em>${glyph("EAST", "pad")}`
+    : `${glyph("A")}<em>▸</em>${glyph("Z")}<em>▸</em>${glyph("X")}`;
+  return `<h3 class="ts-sub">${sub}</h3>
+    <ul>${rows.map(([g, t, kind]) => `<li><span>${g.map((x) => glyph(x, kind || "key")).join("")}</span><b>${t}</b></li>`).join("")}</ul>
+    <p class="ts-combo"><span>${combo}</span><b class="px-jy">COMBO!</b></p>`;
+}
 
 export function mountHome({ root, startHost, sound = () => {}, loadFighter = null }) {
   document.body.className = "page-landing page-title";
@@ -74,7 +88,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     title: hintBar([["OK", "START", "pad"]]),
     menu: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "BACK", "pad"]]),
     family: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "START", "pad"], ["BK", "BACK", "pad"]]),
-    standings: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "PICK", "pad"], ["BK", "BACK", "pad"]]),
+    standings: hintBar([["D-PAD", "FILTER / SCROLL", "pad"], ["OK", "SELECT", "pad"], ["BK", "BACK", "pad"]]),
     join: hintBar([["OK", "JOIN", "pad"], ["BK", "BACK", "pad"]]),
     howto: hintBar([["BK", "BACK", "pad"]]),
     offline: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "BACK", "pad"]]),
@@ -82,7 +96,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     title: hintBar([["↵", "START"]]),
     menu: hintBar([["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]),
     family: hintBar([["◀ ▶ ▲ ▼", "SELECT"], ["↵", "START"], ["ESC", "BACK"]]),
-    standings: hintBar([["◀ ▶", "FILTER"], ["ESC", "BACK"]]),
+    standings: hintBar([["◀ ▶", "FILTER"], ["▲ ▼", "SCROLL"], ["ESC", "BACK"]]),
     join: hintBar([["A-Z", "CODE"], ["↵", "JOIN"], ["ESC", "BACK"]]),
     howto: hintBar([["ESC", "BACK"]]),
     offline: hintBar([["◀ ▶", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]),
@@ -109,20 +123,19 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       <div class="ts-fmodebar" role="group" aria-label="Controller mode">
         <button type="button" class="ts-fmode px-plate" data-fmode="gamepads" id="fmode-gamepads">
           <b class="px-jy">GAMEPADS</b>
-          <span class="ts-fmode-sub" data-pad-status>0/2 PADS · OFFLINE</span>
+          <span class="ts-fmode-sub" data-pad-status>0/2 PADS · OFFLINE COUCH</span>
         </button>
         <button type="button" class="ts-fmode px-plate" data-fmode="phones" id="fmode-phones">
           <b class="px-jy">MOBILE PHONES (QR)</b>
-          <span class="ts-fmode-sub">USE PHONES — OR PLUG IN 2 GAMEPADS!</span>
+          <span class="ts-fmode-sub">SCAN QR CODE ON TV</span>
         </button>
       </div>
-      <p class="ts-fmode-hint" data-fmode-hint aria-live="polite"></p>
       <div class="ts-fams">${FAMILY_IDS.map(familyCard).join("")}<b class="ts-fams-vs" aria-hidden="true"><img src="${UI}vs.png" alt=""></b></div>
       <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
     </section>
 
     <section class="ts-panel ts-standings" aria-labelledby="ts-standings-h">
-      <h2 class="ts-h" id="ts-standings-h"><span class="px-title" data-t="Win Tracker"><span>Win Tracker</span></span></h2>
+      <h2 class="ts-h" id="ts-standings-h"><span class="px-title" data-t="Standings"><span>Standings</span></span></h2>
       <div class="ts-st-box px-frame">
         <div class="ts-st-top">
           <div class="ts-st-tabs" role="tablist" aria-label="Filter by family">
@@ -158,11 +171,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
 
     <section class="ts-panel ts-howto" aria-labelledby="ts-howto-h">
       <h2 class="ts-h" id="ts-howto-h"><span class="px-title" data-t="How to Play"><span>How to Play</span></span></h2>
-      <div class="ts-moves px-frame">
-        <h3 class="ts-sub">COMMAND LIST</h3>
-        <ul>${HOWTO.map(([g, t]) => `<li><span>${g.map((x) => glyph(x)).join("")}</span><b>${t}</b></li>`).join("")}</ul>
-        <p class="ts-combo"><span>${glyph("A")}<em>▸</em>${glyph("Z")}<em>▸</em>${glyph("X")}</span><b class="px-jy">COMBO!</b></p>
-      </div>
+      <div class="ts-moves px-frame" data-howto-moves>${renderHowToMoves("keyboard")}</div>
       <div class="ts-party px-frame px-frame-steel">
         <h3 class="ts-sub">PARTY</h3>
         <ol>
@@ -218,6 +227,8 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     ts.dataset.hint = mode;
     const set = keyPromptsFor(mode);
     for (const d of ts.querySelectorAll(".ts-keys [data-for]")) d.innerHTML = set[d.dataset.for] || "";
+    const movesEl = $("[data-howto-moves]");
+    if (movesEl) movesEl.innerHTML = renderHowToMoves(mode);
   });
   rotatingBackdrop($(".ts-backdrop"), { dark: 0.42 });
   new LightString($(".ts-lights"));
@@ -233,9 +244,11 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     if (!strip) return;
     const top = getTopLeaders(3);
     if (!top.length) {
-      strip.innerHTML = `<span class="ts-ldr-hd">🏆 FAMILY WIN TRACKER</span><span class="ts-ldr-empty">NO WINS YET — START A TOURNAMENT!</span>`;
+      strip.hidden = true;
+      strip.innerHTML = "";
       return;
     }
+    strip.hidden = false;
     strip.innerHTML = `<span class="ts-ldr-hd">🏆 TOP WINNERS</span><span class="ts-ldr-rows">${top.map((r, i) => `<span class="ts-ldr-row"><em>#${i + 1}</em><img src="${face(r.id)}" alt="" draggable="false"><b>${esc(r.name)}</b><i>${r.titles ? `🏆${r.titles} · ` : ""}${r.wins}W</i></span>`).join("")}</span>`;
   }
 
@@ -295,7 +308,6 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     const gpBtn = $("#fmode-gamepads");
     const phBtn = $("#fmode-phones");
     const padSt = $("[data-pad-status]");
-    const hint = $("[data-fmode-hint]");
     if (gpBtn) {
       gpBtn.classList.toggle("is-active", familyMode === "gamepads");
       gpBtn.classList.toggle("is-ready", n >= 2);
@@ -306,15 +318,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       phBtn.setAttribute("aria-pressed", familyMode === "phones" ? "true" : "false");
     }
     if (padSt) {
-      padSt.textContent = n >= 2 ? `${n} GAMEPADS DETECTED — READY!` : `${n}/2 CONNECTED · OFFLINE COUCH`;
-    }
-    if (hint) {
-      hint.textContent = familyMode === "gamepads"
-        ? (n >= 2
-          ? "✓ 2+ GAMEPADS DETECTED — PICK A FAMILY TO START THE TOURNAMENT BRACKET!"
-          : "COUCH GAMEPADS MODE (WORKS 100% OFFLINE) — PLUG IN 2 GAMEPADS OR USE KEYBOARD!")
-        : "MOBILE PHONES (QR CODE) — USE YOUR PHONES, OR PLUG IN 2 GAMEPADS TO AUTO-SWITCH!";
-      hint.classList.toggle("is-ready", n >= 2 && familyMode === "gamepads");
+      padSt.textContent = n >= 2 ? "2+ PADS READY!" : `${n}/2 PADS · OFFLINE COUCH`;
     }
     for (const go of ts.querySelectorAll("[data-fam-go]")) {
       go.textContent = familyMode === "gamepads" ? "BRACKET" : "QR HOST";
@@ -421,7 +425,10 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
         return;
       }
       menus.lockNavigation();
-      startHost(id, { tournament: true });
+      Promise.resolve()
+        .then(() => startHost(id, { tournament: true }))
+        .then((ok) => { if (ok !== true) menus.unlockNavigation(); })
+        .catch(() => { menus.unlockNavigation(); });
     }
   }
 
@@ -520,7 +527,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
           if (view === "menu" && !meta?.silent) pose();
         },
         onConfirm: (el) => activateMainMenuItem(el),
-        onBack: () => {},
+        onBack: () => { sound("back"); show("title"); },
       }, { lock: !silent, silent });
       requestAnimationFrame(() => placeCursor(menus.getSelected()));
       pose();
@@ -759,19 +766,40 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) show(h, { instant: !motionOK() }); });
   addEventListener("resize", () => placeCursor(menus.getSelected()));
 
+  function mountInitialView(fallback = null) {
+    const h = (location.hash || "").slice(1);
+    let start = VIEWS.includes(h) ? h : fallback;
+    if (!VIEWS.includes(start)) {
+      let seen = false; try { seen = sessionStorage.getItem(SEEN) === "1"; } catch {}
+      start = seen ? "menu" : "title";
+    }
+    if (start !== "title") ts.classList.add("is-skip");
+    apply(start, { silent: true });
+    menus.gate.lockForScreenChange();
+    requestAnimationFrame(() => ts.classList.add("is-in"));
+  }
+
   // Handle Shield online handoff hashes like #family-phones-stasyuk
   const rawHash = (location.hash || "").slice(1);
   const handoffMatch = rawHash.match(/^family-phones-(stasyuk|kibitskiy)$/);
   if (handoffMatch) {
-    startHost(handoffMatch[1], { tournament: true });
+    menus.lockNavigation();
+    Promise.resolve()
+      .then(() => startHost(handoffMatch[1], { tournament: true }))
+      .then((ok) => {
+        if (ok !== true) {
+          menus.unlockNavigation();
+          mountInitialView("family");
+        }
+      })
+      .catch(() => {
+        menus.unlockNavigation();
+        mountInitialView("family");
+      });
+    void board;
     return;
   }
 
-  let start = rawHash;
-  let seen = false; try { seen = sessionStorage.getItem(SEEN) === "1"; } catch {}
-  if (!VIEWS.includes(start)) start = seen ? "menu" : "title";
-  if (start !== "title") ts.classList.add("is-skip");
-  apply(start, { silent: true });
-  requestAnimationFrame(() => ts.classList.add("is-in"));
+  mountInitialView();
   void board;
 }

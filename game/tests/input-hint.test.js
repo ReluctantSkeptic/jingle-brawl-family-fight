@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectInputHintMode, isShieldApp, isTouchPrimary } from "../src/inputHint.js";
+import { detectInputHintMode, isShieldApp, isTouchPrimary, resolvePadLabel } from "../src/inputHint.js";
 
 const win = (queries = {}, extra = {}) => ({ matchMedia: (q) => ({ matches: !!queries[q] }), ...extra });
 const nav = (ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120", pads = [], maxTouchPoints = 0) => ({ userAgent: ua, maxTouchPoints, getGamepads: () => pads });
@@ -25,4 +25,16 @@ test("touch phone / tablet with no gamepad -> touch", () => {
 });
 test("touch laptop with a mouse/trackpad -> keyboard", () => {
   assert.equal(detectInputHintMode({ win: win({ "(pointer: coarse)": true, "(pointer: fine)": true }), nav: nav("Mozilla/5.0 (Windows NT 10.0) Chrome/120", [], 10) }), "keyboard");
+});
+test("resolvePadLabel translates face buttons for Xbox and Nintendo layouts", () => {
+  for (const [tok, expected] of [["OK", "A"], ["BK", "B"], ["SOUTH", "A"], ["EAST", "B"], ["WEST", "X"], ["NORTH", "Y"], ["A", "A"], ["B", "B"], ["X", "X"], ["Y", "Y"]]) {
+    assert.equal(resolvePadLabel(tok, "xbox"), expected, `xbox ${tok}`);
+  }
+  for (const [tok, expected] of [["OK", "B"], ["BK", "A"], ["SOUTH", "B"], ["EAST", "A"], ["WEST", "Y"], ["NORTH", "X"], ["A", "B"], ["B", "A"], ["X", "Y"], ["Y", "X"]]) {
+    assert.equal(resolvePadLabel(tok, "nintendo"), expected, `nintendo ${tok}`);
+  }
+  for (const other of ["D-PAD", "LB", "RB", "START"]) {
+    assert.equal(resolvePadLabel(other, "xbox"), other);
+    assert.equal(resolvePadLabel(other, "nintendo"), other);
+  }
 });

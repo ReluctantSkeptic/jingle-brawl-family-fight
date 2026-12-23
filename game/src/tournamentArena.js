@@ -10,7 +10,7 @@ import { ArcadeHud } from "./arcadeHud.js";
 import { mountBoard, wipe, PixelSnow, LightString, glyph, motionOK, UI, fitCanvas, onBoardScale, boardScale } from "./pixelkit.js";
 import { watchInputHintMode, isShieldApp } from "./inputHint.js";
 import { createMenuStack } from "./menuEngine.js";
-import { padEchoHeld } from "./consoleNav.js";
+import { padEchoHeld, CONFIRM_KEYS, BACK_KEYS } from "./consoleNav.js";
 import { menuButtonLetters } from "./gamepad.js";
 import { rotatingBackdrop, STAGE_ROTATION, rotationStage, takeRotationStart, saveRotationPos } from "./stageRotation.js";
 import { playMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle, unlockAudioFromGamepad } from "./audio.js";
@@ -101,6 +101,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
   let roundToken = 0;
   let activeMatch = null;
   let finishingMatch = false;
+  let startingFight = false;
   let ready = [false, false];
   let launchTimer = 0;
 
@@ -173,6 +174,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
             '<button type="button" class="px-plate tr-pbtn" data-act="quit"><b class="px-jy">EXIT TOURNAMENT</b></button>' +
           '</div>' +
         '</div>' +
+        '<p class="px-prompts" data-pause-hints aria-hidden="true"></p>' +
       '</section>' +
       '<section class="tr-screen tr-champion" aria-label="Family Champion">' +
         '<div class="tr-champbox px-frame">' +
@@ -187,6 +189,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
             '<a class="px-plate tr-cbtn" href="/#menu"><b class="px-jy">MAIN MENU</b></a>' +
           '</div>' +
         '</div>' +
+        '<p class="px-prompts" data-champ-hints aria-hidden="true"></p>' +
       '</section>' +
       '<i class="tr-flash" aria-hidden="true"></i>' +
       '<div class="tr-quit" data-quit hidden role="dialog" aria-modal="true" aria-labelledby="tr-quit-h">' +
@@ -197,6 +200,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
             '<button type="button" class="px-plate tr-qbtn is-danger" data-quit-yes></button>' +
           '</div>' +
         '</div>' +
+        '<p class="px-prompts" data-quit-hints aria-hidden="true"></p>' +
       '</div>' +
     '</main>' +
   '</div>';
@@ -253,6 +257,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
 
   // ------------------------------------------------------------------ Dual-A Ready-Up UI
   function renderReadyState() {
+    const mode = tr.dataset.hint || "gamepad";
     for (let s = 0; s < 2; s++) {
       const card = $(s === 0 ? "[data-p1-card]" : "[data-p2-card]");
       const btn = $('[data-ready-btn="' + s + '"]');
@@ -261,26 +266,39 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
       card?.classList.toggle("is-ready", on);
       btn?.classList.toggle("is-ready", on);
       if (lbl) {
-        lbl.innerHTML = on
-          ? glyph("OK", "pad") + '<b class="is-ok">READY!</b>'
-          : glyph("OK", "pad") + '<b>PRESS ' + menuButtonLetters().confirm + '</b>';
+        if (mode === "touch") {
+          lbl.innerHTML = on ? '<b class="is-ok">READY!</b>' : "<b>TAP READY</b>";
+        } else if (mode === "keyboard") {
+          lbl.innerHTML = on
+            ? glyph("↵", "key") + '<b class="is-ok">READY!</b>'
+            : glyph("↵", "key") + "<b>PRESS ENTER</b>";
+        } else {
+          lbl.innerHTML = on
+            ? glyph("OK", "pad") + '<b class="is-ok">READY!</b>'
+            : glyph("OK", "pad") + "<b>PRESS " + menuButtonLetters().confirm + "</b>";
+        }
       }
     }
   }
 
+  function armBracketLaunch({ doFlash = false } = {}) {
+    if (screen !== "bracket" || quitOpen || startingFight || !ready[0] || !ready[1]) return;
+    clearTimeout(launchTimer);
+    if (doFlash) flash(0.5);
+    launchTimer = setTimeout(() => {
+      if (screen === "bracket" && !quitOpen && !startingFight && ready[0] && ready[1]) startNextFight();
+    }, 240);
+  }
+
   function setPlayerReady(slot, on = true) {
-    if (screen !== "bracket") return;
+    if (screen !== "bracket" || startingFight) return;
     if (ready[slot] === on) return;
     ready[slot] = on;
+    if (!on) clearTimeout(launchTimer);
     renderReadyState();
+    renderBracketHints();
     playMenuSound(on ? "confirm" : "back");
-    if (ready[0] && ready[1]) {
-      clearTimeout(launchTimer);
-      flash(0.5);
-      launchTimer = setTimeout(() => {
-        if (screen === "bracket" && ready[0] && ready[1]) startNextFight();
-      }, 240);
-    }
+    if (ready[0] && ready[1]) armBracketLaunch({ doFlash: true });
   }
 
   window.__tournament = {
@@ -315,23 +333,43 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (next === "fight") champSpr.stop();
   }
 
-  const HINTS = {
-    keyboard: { bar: [["↵", "FIGHT"], ["ESC", "MENU"]] },
-    gamepad: { bar: [["OK", "BOTH PRESS " + menuButtonLetters().confirm, "pad"], ["BK", "BACK", "pad"]] },
-  };
-  function applyHints(mode) {
+  let currentHintMode = "gamepad";
+  function renderHintRow(el, list) {
+    if (!el) return;
+    el.hidden = !list;
+    el.innerHTML = list ? list.map(([g, label, kind]) => "<span>" + g.split(" ").map((x) => glyph(x, kind || "key")).join("") + "<b>" + label + "</b></span>").join("") : "";
+  }
+  function renderBracketHints(mode = currentHintMode) {
+    const shuf = canReshuffle(state);
+    const backLabel = (ready[0] || ready[1]) ? "UNREADY" : "QUIT";
+    const bracketBar = mode === "touch" ? null : mode === "gamepad"
+      ? [["OK", "READY", "pad"], ...(shuf ? [["NORTH", "RESHUFFLE", "pad"]] : []), ["BK", backLabel, "pad"]]
+      : [["↵", "READY"], ...(shuf ? [["R", "RESHUFFLE"]] : []), ["ESC", backLabel]];
+    renderHintRow($("[data-hint-bar]"), bracketBar);
+  }
+  function applyHints(mode = currentHintMode) {
+    currentHintMode = mode;
     tr.dataset.hint = mode;
-    const h = HINTS[mode];
-    const bar = $("[data-hint-bar]");
-    if (bar) {
-      bar.hidden = !h;
-      bar.innerHTML = h ? h.bar.map(([g, label, kind]) => "<span>" + glyph(g, kind || "key") + "<b>" + label + "</b></span>").join("") : "";
-    }
+    const pauseBar = mode === "touch" ? null : mode === "gamepad"
+      ? [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "RESUME", "pad"]]
+      : [["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "RESUME"]];
+    const champBar = mode === "touch" ? null : mode === "gamepad"
+      ? [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "QUIT", "pad"]]
+      : [["◀ ▶", "SELECT"], ["↵", "OK"], ["ESC", "QUIT"]];
+    const quitBar = mode === "touch" ? null : mode === "gamepad"
+      ? [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "CANCEL", "pad"]]
+      : [["◀ ▶ ▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "CANCEL"]];
+    renderBracketHints(mode);
+    renderHintRow($("[data-pause-hints]"), pauseBar);
+    renderHintRow($("[data-champ-hints]"), champBar);
+    renderHintRow($("[data-quit-hints]"), quitBar);
+    renderReadyState();
   }
   watchInputHintMode(applyHints);
 
   function renderBracket() {
     clearTimeout(launchTimer);
+    startingFight = false;
     ready = [false, false];
     if (state.status === "complete") {
       renderChampion();
@@ -352,7 +390,10 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     $("[data-p2-name]").textContent = c2?.name || cur.p2;
 
     const shufBtn = $("[data-reshuffle-btn]");
-    if (shufBtn) shufBtn.hidden = !canReshuffle(state);
+    if (shufBtn) {
+      shufBtn.hidden = !canReshuffle(state);
+      shufBtn.disabled = false;
+    }
 
     $("[data-list-title]").textContent = round.number === 1 ? "UP NEXT" : round.name;
 
@@ -399,6 +440,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     }
 
     renderReadyState();
+    applyHints(currentHintMode);
     setScreen("bracket");
   }
 
@@ -425,41 +467,57 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
   // ------------------------------------------------------------------ Fight lifecycle
   async function startNextFight() {
     const cur = getCurrentMatch(state);
-    if (!cur || screen === "fight") return;
+    if (!cur || screen === "fight" || startingFight) return;
+    startingFight = true;
+    const shufBtn = $("[data-reshuffle-btn]");
+    if (shufBtn) shufBtn.disabled = true;
     activeMatch = cur;
     finishingMatch = false;
     roundNo = 0;
     game.score = [0, 0];
     game.round = 0;
 
-    const stageEntry = STAGES[stageIdx] || STAGES[0];
-    const stageReady = stageEntry.native
-      ? game.houseBackdrop.prepare(stageEntry.url).ready
-      : stageEntry.id === "fireside"
-        ? game.fireside.prepare().ready
-        : villageReady;
+    try {
+      const stageEntry = STAGES[stageIdx] || STAGES[0];
+      const stageReady = stageEntry.native
+        ? game.houseBackdrop.prepare(stageEntry.url).ready
+        : stageEntry.id === "fireside"
+          ? game.fireside.prepare().ready
+          : villageReady;
 
-    await Promise.race([
-      Promise.allSettled([
-        loadFighter(cur.p1, art),
-        loadFighter(cur.p2, art),
-        villageReady,
-        stageReady,
-      ]),
-      wait(6000),
-    ]);
+      await Promise.race([
+        Promise.allSettled([
+          loadFighter(cur.p1, art),
+          loadFighter(cur.p2, art),
+          villageReady,
+          stageReady,
+        ]),
+        wait(6000),
+      ]);
 
-    art.stage = village;
-    game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded
-      ? stageEntry.id
-      : stageEntry.id === "fireside" && game.fireside.load?.decoded
-        ? "fireside"
-        : STAGES[0].id;
-    game.stageClockStart = game.time;
+      if (quitOpen || screen !== "bracket") {
+        startingFight = false;
+        activeMatch = null;
+        if (shufBtn) shufBtn.disabled = false;
+        return;
+      }
 
-    hudDraw.setFighters(BY_ID[cur.p1], BY_ID[cur.p2], face);
-    playMusic("fight");
-    beginRound({ wipeIn: true });
+      art.stage = village;
+      game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded
+        ? stageEntry.id
+        : stageEntry.id === "fireside" && game.fireside.load?.decoded
+          ? "fireside"
+          : STAGES[0].id;
+      game.stageClockStart = game.time;
+
+      hudDraw.setFighters(BY_ID[cur.p1], BY_ID[cur.p2], face);
+      playMusic("fight");
+      beginRound({ wipeIn: true });
+    } catch (err) {
+      startingFight = false;
+      if (shufBtn) shufBtn.disabled = false;
+      throw err;
+    }
   }
 
   function beginRound({ wipeIn = false } = {}) {
@@ -471,6 +529,10 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
 
     const c1 = BY_ID[activeMatch.p1], c2 = BY_ID[activeMatch.p2];
     const start = () => {
+      startingFight = false;
+      const shufBtn = $("[data-reshuffle-btn]");
+      if (shufBtn) shufBtn.disabled = false;
+      if (quitOpen) return;
       game.startRound([
         { pid: "p1", char: activeMatch.p1, name: c1?.name || activeMatch.p1, team: 0 },
         { pid: "p2", char: activeMatch.p2, name: c2?.name || activeMatch.p2, team: 1 },
@@ -568,6 +630,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
 
   // ------------------------------------------------------------------ Unified menu stack
   const menus = createMenuStack({ onSound: (k) => playMenuSound(k) });
+  const gate = menus.gate;
   menus.bindPointer(tr);
 
   function handlePauseAction(act) {
@@ -635,7 +698,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
   // from the Pause menu's EXIT TOURNAMENT, the Bracket screen, or the Champion screen — never
   // directly from an active fight.
   let quitOpen = false;
-  const QUIT = { title: "ARE YOU SURE YOU WANT TO QUIT?", no: "NO, KEEP PLAYING", yes: "YES, QUIT TOURNAMENT" };
+  const QUIT = { title: "ARE YOU SURE YOU WANT TO QUIT?", no: "NO, KEEP PLAYING", yes: "YES, QUIT" };
   function paintQuit() {
     const box = $("[data-quit]");
     if (!quitOpen) { box.hidden = true; tr.classList.remove("is-quit"); return; }
@@ -646,7 +709,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     $("[data-quit-yes]").innerHTML = '<b class="px-jy">' + QUIT.yes + "</b>";
   }
   function openQuit() {
-    if (quitOpen) return;
+    if (quitOpen || startingFight) return;
     if (screen === "fight" && !paused) return; // active battle: no quick quit
     clearTimeout(launchTimer);
     quitOpen = true; clearControls(); playMenuSound("back"); paintQuit();
@@ -671,6 +734,9 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (!quitOpen) return;
     quitOpen = false; paintQuit(); playMenuSound("back");
     menus.pop();
+    if (screen === "bracket" && !startingFight && ready[0] && ready[1]) {
+      armBracketLaunch();
+    }
   }
   // ------------------------------------------------------------------ Controls
   const p1Dir = directionInput((inp) => game.setInput("p1", inp));
@@ -695,11 +761,12 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     const down = ev.type === "keydown";
     const k = ev.key;
     const lk = k.length === 1 ? k.toLowerCase() : k;
+    if (!down && CONFIRM_KEYS.has(k)) gate.noteConfirmRelease();
 
     // Active top-of-stack menu/modal (Quit Step 1/2, Pause, Champion) ALWAYS owns input first!
     if (menus.size() > 0) {
       if (!down) { menus.handleKeyUp(ev); return; }
-      if (screen === "pause" && !quitOpen && (k === "p" || k === "P")) { ev.preventDefault(); setPaused(false); return; }
+      if (screen === "pause" && !quitOpen && (k === "p" || k === "P")) { ev.preventDefault(); if (!ev.repeat) setPaused(false); return; }
       menus.handleKeyDown(ev);
       return;
     }
@@ -707,7 +774,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (screen === "fight") {
       // Active battle: Back / Escape / Android TV Back never pause, quit, or open the quit modal.
       if (k === "Escape" || k === "Backspace" || k === "BrowserBack" || k === "GoBack") { if (down) ev.preventDefault(); return; }
-      if (down && (k === "p" || k === "P")) { ev.preventDefault(); setPaused(true); return; }
+      if (down && (k === "p" || k === "P")) { ev.preventDefault(); if (!ev.repeat) setPaused(true); return; }
       const m1 = P1_KEYS[lk];
       const m2 = P2_KEYS[k] || P2_KEYS[lk];
       if (m1) {
@@ -732,20 +799,24 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (!down) { menus.handleKeyUp(ev); return; }
     if (screen === "bracket") {
       if (padEchoHeld(k)) { ev.preventDefault(); return; }
-      if (k === "Escape" || k === "Backspace" || k === "BrowserBack" || k === "GoBack") {
+      const isConfirm = CONFIRM_KEYS.has(k), isBack = BACK_KEYS.has(k);
+      if ((isConfirm || isBack) && gate.nativeKey(ev, { source: "native" })) { ev.preventDefault(); return; }
+      if (isBack) {
         ev.preventDefault();
+        if (startingFight) return;
         if (ready[0] || ready[1]) { setPlayerReady(0, false); setPlayerReady(1, false); }
         else openQuit();
         return;
       }
-      if (k === "Enter" || k === " ") {
+      if (isConfirm) {
         ev.preventDefault();
         if (ev.repeat) return;
         if (!ready[0]) setPlayerReady(0, true);
         else if (!ready[1]) setPlayerReady(1, true);
         return;
       }
-      if (lk === "r" && canReshuffle(state)) {
+      if (lk === "r" && canReshuffle(state) && !startingFight) {
+        if (gate.isNavigationLocked()) { ev.preventDefault(); return; }
         ev.preventDefault();
         playMenuSound("confirm");
         state = createTournament({ familyId });
@@ -773,8 +844,8 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (!btn) return;
     const act = btn.dataset.act;
     unlockAudio(e);
-    if (act === "back-menu" || act === "quit") { e.preventDefault(); openQuit(); return; }
-    if (act === "reshuffle" && canReshuffle(state)) {
+    if (act === "back-menu" || act === "quit") { e.preventDefault(); if (!startingFight) openQuit(); return; }
+    if (act === "reshuffle" && canReshuffle(state) && !startingFight) {
       playMenuSound("confirm");
       state = createTournament({ familyId });
       renderBracket();
@@ -840,10 +911,15 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     const padIndices = connected.map((g) => g.index);
     const events = pads.poll(list, now / 1000).sort((a, b) => (a.type === "dir" ? 0 : 1) - (b.type === "dir" ? 0 : 1));
     for (const e of events) {
+      if (e.type !== "disconnect") gate.notePadActivity();
       if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
       // Active top-of-stack menu/modal ALWAYS owns gamepad input first!
       if (menus.size() > 0) {
         menus.handlePadEvent(e);
+        continue;
+      }
+      if (e.type === "up" && (e.button === BTN.A || e.button === BTN.START)) {
+        gate.noteConfirmRelease();
         continue;
       }
       if (screen === "fight" && !paused) {
@@ -867,15 +943,27 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
         const slot = padIndices.indexOf(e.index);
         if (e.type === "down") {
           if (e.button === BTN.A) {
+            if (gate.padAction("confirm", { padId: e.index })) continue;
             if (padIndices.length >= 2 && (slot === 0 || slot === 1)) {
               setPlayerReady(slot, true);
             } else if (padIndices.length === 1) {
               setPlayerReady(ready[0] ? 1 : 0, true);
             }
+          } else if (e.button === BTN.Y && canReshuffle(state) && !startingFight) {
+            if (gate.padAction("reshuffle")) continue;
+            playMenuSound("confirm");
+            state = createTournament({ familyId });
+            renderBracket();
           } else if (e.button === BTN.B || e.button === BTN.BACK) {
-            if (slot === 0 && ready[0]) setPlayerReady(0, false);
-            else if (slot === 1 && ready[1]) setPlayerReady(1, false);
-            else openQuit();
+            if (gate.padAction("back")) continue;
+            if (startingFight) continue;
+            if (ready[0] || ready[1]) {
+              if (slot === 0 && ready[0]) setPlayerReady(0, false);
+              else if (slot === 1 && ready[1]) setPlayerReady(1, false);
+              else { setPlayerReady(0, false); setPlayerReady(1, false); }
+            } else {
+              openQuit();
+            }
           }
         }
       }
@@ -897,6 +985,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     }
   }
 
+  gate.lockForScreenChange();
   renderBracket();
   requestAnimationFrame(loop);
 }

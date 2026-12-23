@@ -59,7 +59,7 @@
 .ts-keys > div { display: none; }
 .ts[data-view="title"] .ts-keys [data-for="title"], .ts[data-view="menu"] .ts-keys [data-for="menu"], .ts[data-view="family"] .ts-keys [data-for="family"],
 .ts[data-view="standings"] .ts-keys [data-for="standings"], .ts[data-view="join"] .ts-keys [data-for="join"], .ts[data-view="howto"] .ts-keys [data-for="howto"], .ts[data-view="offline"] .ts-keys [data-for="offline"] { display: block; }
-.ts[data-view="title"] .ts-keys .px-prompts { bottom: 33px; justify-content: flex-end; right: 15px; opacity: 0; }
+.ts[data-view="title"] .ts-keys .px-prompts { bottom: 38px; justify-content: center; opacity: 1; }
 
 /* Main menu plates */
 .ts-menu { left: 45px; top: 162px; width: 495px; height: 360px; }
@@ -111,7 +111,7 @@
 @keyframes ts-drop { from { transform: translateY(-45px); opacity: 0; } }
 
 /* Family select */
-.ts-fams { position: absolute; left: 60px; right: 60px; top: 160px; height: 336px; display: flex; justify-content: space-between; }
+.ts-fams { position: absolute; left: 60px; right: 60px; top: 142px; height: 336px; display: flex; justify-content: space-between; }
 .ts-fam { --c1: #ff5a6a; --c2: #e2283c; --c3: #9a1028; --c4: #5a0618;
   position: relative; width: 378px; height: 332px; border: 9px solid transparent; border-image: url(/img/ui/px/frame_steel.png) 9 fill / 9px stretch;
   background: linear-gradient(var(--c2) 0 2px, var(--c3) 2px 40%, var(--c4) 40%); background-clip: padding-box; padding: 0; cursor: pointer; color: #fff; text-align: left;
@@ -121,9 +121,9 @@
 .ts-fam-tag { position: absolute; left: 9px; top: 9px; padding: 4px 6px 2px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; background: var(--ink); color: var(--gold); }
 .ts-fam-name { position: absolute; left: 12px; top: 27px; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 68px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; transform: skewX(-8deg); color: #fff; }
 .ts-fam-sub { position: absolute; left: 18px; top: 93px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); letter-spacing: 2px; }
-.ts-fam-heads { position: absolute; left: 12px; right: 12px; top: 117px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.ts-fam-heads i { position: relative; height: 81px; background: linear-gradient(#ffffff22 0 1px, var(--c1) 1px 20%, var(--c3) 20%); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px rgba(255,255,255,.2); overflow: hidden; }
-.ts-fam-heads img { position: absolute; left: 50%; bottom: 0; width: 78px; height: 84px; transform: translateX(-50%); object-fit: cover; object-position: 50% 10%; }
+.ts-fam-heads { position: absolute; left: 12px; right: 12px; top: 112px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ts-fam-heads i { position: relative; height: 68px; background: linear-gradient(#ffffff22 0 1px, var(--c1) 1px 20%, var(--c3) 20%); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px rgba(255,255,255,.2); overflow: hidden; }
+.ts-fam-heads img { position: absolute; left: 50%; bottom: 0; width: 70px; height: 74px; transform: translateX(-50%); object-fit: cover; object-position: 50% 10%; image-rendering: pixelated; }
 .ts-fam-meta { position: absolute; left: 15px; bottom: 18px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
 .ts-fam-meta b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; color: var(--gold); margin-right: 2px; vertical-align: -4px; }
 .ts-fam-go { position: absolute; right: 9px; bottom: 12px; height: 39px; --cut: 12px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; gap: 6px; }
@@ -171,11 +171,11 @@
 .ts-moves { left: 36px; width: 468px; }
 .ts-party { right: 36px; width: 384px; }
 .ts-sub { margin: 0 0 12px; font-weight: normal; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); letter-spacing: 1px; text-shadow: 1px 1px 0 var(--ink); }
-.ts-moves ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ts-moves li { display: flex; align-items: center; gap: 12px; height: 33px; padding: 0 9px; background: linear-gradient(90deg, rgba(255,255,255,.08), transparent); box-shadow: inset 1px 0 0 var(--gold); }
+.ts-moves ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ts-moves li { display: flex; align-items: center; gap: 12px; height: 30px; padding: 0 9px; background: linear-gradient(90deg, rgba(255,255,255,.08), transparent); box-shadow: inset 1px 0 0 var(--gold); }
 .ts-moves li span { display: flex; gap: 4px; width: 69px; justify-content: flex-end; }
 .ts-moves li b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; letter-spacing: 1px; text-shadow: 1px 1px 0 var(--ink); }
-.ts-combo { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 6px 9px; background: var(--red2); box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #ff8a8a; }
+.ts-combo { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; padding: 6px 9px; background: var(--red2); box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #ff8a8a; }
 .ts-combo span { display: flex; align-items: center; gap: 2px; } .ts-combo em { font-style: normal; color: var(--gold); }
 .ts-combo b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; color: var(--gold); text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink); animation: ts-bump 1s steps(2) infinite; display: inline-block; }
 .ts-party ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 15px 12px; }
@@ -211,6 +211,7 @@
 .ts[data-orient="port"] .ts-ground { height: 135px; }
 .ts[data-orient="port"] .ts-copy { bottom: 33px; }
 .ts[data-orient="port"] .ts-free { bottom: 12px; right: 0; left: 0; text-align: center; }
+.ts[data-orient="port"][data-view="title"] .ts-keys .px-prompts { bottom: 64px; }
 .ts[data-orient="port"][data-view="menu"] { --ls: .7; }
 .ts[data-orient="port"][data-view="menu"] .ts-logo { left: 50%; margin-left: -255px; top: 39px; }
 .ts[data-orient="port"] .ts-logo { transform-origin: 50% 0; }
@@ -273,13 +274,8 @@
 .ts-fmode b { font-size: 26px; line-height: 1; }
 .ts-fmode-sub { font-family: "Neo", "Press Start 2P", monospace; font-size: 10px; line-height: 1; color: var(--gold); }
 .ts-fmode.is-selected .ts-fmode-sub { color: var(--ink); }
-.ts-fmode.is-active:not(.is-selected) { --edge: #46e878; }
-.ts-fmode.is-ready:not(.is-selected) { --edge: #46e878; }
-.ts-fmode-hint { position: absolute; left: 60px; right: 60px; top: 130px; margin: 0; text-align: center; font-family: "Neo", "Press Start 2P", monospace; font-size: 12px; line-height: 1.2; color: #fffbe0; text-shadow: 1px 1px 0 var(--ink); z-index: 4; }
-.ts-fmode-hint.is-ready { color: #7dff9b; }
-.ts-fam-heads { top: 112px; }
-.ts-fam-heads i { height: 68px; }
-.ts-fam-heads img { width: 70px; height: 74px; image-rendering: pixelated; }
+.ts-fmode.is-active:not(.is-selected) { --f1: #2b7a58; --f2: #1c5840; --f3: #10382a; --edge: #7dff9b; }
+.ts-fmode.is-ready:not(.is-selected) { --edge: #7dff9b; }
 
 /* Standings / Family Win Tracker panel */
 .ts-st-box { position: absolute; left: 48px; right: 48px; top: 76px; bottom: 44px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: rgba(12,8,38,.92); }

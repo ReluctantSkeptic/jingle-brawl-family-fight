@@ -232,3 +232,164 @@ test("MenuStack: lockNavigation blocks all further moves and confirms during pag
   assert.equal(menus.getSelected(), arc);
   assert.deepEqual(activated, ["arcade"]);
 });
+
+test("input gate: per-padId confirm allows simultaneous 2P Ready while keeping echo & lock protection", () => {
+  let t = 1000;
+  const g = createInputGate({ now: () => t, dupMs: 180, lockMs: 320 });
+
+  // Screen-change lock blocks both pads.
+  g.lockForScreenChange();
+  t += 50;
+  assert.equal(g.padAction("confirm", { padId: 0 }), true);
+  assert.equal(g.padAction("confirm", { padId: 1 }), true);
+
+  // After lock expires, P1 and P2 pressing Ready within 10ms both succeed.
+  t += 400;
+  assert.equal(g.padAction("confirm", { padId: 0 }), false);
+  t += 10;
+  assert.equal(g.padAction("confirm", { padId: 1 }), false);
+
+  // Same controller duplicate within 40ms is still dropped.
+  t += 10;
+  assert.equal(g.padAction("confirm", { padId: 0 }), true);
+  assert.equal(g.padAction("confirm", { padId: 1 }), true);
+
+  // Android TV native Enter echo within dupMs of pad confirm is still dropped.
+  t += 10;
+  assert.equal(g.nativeKey({ key: "Enter" }, { source: "native" }), true);
+});
+
+import fs from "node:fs";
+import { teamsReady } from "../src/gamepad.js";
+
+test("solo.js: versus lock guards against one-sided lineup when a 2P seat disconnects", () => {
+  assert.equal(teamsReady([{ team: 0 }]), false);
+  assert.equal(teamsReady([{ team: 1 }]), false);
+  assert.equal(teamsReady([{ team: 0 }, { team: 1 }]), true);
+
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const seatConfirmBlock = solo.slice(solo.indexOf("function seatConfirm("), solo.indexOf("function seatBack("));
+  assert.match(seatConfirmBlock, /if\s*\(!teamsReady\(lobbyEntries\(\)\)\)\s*ensureTeams\(\);/);
+  assert.match(seatConfirmBlock, /if\s*\(!teamsReady\(lobbyEntries\(\)\)\)\s*\{[\s\S]*?NEED A FIGHTER ON EACH TEAM[\s\S]*?return;\s*\}/);
+
+  const lockVersusBlock = solo.slice(solo.indexOf("async function lockVersus("), solo.indexOf("// ------------------------------------------------------------------ versus"));
+  const guardIdx = lockVersusBlock.indexOf("if (!teamsReady(nextLineup)) return false;");
+  const lockIdx = lockVersusBlock.indexOf("selectLocked = true;");
+  assert.ok(guardIdx > 0 && guardIdx < lockIdx, "lockVersus must check teamsReady before locking Select");
+});
+
+test("solo.js: empty P2 seat row uses touch-appropriate copy in touch hint mode", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const paintSeatsBlock = solo.slice(solo.indexOf("function paintSeats("), solo.indexOf("function addCpu("));
+  assert.match(paintSeatsBlock, /hint === 'touch'[\s\S]*?CPU OPPONENT/);
+});
+
+test("tournamentArena.js: canceling Quit on bracket with both players ready re-arms launch", () => {
+  const tr = fs.readFileSync(new URL("../src/tournamentArena.js", import.meta.url), "utf8");
+  const cancelBlock = tr.slice(tr.indexOf("function cancelQuit("), tr.indexOf("// ------------------------------------------------------------------ Controls"));
+  assert.match(cancelBlock, /screen === "bracket"\s*&&\s*!startingFight\s*&&\s*ready\[0\]\s*&&\s*ready\[1\][\s\S]*?armBracketLaunch\(\)/);
+  const armBlock = tr.slice(tr.indexOf("function armBracketLaunch("), tr.indexOf("function setPlayerReady("));
+  assert.match(armBlock, /clearTimeout\(launchTimer\)/);
+  assert.match(armBlock, /!quitOpen\s*&&\s*!startingFight/);
+});
+
+test("select-tv-retro.css: mobile media queries target modernized host lobby classes", () => {
+  const css = fs.readFileSync(new URL("../src/select-tv-retro.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.logo\.small\s+span\b/);
+  assert.doesNotMatch(css, /\.select-room\s+\.code\s+b\b/);
+  assert.doesNotMatch(css, /\.select-dock\s+\.btn\b/);
+  assert.match(css, /@media\s*\(max-width:760px\)[\s\S]*?\.host-logo\b/);
+  assert.match(css, /@media\s*\(max-width:760px\)[\s\S]*?\.select-room-code\b/);
+  assert.match(css, /@media\s*\(max-width:760px\)[\s\S]*?\.dock-btn\b/);
+});
+
+test("solo.js: onPad tracks controller connect/disconnect before menus early return", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const onPadBlock = solo.slice(solo.indexOf("function onPad("), solo.indexOf("if (e.type === 'up') return;"));
+  const connectIdx = onPadBlock.indexOf("if (e.type === 'connect')");
+  const disconnectIdx = onPadBlock.indexOf("if (e.type === 'disconnect')");
+  const menusIdx = onPadBlock.indexOf("if (menus.size() > 0)");
+  assert.ok(connectIdx > 0 && disconnectIdx > 0 && menusIdx > 0);
+  assert.ok(connectIdx < menusIdx, "connect must be tracked before menus.size() > 0 early return");
+  assert.ok(disconnectIdx < menusIdx, "disconnect must be tracked before menus.size() > 0 early return");
+});
+
+test("home.js: Shield online handoff recovers by mounting view when startHost fails or rejects", () => {
+  const home = fs.readFileSync(new URL("../src/home.js", import.meta.url), "utf8");
+  const handoffBlock = home.slice(home.indexOf("const handoffMatch ="));
+  assert.match(handoffBlock, /Promise\.resolve\(\)[\s\S]*?startHost\(handoffMatch\[1\],\s*\{\s*tournament:\s*true\s*\}\)/);
+  assert.match(handoffBlock, /if\s*\(ok\s*!==\s*true\)\s*\{[\s\S]*?menus\.unlockNavigation\(\);[\s\S]*?mountInitialView\("family"\);/);
+  assert.match(handoffBlock, /\.catch\(\(\)\s*=>\s*\{[\s\S]*?menus\.unlockNavigation\(\);[\s\S]*?mountInitialView\("family"\);/);
+});
+
+test("solo.js & tournamentArena.js: P pause/resume toggles ignore ev.repeat", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const soloKey = solo.slice(solo.indexOf("function onKey("), solo.indexOf("const fromMenu ="));
+  assert.match(soloKey, /screen === 'pause' && \(k === 'p' \|\| k === 'P'\)[\s\S]*?if \(!ev\.repeat\) pause\(false\)/);
+  assert.match(soloKey, /down && \(k === 'p' \|\| k === 'P'\)[\s\S]*?if \(!ev\.repeat\) pause\(true\)/);
+
+  const tr = fs.readFileSync(new URL("../src/tournamentArena.js", import.meta.url), "utf8");
+  const trKey = tr.slice(tr.indexOf("function onKey("), tr.indexOf('addEventListener("keydown", onKey)'));
+  assert.match(trKey, /screen === "pause" && !quitOpen && \(k === "p" \|\| k === "P"\)[\s\S]*?if \(!ev\.repeat\) setPaused\(false\)/);
+  assert.match(trKey, /down && \(k === "p" \|\| k === "P"\)[\s\S]*?if \(!ev\.repeat\) setPaused\(true\)/);
+});
+
+test("solo.js: one-sided versus toast does not suggest removed ADD CPU control", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const seatConfirmBlock = solo.slice(solo.indexOf("function seatConfirm("), solo.indexOf("function seatBack("));
+  assert.doesNotMatch(seatConfirmBlock, /ADD CPU/);
+});
+
+test("app.js: tournament reshuffle/new bracket clears phone ready assignments and broadcasts", () => {
+  const app = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  const block = app.slice(app.indexOf('if (el.id === "thbShuf" || el.id === "thbNew")'), app.indexOf("function mountHostMenu("));
+  assert.match(block, /p\.ready\s*=\s*false/);
+  assert.match(block, /p\.char\s*=\s*null/);
+  assert.match(block, /p\.team\s*=\s*null/);
+  assert.match(block, /renderLobby\(\)/);
+  assert.match(block, /broadcast\(\)/);
+  assert.match(block, /reselect/);
+  assert.match(app, /m\.t === "reselect"[\s\S]*?newPlayer\(\)/);
+});
+
+test("solo.js: unassigned replacement controller reclaims disconnected seat before Pause menu consumes Confirm", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const menusBlock = solo.slice(solo.indexOf("if (menus.size() > 0)"), solo.indexOf("if (screen !== 'fight')"));
+  const claimIdx = menusBlock.indexOf("reclaimSeat(source)");
+  const handleIdx = menusBlock.indexOf("menus.handlePadEvent(e)");
+  assert.ok(claimIdx > 0 && handleIdx > 0 && claimIdx < handleIdx, "reclaimSeat must run before menus.handlePadEvent");
+  assert.match(menusBlock, /i < 0[\s\S]*?!s\.connected && !s\.soft/);
+});
+
+test("tournamentArena.js: bracket gamepad hint uses single-player READY wording", () => {
+  const tr = fs.readFileSync(new URL("../src/tournamentArena.js", import.meta.url), "utf8");
+  const block = tr.slice(tr.indexOf("function renderBracketHints("), tr.indexOf("function applyHints("));
+  assert.doesNotMatch(block, /BOTH READY/);
+  assert.match(block, /\["OK",\s*"READY",\s*"pad"\]/);
+});
+
+test("solo.js: controller fight guide updates face-button color classes with resolved layout letters", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  assert.match(solo, /const faceBtn = \(pos\) =>[\s\S]*?xb xb-\$\{lbl\.toLowerCase\(\)\}/);
+  const watchBlock = solo.slice(solo.indexOf('root.querySelectorAll("[data-pad-face]")'), solo.indexOf('const padHint = $(".arc-padhint")'));
+  assert.match(watchBlock, /el\.className\s*=\s*`xb xb-\$\{lbl\.toLowerCase\(\)\}`/);
+});
+
+test("solo.js: replacement controller D-pad/stage press reclaims a disconnected P1 seat before joining as P2", () => {
+  const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
+  const start = solo.indexOf("if (screen === 'select' && !selectLocked && (e.type === 'nav' || stageDir !== 0))");
+  const block = solo.slice(start, solo.indexOf("// A or START on a pad without a seat asks to join.", start));
+  const claimIdx = block.indexOf("reclaimSeat(source)");
+  const joinIdx = block.indexOf("joinSeat(source)");
+  assert.ok(claimIdx > 0 && joinIdx > 0 && claimIdx < joinIdx, "reclaimSeat must run before joinSeat on D-pad/stage input");
+  assert.match(block, /!s\.connected && !s\.soft/);
+  const confirmBlock = solo.slice(solo.indexOf("// A or START on a pad without a seat asks to join."));
+  assert.ok(confirmBlock.indexOf("reclaimSeat(source)") < confirmBlock.indexOf("joinSeat(source)"), "Confirm reclaims before joining");
+});
+
+test("app.js: corner QR SVG carries a 4-module white quiet zone", () => {
+  const app = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  const m = app.match(/cornerQrSvg = crispSvg\(qr\.createSvgTag\(\{ cellSize: (\d+), margin: (\d+)/);
+  assert.ok(m, "corner QR svg tag found");
+  assert.ok(Number(m[2]) >= 4 * Number(m[1]), "quiet zone must be at least 4 modules");
+});

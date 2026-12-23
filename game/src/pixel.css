@@ -75,25 +75,27 @@
   repeating-conic-gradient(var(--f2) 0 25%, transparent 0 50%) 0 calc(38% - 1px) / 2px 2px repeat-x,
   repeating-conic-gradient(var(--f3) 0 25%, transparent 0 50%) 0 calc(70% - 1px) / 2px 2px repeat-x,
   linear-gradient(var(--f1) 0 38%, var(--f2) 38% 70%, var(--f3) 70%); }
+.px-plate.is-red { --f1: #ff5a6a; --f2: #e2283c; --f3: #9a1028; --edge: #ffb0b8; }
+.px-plate.is-blue { --f1: #4f9cff; --f2: #2a78e6; --f3: #133a8a; --edge: #b0d6ff; }
 .px-plate.is-hot { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); }
 /* Unified active menu selection highlight: ONLY the ONE .is-selected item is gold & animated. */
-.px-plate.is-selected { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); outline: none; }
+.px-plate.is-selected,
+.px-plate.is-red.is-selected,
+.px-plate.is-blue.is-selected { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); outline: none; }
 .px-plate.is-selected b { color: var(--ink); text-shadow: 1px 1px 0 #fffbe0; }
 .px-plate.is-selected::before { inset: -2px -2px -4px -2px; background: #fff; animation: px-edge .3s steps(1) infinite; }
 .px-plate.is-selected.is-bump { animation: px-sel-bump .18s cubic-bezier(.2,1.6,.4,1); }
 .px-board .is-selected:focus, .px-board .is-selected:focus-visible { outline: none; }
 @keyframes px-edge { 50% { background: var(--red); } }
 @keyframes px-sel-bump { 0% { transform: scale(1.07); } 60% { transform: scale(.98); } 100% { transform: scale(1); } }
-.px-plate.is-red { --f1: #ff5a6a; --f2: #e2283c; --f3: #9a1028; --edge: #ffb0b8; }
-.px-plate.is-blue { --f1: #4f9cff; --f2: #2a78e6; --f3: #133a8a; --edge: #b0d6ff; }
 
 /* Cursor sprite with a two-frame bob. */
 .px-cursor { position: absolute; width: 24px; height: 24px; background: url(/img/ui/px/cursor.png) 0 0 / 48px 24px; animation: px-cursor .5s steps(1) infinite; pointer-events: none; }
 @keyframes px-cursor { 0% { background-position: 0 0; transform: translateX(0); } 50% { background-position: -24px 0; transform: translateX(2px); } }
 
-/* Blink like an arcade attract prompt. */
-.px-blink { animation: px-blink 1.06s steps(1) infinite; }
-@keyframes px-blink { 0%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
+/* Blink like an arcade attract prompt, while staying legible (never vanishing completely). */
+.px-blink { animation: px-blink 1.1s ease-in-out infinite; }
+@keyframes px-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
 /* Diagonal shutter wipe between screens. */
 .px-wipe { position: absolute; inset: -60px -180px; z-index: 200; pointer-events: all; transform: skewX(-18deg); display: flex; }

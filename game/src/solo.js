@@ -14,7 +14,7 @@ import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, 
 import { ArcadeHud } from "./arcadeHud.js";
 import { makeCpu } from "./cpu.js";
 import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters } from "./gamepad.js";
-import { isShieldApp, watchInputHintMode } from "./inputHint.js";
+import { isShieldApp, watchInputHintMode, resolvePadLabel } from "./inputHint.js";
 import { createInputGate, stepGrid, NAV_KEYS, CONFIRM_KEYS, BACK_KEYS, padEchoHeld, isPadKey } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
 import { TEAMS } from "./roster.js";
@@ -71,6 +71,7 @@ function tile(c, i) {
 }
 const img = (name, cls = "", alt = "") => `<img class="${cls}" src="${UI}${name}.png" alt="${alt}" draggable="false">`;
 const padBtn = (control, row, label, aria, cls = "") => `<button type="button" data-control="${control}" class="pad-b ${cls}" style="--row:${row}"${aria ? ` aria-label="${aria}"` : ""}><b>${label}</b></button>`;
+const faceBtn = (pos) => { const lbl = resolvePadLabel(pos); return `<i class="xb xb-${lbl.toLowerCase()}" data-pad-face="${pos}">${lbl}</i>`; };
 
 const ARCADE_MAX = 2; // Arcade: P1 vs CPU, or P1 vs P2
 export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
@@ -88,7 +89,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <canvas class="arc-tspr arc-tspr-l" aria-hidden="true"></canvas><canvas class="arc-tspr arc-tspr-r" aria-hidden="true"></canvas>
       <h1 class="arc-logo" aria-label="Jingle Brawl Arcade Mode">${img("logo", "arc-logo-img")}<span class="arc-mode" aria-hidden="true">ARCADE MODE</span></h1>
       <button type="button" class="arc-press" data-act="start"><span class="px-blink">${coarse ? "TAP TO START" : "PRESS START"}</span></button>
-      <p class="arc-padhint" aria-label="1 player versus CPU, or 2 players: press the confirm button on a controller to join">1P VS CPU · OR 2 PLAYERS · CONTROLLERS: PRESS ${glyph("OK", "pad")} TO JOIN</p>
+      <p class="arc-padhint" aria-label="1 player versus CPU, or 2 players: press the confirm button on a controller to join">1P VS CPU · OR 2 PLAYERS · PRESS ${glyph("OK", "pad")} TO JOIN</p>
+      <p class="px-prompts title-hints" data-solo-hints="title" aria-hidden="true"></p>
       <a class="arc-home px-plate" href="/#menu"><b>◀</b> MENU</a>
       <p class="arc-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     </section>
@@ -118,9 +120,6 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <button type="button" class="sel-go px-plate is-red" data-act="confirm" aria-label="Fight!"><b class="px-jy">FIGHT!</b></button>
       <p class="px-prompts sel-hints" data-solo-hints="select" aria-hidden="true"></p>
       <ol class="sel-join" aria-label="Players" aria-live="polite">${Array.from({ length: ARCADE_MAX }, (_, i) => `<li class="sel-seat" data-seat="${i}"><i>${i + 1}P</i><b></b><em></em><span></span></li>`).join("")}</ol>
-      <div class="sel-cpubtns"><button type="button" data-act="cpu-add" aria-label="Add CPU fighter">+ CPU</button><button type="button" data-act="cpu-del" aria-label="Remove CPU fighter">- CPU</button></div>
-      ${prompts([["LB RB", "TEAM", "pad"], ["RT", "STAGE", "pad"], ["Y", "+CPU", "pad"], ["X", "-CPU", "pad"], ["LT", "CPU TEAM", "pad"]]).replace('class="px-prompts"', 'class="px-prompts sel-teamhelp sel-th-pad"')}
-      ${prompts([["T", "TEAM"], ["S", "STAGE"], ["C", "+CPU"], ["V", "-CPU"], ["Y", "CPU TEAM"]]).replace('class="px-prompts"', 'class="px-prompts sel-teamhelp sel-th-kb"')}
       <i class="sel-lock" aria-hidden="true"></i>
     </section>
 
@@ -185,19 +184,21 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       <div class="res-rank" aria-label="Rank"><span>RANK</span><img alt="" draggable="false"></div>
       <dl class="res-stats"></dl>
       <div class="arc-btns res-btns"><button type="button" class="arc-btn px-plate" data-act="again"><b class="px-jy">PLAY AGAIN</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">MENU</b></a></div>
+      <p class="px-prompts res-hints" data-solo-hints="results" aria-hidden="true"></p>
     </section>
 
     <section class="arc-screen arc-pause" aria-labelledby="pause-h">
       <h2 id="pause-h" class="pause-h px-title" data-t="Paused"><span>Paused</span></h2>
       <div class="arc-btns is-col"><button type="button" class="arc-btn px-plate" data-act="resume"><b class="px-jy">RESUME</b></button><button type="button" class="arc-btn px-plate" data-act="restart"><b class="px-jy">RESTART</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">QUIT</b></a></div>
+      <p class="px-prompts pause-hints" data-solo-hints="pause" aria-hidden="true"></p>
     </section>
     <aside class="arc-guide arc-xbox" aria-hidden="true">
       <h3>CONTROLLER</h3>
       <ul>
-        <li><i class="xb xb-x">X</i><b>JAB</b></li>
-        <li><i class="xb xb-y">Y</i><b>BIG PUNCH</b></li>
-        <li><i class="xb xb-a">A</i><b>KICK</b></li>
-        <li><i class="xb xb-b">B</i><b>BIG KICK</b></li>
+        <li>${faceBtn("WEST")}<b>JAB</b></li>
+        <li>${faceBtn("NORTH")}<b>BIG PUNCH</b></li>
+        <li>${faceBtn("SOUTH")}<b>KICK</b></li>
+        <li>${faceBtn("EAST")}<b>BIG KICK</b></li>
         <li><i class="xb xb-t">RB</i><i class="xb xb-t">RT</i><b>SPECIAL</b></li>
         <li><i class="xb xb-t">LB</i><i class="xb xb-t">▲</i><b>JUMP</b></li>
         <li><i class="xb xb-t">▼</i><b>CROUCH</b></li>
@@ -229,7 +230,19 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     else if (name === 'results') { if (stats.cleared) sfx.win(); else sfx.gameOver(); stopMusic(); }
     else stopMusic(); // continue countdown, pause
   };
-  const setScreen = (name) => { const was = arc.dataset.screen; arc.dataset.screen = name; if (name !== 'fight' && name !== 'pause') arc.classList.remove('is-intro'); arc.scrollTop = arc.scrollLeft = 0; if (was !== name) { musicFor(name); gate.lockForScreenChange(); syncSoloMenu(name); } if (name === 'select') prefetchStage(); };
+  const setScreen = (name) => {
+    const was = arc.dataset.screen;
+    arc.dataset.screen = name;
+    if (name !== 'fight' && name !== 'pause') arc.classList.remove('is-intro');
+    arc.scrollTop = arc.scrollLeft = 0;
+    $('[data-act=start]')?.classList.toggle('is-selected', name === 'title');
+    if (tiles) tiles.forEach((t, k) => t.classList.toggle('is-selected', name === 'select' && k === cursor));
+    if (was !== name) {
+      clearTimeout(toastT); msg.textContent = '';
+      musicFor(name); gate.lockForScreenChange(); syncSoloMenu(name);
+    }
+    if (name === 'select') prefetchStage();
+  };
   // audit 2026-12-15: the Holiday House (2 MB) starts downloading while the player picks, not at the VS screen, so slow phones
   // get it for the first round instead of the village fallback.
   const prefetchStage = () => setTimeout(() => { try { game.houseBackdrop.prepare(STAGES[DEFAULT_STAGE].url); } catch { /* the VS screen loads it */ } }, 1200);
@@ -331,7 +344,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
   function moveCursor(i, { sound = true } = {}) {
     cursor = (i + tiles.length) % tiles.length;
-    tiles.forEach((t, k) => { t.classList.toggle('is-p1', k === cursor); t.setAttribute('aria-selected', String(k === cursor)); });
+    const onSel = arc.dataset.screen === 'select';
+    tiles.forEach((t, k) => { t.classList.toggle('is-p1', k === cursor); t.classList.toggle('is-selected', onSel && k === cursor); t.setAttribute('aria-selected', String(k === cursor)); });
     const c = charAt(cursor);
     paintPlate('.sel-p1', c);
     $('.sel-p1').classList.toggle('is-random', !c);
@@ -509,7 +523,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (!had && seats.full) { toast('2 PLAYERS MAX'); return -1; }
     const i = seats.join(source);
     if (i < 0) { toast('2 PLAYERS MAX'); return -1; }
-    if (i === 1) seats.setTeam(source, 1);
+    seats.setTeam(source, i === 0 ? 0 : 1);
     if (!had) { sfx.coin(); toast(i === 1 ? 'P2 JOINED · 2 PLAYERS' : `${seats.at(i).port}P JOINED`); }
     syncSeatSel(); paintSeats();
     return i;
@@ -524,6 +538,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     for (let i = 1; i < ARCADE_MAX; i++) seatSel[i] = rows[i] || null;
     if (rows[0]) { p0Locked = rows[0].locked; p0Char = rows[0].char; if (k === 0) cursor = rows[0].cursor; }
     if (!seats.count) { ensureP1Seat(); p0Locked = false; p0Char = null; }
+    if (seats.at(0)) seats.at(0).team = 0;
+    if (seats.at(1)) seats.at(1).team = 1;
     if (paint && arc.dataset.screen === 'select') { moveCursor(cursor, { sound: false }); if (!multi()) moveCpu(cpuCursor); }
   }
   function paintSeats() {
@@ -574,22 +590,31 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
           li.querySelector('b').textContent = !seat.connected ? 'RECONNECT' : seatLocked(1) ? 'READY!' : c ? c.name : 'RANDOM';
           li.querySelector('span').textContent = seatDevice(1);
         } else {
-          li.querySelector('b').textContent = 'PRESS ' + menuButtonLetters().confirm + ' TO JOIN';
-          li.querySelector('span').textContent = 'CONTROLLER 2';
+          const hint = arc.dataset.hint;
+          if (hint === 'touch') {
+            li.querySelector('b').textContent = 'CPU OPPONENT';
+            li.querySelector('span').textContent = '';
+          } else if (hint === 'keyboard') {
+            li.querySelector('b').textContent = '2P: PLUG IN CONTROLLER';
+            li.querySelector('span').textContent = '';
+          } else {
+            li.querySelector('b').textContent = 'PRESS ' + menuButtonLetters().confirm + ' TO JOIN';
+            li.querySelector('span').textContent = 'CONTROLLER 2';
+          }
         }
-        li.title = seat ? 'P2 · ' + seatDevice(1) : 'CPU · press the confirm button on controller 2 to join as P2';
+        li.title = seat
+          ? 'P2 · ' + seatDevice(1)
+          : arc.dataset.hint === 'touch'
+            ? 'CPU opponent'
+            : arc.dataset.hint === 'keyboard'
+              ? 'CPU · plug in a controller to join as P2'
+              : 'CPU · press the confirm button on controller 2 to join as P2';
       }
     });
     arc.classList.toggle('is-2p', twoP);
-    $('[data-act=cpu-add]').disabled = seats.full; $('[data-act=cpu-del]').disabled = !seats.cpus.length;
     paint2P();
   }
-  // ---- team + CPU controls (any human seat; pads: LB/RB, Y, X, LT; keyboard: T, C, V, Y)
-  function setTeam(i, t) {
-    const s = seats.at(i);
-    if (selectLocked || !s || seatLocked(i) || s.team === t) return;
-    s.team = t; playMenuSound('focus'); toast(`${s.port}P · TEAM ${TEAMS[t].short.toUpperCase()}`, 1200); paintSeats();
-  }
+  // ---- CPU helpers (P1 is always team 0, P2 is always team 1)
   function addCpu(i) {
     if (selectLocked || arc.dataset.screen !== 'select') return;
     const taken = new Set([...seats.list.map((_, k) => charAt(seatCursor(k))?.id), ...seats.cpus.map((c) => c.char)]);
@@ -659,10 +684,12 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     else { seatSel[i].locked = true; seatSel[i].char = c; if (i === 1) cpuBig.play('wave', true); }
     paintSeats();
     if (!seats.list.every((s, k) => seatLocked(k) || !s.connected)) return;
+    if (!teamsReady(lobbyEntries())) ensureTeams();
     if (!teamsReady(lobbyEntries())) {
-      // Everyone is on one team: nobody can fight yet. Unlock this player so they can switch.
-      if (i === 0) { p0Locked = false; p0Char = null; } else { seatSel[i].locked = false; seatSel[i].char = null; }
-      playMenuSound('back'); toast('NEED A FIGHTER ON EACH TEAM · SWITCH TEAM OR ADD CPU', 3500); paintSeats();
+      if (i === 0) { p0Locked = false; p0Char = null; const cur = charAt(cursor); if (cur) p1Big.set(cur.id, 'idle'); }
+      else { seatSel[i].locked = false; seatSel[i].char = null; if (i === 1) { p2Shown = undefined; } }
+      paintSeats();
+      toast('NEED A FIGHTER ON EACH TEAM · PLUG A CONTROLLER BACK IN', 2800);
       return;
     }
     lockVersus();
@@ -677,20 +704,20 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (i === 0) return backToTitle();
     playMenuSound('back'); toast(`${seats.at(i).port}P LEFT`); dropSeat(seats.at(i).source); paintSeats();
   }
-  // Click a row of the player list to switch that fighter's team.
+  // Click a disconnected seat row to clear it (P1 is always team 0, P2 is always team 1).
   $$('.sel-seat').forEach((li, i) => li.addEventListener('click', () => {
     if (selectLocked || arc.dataset.screen !== 'select') return;
     if (i < seats.count && !seats.at(i).connected) { toast(`${seats.at(i).port}P LEFT`); dropSeat(seats.at(i).source); paintSeats(); }
-    else if (i < seats.count) setTeam(i, 1 - seats.at(i).team);
-    else if (seats.cpus[i - seats.count]) { const c = seats.cpus[i - seats.count]; c.team = 1 - c.team; playMenuSound('focus'); paintSeats(); }
   }));
   async function lockVersus() {
-    selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
     // Locked seats play (an unplugged one stands in place until its controller comes back);
     // an unplugged seat that never locked sits this match out but keeps its number.
     const humans = seats.list.map((s, i) => ({ s, i })).filter(({ i }) => seatLocked(i))
       .map(({ s, i }) => ({ char: (i === 0 ? p0Char : seatSel[i].char).id, team: s.team, port: s.port, seat: i }));
-    lineup = buildLineup(humans, seats.cpus);
+    const nextLineup = buildLineup(humans, seats.cpus);
+    if (!teamsReady(nextLineup)) return false;
+    selectLocked = true; clearInterval(cpuRoam); clearInterval(selTimer); grid.classList.add('is-locked'); arc.classList.add('is-locked');
+    lineup = nextLineup;
     player = BY_ID[lineup.find((l) => l.team === 0).char]; // left side of the VS card and HUD
     mode = 'versus'; stage = 0; rematches = 0;
     Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() });
@@ -1020,17 +1047,18 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const screen = arc.dataset.screen;
     const k = ev.key;
     const down = ev.type === 'keydown';
+    if (!down && CONFIRM_KEYS.has(k)) gate.noteConfirmRelease();
     if (menus.size() > 0) {
       if (!down) { menus.handleKeyUp(ev); return; }
-      if (screen === 'pause' && (k === 'p' || k === 'P')) { ev.preventDefault(); pause(false); return; }
+      if (screen === 'pause' && (k === 'p' || k === 'P')) { ev.preventDefault(); if (!ev.repeat) pause(false); return; }
       menus.handleKeyDown(ev);
       return;
     }
     if (screen === 'fight') {
       const move = KEYS[k.length === 1 ? k.toLowerCase() : k];
       // Active battle: Back / Escape / Android TV Back never pause, quit, or leave. Start (P) pauses.
-      if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') { if (down) ev.preventDefault(); return; }
-      if (down && (k === 'p' || k === 'P')) { ev.preventDefault(); pause(true); return; }
+      if (BACK_KEYS.has(k)) { if (down) ev.preventDefault(); return; }
+      if (down && (k === 'p' || k === 'P')) { ev.preventDefault(); if (!ev.repeat) pause(true); return; }
       if (!move) return;
       const direction = move === 'l' || move === 'r' || move === 'd';
       const source = 'key:' + (ev.code || k);
@@ -1047,13 +1075,13 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       if (isNav && (padEchoHeld(ev.key) ? true : gate.nativeKey(ev, { source: 'native' }))) { ev.preventDefault(); return; }
     }
     if (screen === 'title' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); unlockAudio(ev); if (realKeyboard(ev) && !seats.count) seats.join('kb'); startFromTitle(); return; }
-    if (screen === 'title' && k === 'Escape') { location.assign('/#menu'); return; }
+    if (screen === 'title' && BACK_KEYS.has(k)) { ev.preventDefault(); playMenuSound('back'); menus.lockNavigation(); location.assign('/#menu'); return; }
     if (screen === 'select') {
       if (selectLocked) return;
       const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'up', ArrowDown: 'down' }[k];
       const ok = k === 'Enter' || k === ' ' || k === 'a' || k === 'A';
-      const back = k === 'Escape' || k === 'Backspace';
-      const extra = { t: 'team', s: 'stage', c: 'add', v: 'del', y: 'flip' }[k.length === 1 ? k.toLowerCase() : ''];
+      const back = BACK_KEYS.has(k);
+      const extra = k.length === 1 && k.toLowerCase() === 's' ? 'stage' : '';
       if (!dir && !ok && !back && !extra) return;
       ev.preventDefault();
       let i = kbSeat();
@@ -1064,15 +1092,18 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         return;
       }
       if (realKeyboard(ev)) seats.join('kb'); // the keyboard is in use, so it is no longer a soft placeholder
-      if (extra === 'team') setTeam(i, 1 - seats.at(i).team);
-      else if (extra === 'stage') cycleStage(1);
-      else if (extra === 'add') addCpu(i); else if (extra === 'del') removeCpu(); else if (extra === 'flip') flipCpu();
+      if (extra === 'stage') cycleStage(1);
       else if (dir) seatMove(i, dir); else if (ok) seatConfirm(i, ev); else seatBack(i);
       return;
     }
     if (screen === 'vs' && (k === 'Enter' || k === ' ')) { ev.preventDefault(); vsSkip?.(); return; }
   }
-  function backToTitle() { playMenuSound('back'); clearInterval(cpuRoam); clearInterval(selTimer); seats.clearCpus(); wipe(arc, () => { setScreen('title'); p1Big.stop(); cpuBig.stop(); $('[data-act=start]').focus({ preventScroll: true }); }, { color: 'b' }); }
+  const fromMenu = /[?&]arcade\b/.test(location.search);
+  function backToTitle() {
+    playMenuSound('back'); clearInterval(cpuRoam); clearInterval(selTimer); seats.clearCpus();
+    if (fromMenu) { menus.lockNavigation(); location.assign('/#menu'); return; }
+    wipe(arc, () => { setScreen('title'); p1Big.stop(); cpuBig.stop(); $('[data-act=start]').focus({ preventScroll: true }); }, { color: 'b' });
+  }
   addEventListener('keydown', onKey);
   addEventListener('keyup', onKey);
   addEventListener('blur', clearControls);
@@ -1086,23 +1117,17 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     unlockAudio(e);
     if (act === 'start') startFromTitle();
     else if (act === 'stage') cycleStage(1);
-    else if (act === 'cpu-add') addCpu(Math.max(0, pointerSeat()));
-    else if (act === 'cpu-del') removeCpu();
     else if (act === 'confirm') { const ps = pointerSeat(); if (ps >= 0) seatConfirm(ps, e); }
-    else if (act === 'yes') continueYes();
-    else if (act === 'no') continueNo();
-    else if (act === 'again' && mode === 'versus') rematch();
-    else if (act === 'again') { stage = 0; buildLadder(); Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() }); versus(() => resSpr.stop()); }
-    else if (act === 'reselect') { resSpr.stop(); roundToken++; paused = false; arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); }
     else if (act === 'pause') pause(true);
-    else if (act === 'resume') pause(false);
-    else if (act === 'restart') { paused = false; roundToken++; game.phase = 'idle'; startMatch(rival); }
   });
 
   // Single-mode hints: keyboard on PC, gamepad buttons on Shield/controllers, nothing on touch.
   const SOLO_HINTS = {
-    select: { keyboard: [["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["ESC", "BACK"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "SELECT", "pad"], ["BK", "BACK", "pad"]] },
+    title: { keyboard: [["↵", "START"], ["ESC", "MENU"]], gamepad: [["OK", "START", "pad"], ["BK", "MENU", "pad"]] },
+    select: { keyboard: [["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["S", "STAGE"], ["ESC", "BACK"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "SELECT", "pad"], ["RB", "STAGE", "pad"], ["BK", "BACK", "pad"]] },
     cont: { keyboard: [["↵", "CONTINUE"], ["ESC", "GIVE UP"]], gamepad: [["OK", "CONTINUE", "pad"], ["BK", "GIVE UP", "pad"]] },
+    pause: { keyboard: [["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "RESUME"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "RESUME", "pad"]] },
+    results: { keyboard: [["◀ ▶", "SELECT"], ["↵", "OK"], ["ESC", "MENU"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "MENU", "pad"]] },
   };
   watchInputHintMode((mode) => {
     arc.dataset.hint = mode;
@@ -1111,6 +1136,18 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       el.hidden = !list;
       el.innerHTML = list ? list.map(([g, label, kind]) => `<span>${g.split(" ").map((x) => glyph(x, kind || "key")).join("")}<b>${label}</b></span>`).join("") : "";
     }
+    for (const el of root.querySelectorAll("[data-pad-face]")) {
+      const lbl = resolvePadLabel(el.dataset.padFace);
+      el.textContent = lbl;
+      el.className = `xb xb-${lbl.toLowerCase()}`;
+    }
+    const padHint = $(".arc-padhint");
+    if (padHint) {
+      padHint.innerHTML = mode === "gamepad"
+        ? `1P VS CPU · OR 2 PLAYERS · PRESS ${glyph("OK", "pad")} TO JOIN`
+        : "1P VS CPU · OR PLUG IN CONTROLLERS FOR 2P";
+    }
+    if (arc.dataset.screen === 'select') paintSeats();
   });
 
   // ------------------------------------------------------------------ gamepads
@@ -1148,27 +1185,25 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       if (st?.down) d.press('stick-down', 'd'); else d.release('stick-down');   // t215u: d-pad / stick down = crouch
     }
   }
+  function reclaimSeat(source) {
+    const back = seats.claim(source);
+    if (back < 0) return false;
+    for (const k of [...padArrows.keys()]) if (!seats.has(k)) { padArrows.get(k).clear(); padArrows.delete(k); }
+    toast(`${seats.at(back).port}P CONTROLLER BACK`, 3000); sfx.coin(); paintSeats();
+    return true;
+  }
   function onPad(e) {
     const source = padSource(e.index), screen = arc.dataset.screen;
     if (e.type !== 'disconnect') gate.notePadActivity();
-    if (e.type === 'up' && e.button === BTN.A) gate.noteConfirmRelease();
-    if (menus.size() > 0) {
-      if (screen === 'pause' && e.type === 'down' && e.button === BTN.START) { pause(false); return; }
-      menus.handlePadEvent(e);
-      return;
-    }
-    if (screen !== 'fight') {
-      if (e.type === 'nav' && gate.padAction('nav:' + e.dir)) return;
-      if (e.type === 'down' && (e.button === BTN.A || e.button === BTN.START) && gate.padAction('confirm')) return;
-      if (e.type === 'down' && (e.button === BTN.B || e.button === BTN.BACK) && gate.padAction('back')) return;
-    }
+    if (e.type === 'up' && (e.button === BTN.A || e.button === BTN.START)) gate.noteConfirmRelease();
     let i = seats.indexOf(source);
     if (e.type === 'connect') {
       arc.classList.add('pad-seen');
       if (i >= 0) { seats.setConnected(source, true); toast(`${seats.at(i).port}P CONTROLLER BACK`); }
       else if (screen === 'select' || screen === 'title') {
         const gone = seats.list.find((x) => !x.connected);
-        toast(gone ? `CONTROLLER CONNECTED · PRESS ${menuButtonLetters().confirm} TO TAKE IT BACK` : seats.full ? 'CONTROLLER CONNECTED · 2 PLAYERS MAX' : `CONTROLLER CONNECTED · PRESS ${menuButtonLetters().confirm} TO JOIN`);
+        if (gone) toast(`CONTROLLER CONNECTED · PRESS ${menuButtonLetters().confirm} TO TAKE IT BACK`);
+        else if (seats.full) toast('CONTROLLER CONNECTED · 2 PLAYERS MAX');
       }
       paintSeats();
       return;
@@ -1182,17 +1217,57 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       if (screen === 'fight' && livePid(i)) pause(true);
       return;
     }
+    if (menus.size() > 0) {
+      if (i < 0 && e.type === 'down' && (e.button === BTN.A || e.button === BTN.START) && seats.list.some((s) => !s.connected && !s.soft)) {
+        if (gate.padAction('confirm', { padId: e.index })) return;
+        if (reclaimSeat(source)) return;
+      }
+      if (screen === 'pause' && e.type === 'down' && e.button === BTN.START) { pause(false); return; }
+      menus.handlePadEvent(e);
+      return;
+    }
+    if (screen !== 'fight') {
+      if (e.type === 'nav' && gate.padAction('nav:' + e.dir, { padId: e.index })) return;
+      if (e.type === 'down' && (e.button === BTN.A || e.button === BTN.START) && gate.padAction('confirm', { padId: e.index })) return;
+      if (e.type === 'down' && (e.button === BTN.B || e.button === BTN.BACK) && gate.padAction('back', { padId: e.index })) return;
+    }
     if (e.type === 'up') return;
     if (i < 0) {
+      // Allow an unassigned controller on non-fight menu screens (Title, Select) to trigger Back
+      // cleanly without forcing it to join first (Pause, Results, Continue go through menus above).
+      if (screen !== 'fight' && e.type === 'down' && (e.button === BTN.B || e.button === BTN.BACK)) {
+        if (screen === 'title') { playMenuSound('back'); menus.lockNavigation(); location.assign('/#menu'); }
+        else if (screen === 'select') seatBack(0);
+        return;
+      }
+      // On Arcade select, allow an unassigned controller pressing D-pad or stage switch (LB/RB/LT/RT)
+      // to claim an open seat (e.g. placeholder P1) and apply the action on the very first press.
+      const stageDir = e.type === 'down'
+        ? (e.button === BTN.RB || e.button === BTN.RT ? 1 : (e.button === BTN.LB || e.button === BTN.LT ? -1 : 0))
+        : 0;
+      if (screen === 'select' && !selectLocked && (e.type === 'nav' || stageDir !== 0)) {
+        // A replacement pad takes back an unplugged seat (e.g. P1) before it can join as a new player.
+        if (seats.list.some((s) => !s.connected && !s.soft) && reclaimSeat(source)) {
+          i = seats.indexOf(source);
+          if (i >= 0) {
+            if (e.type === 'nav') seatMove(i, e.dir);
+            else cycleStage(stageDir);
+          }
+          return;
+        }
+        if (isPlaceholder(seats.at(0)) || !seats.full) {
+          i = joinSeat(source);
+          if (i >= 0) {
+            if (e.type === 'nav') seatMove(i, e.dir);
+            else cycleStage(stageDir);
+          }
+        }
+        return;
+      }
       // A or START on a pad without a seat asks to join.
       if (e.type !== 'down' || (e.button !== BTN.A && e.button !== BTN.START)) return;
       // A replacement (or re-indexed) pad takes over an unplugged seat before anyone new is added.
-      const back = seats.claim(source);
-      if (back >= 0) {
-        for (const k of [...padArrows.keys()]) if (!seats.has(k)) { padArrows.get(k).clear(); padArrows.delete(k); }
-        toast(`${seats.at(back).port}P CONTROLLER BACK`, 3000); sfx.coin(); paintSeats();
-        return;
-      }
+      if (reclaimSeat(source)) return;
       if (screen === 'title') { if (joinSeat(source) >= 0) startFromTitle(); return; }
       if (screen === 'select') { if (!selectLocked) joinSeat(source); return; }
       i = joinSeat(source);
@@ -1220,9 +1295,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const down = e.type === 'down';
     const ok = down && (e.button === BTN.A || e.button === BTN.START);
     const back = down && (e.button === BTN.B || e.button === BTN.BACK);
-    if (screen === 'select' && down && e.button === BTN.RT) return cycleStage(1); // teams / extra CPUs removed: Arcade is P1 vs CPU or P1 vs P2
+    if (screen === 'select' && down && (e.button === BTN.RB || e.button === BTN.RT)) return cycleStage(1);
+    if (screen === 'select' && down && (e.button === BTN.LB || e.button === BTN.LT)) return cycleStage(-1);
     if (!nav && !ok && !back) return;
-    if (screen === 'title') { if (ok) startFromTitle(); else if (back) location.assign('/#menu'); return; }
+    if (screen === 'title') { if (ok) startFromTitle(); else if (back) { playMenuSound('back'); menus.lockNavigation(); location.assign('/#menu'); } return; }
     if (screen === 'select') { if (nav) seatMove(i, nav); else if (ok) seatConfirm(i, null); else seatBack(i); return; }
     if (screen === 'vs') { if (ok) vsSkip?.(); return; }
 
@@ -1263,6 +1339,5 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   void board;
 
   mountMuteToggle();
-  const fromMenu = /[?&]arcade\b/.test(location.search);
   if (fromMenu) enterSelect({ instant: true }); else { titleOn(); setScreen('title'); kick($('.arc-logo'), 'is-slam'); $('[data-act=start]').focus({ preventScroll: true }); }
 }
