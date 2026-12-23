@@ -1,0 +1,1 @@
+{"version": 1, "cell": [100, 44], "pivot": [50, 22], "frames": [{"x": 0, "y": 0, "w": 100, "h": 44}, {"x": 100, "y": 0, "w": 100, "h": 44}, {"x": 200, "y": 0, "w": 100, "h": 44}, {"x": 300, "y": 0, "w": 100, "h": 44}], "fps": 12, "_doc": "projectile strip (pipeline_chibi/projectile.py): right-facing; drawn at the thrower's fighter draw scale, mirrored for face -1"}

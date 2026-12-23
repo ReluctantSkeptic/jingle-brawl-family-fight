@@ -1,0 +1,7 @@
+{
+ "_doc": "Frozen proportion wording per age group (pipeline_v1). Head = top of hair to chin, as a share of standing height. Numbers come from the approved consistent group (head_table.md hand marks + Dec 4 round2 chibi pass), not per-person tuning.",
+ "toddler": {"exemplar": "the toddler (1st figure of the style kit)", "head": 0.42, "prop": "SUPER-DEFORMED chibi toddler like the 1st style-kit figure: the head alone is about 42% of the standing height (about 2.4 heads tall), a tiny round body, short stubby arms and legs."},
+ "kid":     {"exemplar": "the children (2nd-4th figures of the style kit)", "head": 0.38, "prop": "CHIBI child like the 2nd-4th style-kit figures: the head alone is about 38% of the standing height (about 2.6 heads tall), a small body, short arms and legs. Do NOT draw an older, taller or slimmer child."},
+ "adult":   {"exemplar": "the woman and the man (5th and 6th figures of the style kit)", "head": 0.33, "prop": "stylized cartoon ADULT like the 5th and 6th style-kit figures: a large head, the head alone is about 33% of the standing height (about 3 heads tall), on a fully ADULT body (adult shoulders, torso, hips and legs). Do NOT draw a child or teenager."},
+ "elder":   {"exemplar": "the elderly man (7th figure of the style kit)", "head": 0.34, "prop": "stylized cartoon ELDER like the 7th style-kit figure: a large head, the head alone is about 34% of the standing height (about 3 heads tall), a sturdy fully ADULT older body. Never a child or teenager."}
+}

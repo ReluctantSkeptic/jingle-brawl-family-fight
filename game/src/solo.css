@@ -27,10 +27,8 @@
 .arc-btns.is-col { flex-direction: column; align-items: center; gap: 12px; }
 .arc-btn { height: 45px; --cut: 14px; padding: 0 30px; justify-content: center; transition: transform .18s cubic-bezier(.3,1.8,.5,1); }
 .arc-btn b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; letter-spacing: 1px; transform: skewX(-8deg); text-shadow: 1px 1px 0 var(--ink); }
-.arc-btn.is-hot b { text-shadow: 1px 1px 0 #fffbe0; }
-.arc-btn:hover, .arc-btn:focus-visible { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); transform: translateY(-2px) scale(1.05); outline: none; }
-.arc-btn:hover b, .arc-btn:focus-visible b { text-shadow: 1px 1px 0 #fffbe0; }
-.arc-btn:focus-visible::before { inset: -2px -2px -4px -2px; background: #fff; animation: arc-edge .3s steps(1) infinite; }
+.arc-btn.is-selected { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); transform: translateY(-2px) scale(1.05); outline: none; }
+.arc-btn.is-selected b { color: var(--ink); text-shadow: 1px 1px 0 #fffbe0; }
 @keyframes arc-edge { 50% { background: var(--red); } }
 .arc-btn:active { transform: scale(.94, .88); }
 
@@ -59,7 +57,8 @@
 .sel-timer.is-low b { color: #ff5a6a; }
 .sel-timer b.is-tick { animation: arc-tick .3s cubic-bezier(.3,1.8,.5,1); display: inline-block; }
 @keyframes arc-tick { 0% { transform: scale(1.5); } }
-.sel-grid { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(10, 48px); gap: 2px; z-index: 10; padding: 4px;
+/* t197u: 30 fighters + random = 31 tiles: 11 columns (3 rows) landscape, 7 columns (5 rows) portrait */
+.sel-grid { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(11, 48px); gap: 2px; z-index: 10; padding: 4px;
   background: rgba(8,4,26,.7); box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px #6a5cc8, 0 0 0 4px var(--ink); }
 .sel-tile { --t1: #ff5a6a; --t2: #b01c2a; --t3: #5a0618; position: relative; width: 48px; height: 54px; padding: 0; border: 0; cursor: pointer; overflow: visible;
   background: linear-gradient(var(--t1) 0 1px, var(--t2) 1px 45%, var(--t3) 45%); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -112,7 +111,9 @@
 .sel-mystery { position: absolute; right: 105px; bottom: 81px; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 82px; line-height: 1; color: #2e8bff; text-shadow: 2px 2px 0 var(--ink), 6px 6px 0 var(--ink), -1px -1px 0 #b0d6ff; animation: sel-q 1s steps(2) infinite; }
 @keyframes sel-q { 50% { transform: scale(1.08) rotate(-5deg); } }
 .sel-cpu.is-picked .sel-mystery { display: none; }
-.sel-stage { position: absolute; left: 0; right: 0; top: 252px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 7; }
+.sel-stage { position: absolute; left: 50%; transform: translateX(-50%); top: 252px; margin: 0; padding: 2px 10px; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 22; }
+.sel-stage:hover i, .sel-stage:focus-visible i { background: #fff; }
+.sel-stage:focus-visible { outline: 2px solid var(--gold); }
 .sel-stage i { font-style: normal; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--ink); background: var(--gold); padding: 1px 4px 0; }
 .sel-stage b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; color: #fff; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink); text-transform: uppercase; letter-spacing: 1px; }
 .sel-go { position: absolute; left: 50%; top: 327px; z-index: 20; height: 51px; padding: 0 33px; --cut: 15px; transform: translateX(-50%); }
@@ -185,11 +186,6 @@
   background: rgba(14,6,30,.7); box-shadow: 0 0 0 1px #6a5cc8; opacity: .8; }
 .arc-pausebtn i { width: 4px; height: 12px; background: #fff; }
 .arc[data-touch="0"] .arc-pausebtn { display: none; }
-.arc-legend { position: absolute; left: 0; right: 0; bottom: 48px; margin: 0; display: none; justify-content: center; gap: 15px; z-index: 12; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; pointer-events: none; }
-.arc-legend span { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; background: rgba(14,6,30,.75); }
-.arc-legend b { font-weight: normal; margin-left: 2px; }
-.arc.is-first[data-touch="0"] .arc-legend { display: flex; animation: arc-legend 7s steps(1) forwards; }
-@keyframes arc-legend { 0%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 
 /* Touch pad: arcade buttons drawn as pixel sprites. */
 .arc-pad { display: none; position: absolute; inset: 0; z-index: 14; pointer-events: none; }
@@ -200,9 +196,10 @@
 .pad-b b { position: absolute; left: 0; right: 0; top: 50%; margin-top: -9px; text-align: center; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; font-weight: normal; color: #fff; pointer-events: none;
   text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); white-space: nowrap; }
 .pad-b.pressed b { margin-top: -4px; }
-.pad-l b, .pad-r b, .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
-.pad-l.pressed b, .pad-r.pressed b, .pad-j.pressed b { margin-top: -9px; }
-.pad-l { left: 12px; bottom: 12px; } .pad-r { left: 90px; bottom: 12px; } .pad-j { left: 51px; bottom: 84px; }
+.pad-l b, .pad-r b, .pad-j b, .pad-d b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
+.pad-l.pressed b, .pad-r.pressed b, .pad-j.pressed b, .pad-d.pressed b { margin-top: -9px; }
+/* t215u: the move buttons are a d-pad cross (jump on top, crouch below) */
+.pad-l { left: 4px; bottom: 50px; } .pad-r { left: 144px; bottom: 50px; } .pad-j { left: 74px; bottom: 96px; } .pad-d { left: 74px; bottom: 4px; }
 .pad-lp { right: 90px; bottom: 84px; } .pad-hp { right: 12px; bottom: 90px; } .pad-lk { right: 90px; bottom: 9px; } .pad-hk { right: 12px; bottom: 15px; }
 .pad-sp { --b: 78px; right: 168px; bottom: 45px; }
 .pad-sp:disabled { filter: grayscale(.85) brightness(.75); cursor: default; }
@@ -210,7 +207,8 @@
 @keyframes pad-ready { 50% { filter: brightness(1.35); } }
 .pad-ring { position: absolute; inset: -4px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#ffd23f calc(var(--m, 0) * 1%), rgba(14,6,30,.8) 0); -webkit-mask: radial-gradient(circle, transparent 0 64%, #000 65% 70%, transparent 71%); mask: radial-gradient(circle, transparent 0 64%, #000 65% 70%, transparent 71%); }
-.arc[data-orient="land"] .pad-b { opacity: .88; }
+.arc[data-orient="land"] .pad-b { opacity: .62; }   /* audit: the landscape pad sits over the arena; let the fighters under it show through */
+.arc[data-orient="land"] .pad-b.pressed { opacity: .95; }
 
 /* ------------------------------------------------------------------ continue */
 .arc-cont { background: #000; overflow: hidden; }
@@ -278,9 +276,9 @@
 
 .arc[data-orient="port"] .sel-head h2 { top: 54px; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; }
 .arc[data-orient="port"] .sel-timer { top: 6px; }
-.arc[data-orient="port"] .sel-grid { top: 444px; grid-template-columns: repeat(6, 78px); gap: 4px; }
-.arc[data-orient="port"] .sel-tile { width: 78px; height: 78px; }
-.arc[data-orient="port"] .sel-random span { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 68px; line-height: 1; line-height: 78px; }
+.arc[data-orient="port"] .sel-grid { top: 444px; grid-template-columns: repeat(7, 66px); gap: 4px; }
+.arc[data-orient="port"] .sel-tile { width: 66px; height: 66px; }
+.arc[data-orient="port"] .sel-random span { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 58px; line-height: 1; line-height: 66px; }
 .arc[data-orient="port"] .sel-p { top: 96px; bottom: auto; width: 270px; height: 330px; }
 .arc[data-orient="port"] .sel-big { bottom: 60px; transform: scale(.72); }
 .arc[data-orient="port"] .sel-p1 .sel-big { left: -60px; transform-origin: 30% 100%; }
@@ -327,13 +325,13 @@
 .pad-grill:first-of-type { left: 27px; } .pad-grill:last-of-type { right: 27px; }
 /* Portrait: the large button sheet at its native 112px cell (no resampling). */
 .arc[data-orient="port"] .pad-b { --b: 112px; background-image: url(/img/ui/px/pad_buttons_lg.png); }
-.arc[data-orient="port"] .pad-l { left: 21px; bottom: 81px; } .arc[data-orient="port"] .pad-r { left: 147px; bottom: 81px; } .arc[data-orient="port"] .pad-j { left: 84px; bottom: 207px; }
+.arc[data-orient="port"] .pad-l { left: 21px; bottom: 135px; } .arc[data-orient="port"] .pad-r { left: 147px; bottom: 135px; } .arc[data-orient="port"] .pad-j { left: 84px; bottom: 249px; } .arc[data-orient="port"] .pad-d { left: 84px; bottom: 21px; }
 .arc[data-orient="port"] .pad-lp { right: 138px; bottom: 207px; } .arc[data-orient="port"] .pad-hp { right: 18px; bottom: 219px; }
 .arc[data-orient="port"] .pad-lk { right: 138px; bottom: 81px; } .arc[data-orient="port"] .pad-hk { right: 18px; bottom: 93px; }
 .arc[data-orient="port"] .pad-sp { --b: 112px; right: 78px; bottom: 339px; }
 .arc[data-orient="port"] .pad-b b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -17px; }
 .arc[data-orient="port"] .pad-b.pressed b { margin-top: -12px; }
-.arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
+.arc[data-orient="port"] .pad-l b, .arc[data-orient="port"] .pad-r b, .arc[data-orient="port"] .pad-j b, .arc[data-orient="port"] .pad-d b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -20px; }
 .arc[data-orient="port"] .pad-sp b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; margin-top: -14px; }
 
 .arc[data-orient="port"] .cont-spr { left: 50%; margin-left: -192px; bottom: 225px; }
@@ -358,3 +356,102 @@
 .arc[data-orient="port"] .arc-pause .arc-btns { top: 315px; }
 .arc[data-orient="port"] .arc-pause .arc-btn { height: 66px; width: 360px; }
 .arc[data-orient="port"] .arc-home { height: 42px; }
+
+/* ---- local players: gamepads + 2-4P (gamepad.js) ---- */
+.px-key-pad { border-radius: 11px; color: #fff; background: #2a1b5e; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 1px 0 #6a5ab8, 0 2px 0 var(--ink); }
+.arc-padhint { position: absolute; left: 0; right: 0; top: 462px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); z-index: 22; pointer-events: none; }
+.arc[data-touch="1"]:not(.pad-seen) .arc-padhint, .arc[data-orient="port"] .arc-padhint { display: none; }
+
+.sel-join { position: absolute; left: 50%; top: 380px; width: 214px; transform: translateX(-50%); margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; z-index: 21; }
+.sel-seat { --c: #6a6290; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 0 0 0; background: rgba(14,6,30,.78); box-shadow: 0 0 0 1px var(--ink), inset 2px 0 0 var(--c); font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #8f88b8; cursor: pointer; pointer-events: auto; }
+.sel-seat:not(.is-on) { cursor: default; }
+.sel-seat i { flex: none; min-width: 34px; text-align: center; font-style: normal; color: #fff; background: var(--c); padding: 2px 3px 1px; }
+.sel-seat b { flex: 1; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-seat em { flex: none; font-style: normal; padding: 2px 4px 1px; margin-left: auto; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+.sel-seat[data-team="0"] em { background: #e8364a; } .sel-seat[data-team="1"] em { background: #22a35a; }
+.sel-seat span { display: none; }
+.sel-seat[data-seat="0"] { --c: #ff2e48; } .sel-seat[data-seat="1"] { --c: #2e8bff; } .sel-seat[data-seat="2"] { --c: #23b45a; } .sel-seat[data-seat="3"] { --c: #e8961a; }
+.sel-seat:not(.is-on) { opacity: .8; } .sel-seat:not(.is-on) b { animation: sel-q 1s steps(2) infinite; color: var(--gold); }
+.sel-seat.is-on b { color: #fff; } .sel-seat.is-ready b { color: var(--gold); } .sel-seat.is-off b { color: #ff6a6a; }
+.arc[data-orient="port"] .sel-join { display: none; }
+.arc[data-touch="1"]:not(.pad-seen):not(.is-multi) .sel-join { display: none; }
+
+.sel-mk { position: absolute; inset: -2px; pointer-events: none; z-index: 3; }
+.sel-mk[data-seat="2"] { box-shadow: 0 0 0 2px #2e8bff; } .sel-mk[data-seat="3"] { box-shadow: 0 0 0 2px #23b45a; } .sel-mk[data-seat="4"] { box-shadow: 0 0 0 2px #e8961a; }
+.sel-mk i { position: absolute; bottom: -15px; font-style: normal; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; padding: 1px 2px 0; box-shadow: 0 0 0 1px var(--ink); }
+.sel-mk i:nth-child(1) { right: -2px; } .sel-mk i:nth-child(2) { left: -2px; } .sel-mk i:nth-child(3) { right: -2px; bottom: auto; top: -15px; }
+.sel-mk .mk-p2 { background: #2e8bff; } .sel-mk .mk-p3 { background: #23b45a; } .sel-mk .mk-p4 { background: #e8961a; }
+.sel-mk i.is-ready { outline: 1px solid var(--gold); }
+.arc.is-multi .sel-cpu .sel-mystery { display: none; }
+.arc.is-multi .sel-go { visibility: hidden; }
+
+.res-vs { display: none; }
+.arc-results.is-versus .res-h img, .arc-results.is-versus .res-rank { display: none; }
+.arc-results.is-versus .res-vs { display: block; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 54px; line-height: 1; font-weight: normal; color: var(--gold); text-transform: uppercase; text-align: center; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 4px 4px 0 var(--ink); }
+
+.sel-seat.is-cpu { --c: #7a72a8; }
+.sel-cpubtns { position: absolute; left: calc(50% + 116px); top: 380px; display: flex; flex-direction: column; gap: 3px; z-index: 21; }
+.sel-cpubtns button { height: 20px; padding: 0 6px; border: 0; cursor: pointer; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); background: rgba(14,6,30,.78); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px var(--plum); }
+.sel-cpubtns button:hover:not(:disabled) { color: #fff; background: var(--plum); }
+.sel-cpubtns button:disabled { opacity: .4; cursor: default; }
+.arc[data-orient="port"] .sel-cpubtns, .arc[data-touch="1"]:not(.pad-seen):not(.is-multi) .sel-cpubtns { display: none; }
+.arc-select .px-prompts.sel-teamhelp { bottom: 30px; z-index: 30; }
+.sel-th-pad { display: none; } .arc.has-pad .sel-th-pad { display: flex; } .arc.has-pad .sel-th-kb { display: none; }
+.arc[data-touch="1"]:not(.pad-seen) .sel-teamhelp, .arc[data-orient="port"] .sel-teamhelp { display: none; }
+
+/* ---- stable player colours (port = 1P red, 2P blue, 3P green, 4P orange) ---- */
+.sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #ff2e48; } .sel-mk .mk-p1 { background: #ff2e48; }
+.arc[data-p0="2"] .sel-tile.is-p1::before { content: "2P"; background: #2e8bff; } .arc[data-p0="2"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #2e8bff, inset 0 0 0 1px #fff; animation: none; }
+.arc[data-p0="3"] .sel-tile.is-p1::before { content: "3P"; background: #23b45a; } .arc[data-p0="3"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #23b45a, inset 0 0 0 1px #fff; animation: none; }
+.arc[data-p0="4"] .sel-tile.is-p1::before { content: "4P"; background: #e8961a; } .arc[data-p0="4"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #e8961a, inset 0 0 0 1px #fff; animation: none; }
+
+/* ---- one controls guide, tucked cleanly at the bottom during fight intro only (never overlapping PAUSED, VS art, or the top round timer) ---- */
+.arc-guide { display: none; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: 612px; padding: 6px 10px 8px; z-index: 95; background: rgba(14,6,30,.9); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold), 4px 6px 0 4px rgba(0,0,0,.45); pointer-events: none; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; }
+.arc-guide h3 { margin: 0 0 6px; text-align: center; font-weight: normal; font-size: 16px; color: var(--gold); letter-spacing: 2px; }
+.arc-guide ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 6px; }
+.arc-guide li { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.arc-guide li b { font-weight: normal; margin-left: 3px; text-shadow: 1px 1px 0 var(--ink); }
+.arc-guide .xb { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px 2px; border-radius: 12px; font-style: normal; color: #fff; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 2px 0 var(--ink); }
+.arc-xbox .xb-x { background: #2b6fd6; } .arc-xbox .xb-y { background: #f0c020; color: var(--ink); text-shadow: none; } .arc-xbox .xb-a { background: #3aa13a; } .arc-xbox .xb-b { background: #d63a3a; }
+.arc-guide .xb-t { background: #3a3a52; border-radius: 6px; font-size: 16px; }
+.arc.has-pad[data-touch="0"].is-intro[data-screen="fight"] .arc-xbox { display: block; }
+.arc:not(.has-pad)[data-touch="0"].is-intro[data-screen="fight"] .arc-legend { display: block; }
+.arc[data-touch="1"] .arc-guide { display: none !important; }
+
+/* polish 2p: the pause button keeps its look but takes a thumb-size tap (44 px+) on touch screens */
+.arc-pausebtn::before { content: ""; position: absolute; inset: -12px -8px; }
+/* polish 2p: the paused pad is inert, so hide its buttons (no clash with the sound toggle); menu plates get a 44 px thumb target on touch */
+.arc[data-screen="pause"] .arc-pad .pad-b { visibility: hidden; }
+@media (pointer: coarse) { .arc-btn { min-height: 44px; } }
+
+/* Single-mode hints: team/CPU hints follow the input mode; touch hides every key-hint bar. */
+.arc[data-hint="gamepad"] .sel-th-pad { display: flex; } .arc[data-hint="gamepad"] .sel-th-kb { display: none; }
+.arc[data-hint="keyboard"] .sel-th-pad { display: none; } .arc[data-hint="keyboard"] .sel-th-kb { display: flex; }
+.arc[data-hint="touch"] .px-prompts, .arc [data-solo-hints][hidden] { display: none !important; }
+
+/* Arcade 2-player overhaul: P1 blue (left), P2 red / CPU (right); only two player slots. */
+.sel-p1 .sel-badge { background: #2e8bff; }
+.sel-cpu .sel-badge { background: #7a72a8; }
+.arc.is-2p .sel-cpu .sel-badge { background: #ff2e48; }
+.sel-join { width: 250px; gap: 6px; }
+.sel-seat { height: 30px; font-size: 17px; gap: 6px; }
+.sel-seat i { min-width: 40px; font-size: 19px; }
+.sel-seat span { display: inline !important; flex: none; margin-left: auto; padding: 1px 5px; color: #cfd6ff; font-size: 13px; letter-spacing: .5px; }
+.sel-seat em { display: none !important; }
+.sel-seat[data-seat="0"] { --c: #2e8bff; }
+.sel-seat[data-seat="1"] { --c: #ff2e48; }
+.sel-seat.is-cpu { --c: #8a82b8; }
+.sel-cpubtns, .sel-teamhelp { display: none !important; }
+.sel-mk .mk-p1 { background: #2e8bff; }
+.sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #2e8bff; }
+.sel-mk .mk-p2 { background: #ff2e48; }
+.arc-padhint { font-size: 18px; }
+/* P1 cursor = blue, CPU cursor = slate, P2 cursor = red (matches Tournament P1 blue / P2 red). */
+.sel-tile.is-p1::after { box-shadow: 0 0 0 2px #2e8bff, inset 0 0 0 1px #fff; }
+@keyframes sel-p1 { 50% { box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px #2e8bff; } }
+.sel-tile.is-p1::before { content: "P1"; background: #2e8bff; }
+.sel-tile.is-cpu:not(.is-p1)::after { box-shadow: 0 0 0 2px #8a82b8; }
+.sel-tile.is-cpu:not(.is-p1)::before { background: #6f679c; }
+.arc.is-2p .sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #ff2e48; }
+.sel-join { width: 300px; }
+.sel-seat b { overflow: visible; }

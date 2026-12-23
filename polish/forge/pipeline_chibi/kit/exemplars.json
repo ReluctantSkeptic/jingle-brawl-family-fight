@@ -1,0 +1,4 @@
+{"_doc": "Style kit = right-facing idle frame 0 of these Nov 30 duel sheets (git 9299d54, game/public/img/duel), native 2x pixel grid, NEAREST x2 on white, 2 rows of 7. Style only. Excluded on purpose: nora (soft 3-D source), phoebe and ares (front-facing source), esther (her portrait leaked identity on Dec 1), abby (changed Dec 1), and every proof subject (paul, alla_s).",
+ "commit": "9299d54",
+ "kids": ["bella", "mars", "remi", "shiloh", "harper", "gracy", "em", "esty", "elizabeth"],
+ "adults": ["grandpa", "inna", "slavic", "vasily", "yuriy"]}

@@ -16,9 +16,7 @@ const muteListeners = new Set();
 /** Phones are controllers: they stay silent and never open an AudioContext. */
 export function silenceDevice() { deviceSilent = true; stopMusic(); }
 
-/** Call with the native trusted gesture. Network traffic never opens a context. */
-export function unlockAudio(event) {
-  if (deviceSilent || !event?.isTrusted || !GESTURES.has(event.type) || event.repeat) return;
+function openAndResume() {
   try {
     if (!ac || ac.state === "closed") {
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -36,6 +34,19 @@ export function unlockAudio(event) {
   } catch { /* Audio is optional, including on browsers that block playback. */ }
 }
 
+/** Call with the native trusted gesture. Network traffic never opens a context. */
+export function unlockAudio(event) {
+  if (deviceSilent || !event?.isTrusted || !GESTURES.has(event.type) || event.repeat) return;
+  return openAndResume();
+}
+
+/** Gamepad input (and Shield TV WebView with mediaPlaybackRequiresUserGesture=false)
+ *  does not emit DOM click/keydown events; call this on real gamepad activity. */
+export function unlockAudioFromGamepad() {
+  if (deviceSilent) return;
+  return openAndResume();
+}
+
 const live = () => !deviceSilent && !muted && ac?.state === "running";
 
 // ------------------------------------------------------------------ mixing
@@ -43,7 +54,7 @@ const live = () => !deviceSilent && !muted && ac?.state === "running";
 const LEVEL = { master: 0.9, music: 0.32, sfx: 1 };
 function mix(c) {
   const g = (v) => { const n = c.createGain(); n.gain.value = v; return n; };
-  const master = g(LEVEL.master), music = g(LEVEL.music), sfx = g(LEVEL.sfx);
+  const master = g(muted ? 0 : LEVEL.master), music = g(LEVEL.music), sfx = g(LEVEL.sfx);
   let out = c.destination;
   if (typeof c.createDynamicsCompressor === "function") {
     const comp = c.createDynamicsCompressor();
@@ -200,6 +211,7 @@ export function playMusic(name) {
   if (!Object.hasOwn(TRACKS, name) || deviceSilent) return;
   if (wanted === name && seq?.name === name) return;
   wanted = name;
+  if (globalThis.window?.ShieldBridge) openAndResume();
   startWanted();
 }
 export function stopMusic() { wanted = null; halt(); }
@@ -225,7 +237,8 @@ export function mountMuteToggle(parent = document.body) {
   if (deviceSilent || document.querySelector(".jb-mute")) return;
   const b = document.createElement("button");
   b.type = "button"; b.className = "jb-mute";
-  b.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;width:34px;height:34px;display:grid;place-items:center;padding:0;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;cursor:pointer;opacity:.75";
+  const big = globalThis.matchMedia?.("(pointer: coarse)").matches ? 44 : 34;   // polish 2p: a thumb-size target on phones
+  b.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;width:" + big + "px;height:" + big + "px;display:grid;place-items:center;padding:0;border:2px solid #fff6;border-radius:6px;background:#0b1530cc;color:#fff;cursor:pointer;opacity:.75";
   const paint = () => { b.innerHTML = muted ? ICON_OFF : ICON_ON; b.setAttribute("aria-pressed", String(muted)); b.setAttribute("aria-label", muted ? "Sound off (M)" : "Sound on (M)"); b.title = b.getAttribute("aria-label"); };
   b.addEventListener("click", (e) => { e.stopPropagation(); unlockAudio(e); toggleMuted(); });
   muteListeners.add(paint); paint();
@@ -324,6 +337,16 @@ export const sfx = {
   },
   /** special move: original rising sparkle with sleigh bells */
   jingle() { [988, 1319, 1568, 1976, 2637].forEach((f, i) => tone(f, 0.12, "triangle", 0.08, 0, i * 0.045)); noise(0.35, 0.09, 9500, "bandpass", 0, 0, 2.5); },
+  /** Grandma KB's Power Chord: a big acoustic strum (a fast arpeggio of plucks) */
+  strum() { [196, 247, 294, 392, 494, 587].forEach((f, i) => tone(f, 0.45, "triangle", 0.07, 0, i * 0.028)); noise(0.08, 0.06, 3200, "bandpass", 0, 0, 1.5); },
+  /** a guitar string snapping: a cartoon BOING */
+  boing() { tone(140, 0.5, "sine", 0.22, 380); tone(280, 0.45, "triangle", 0.1, 700, 0.02); noise(0.06, 0.1, 5000, "highpass"); },
+  /** Grandpa's Special Delivery: the hauler's reversing beep, his two-finger whistle, and the car's silly horn */
+  beep() { tone(1000, 0.11, "square", 0.06); },
+  whistle() { tone(1800, 0.5, "sine", 0.1, 900, 0, 0.02); tone(1830, 0.5, "sine", 0.05, 900, 0.01); },
+  honk() { tone(311, 0.3, "sawtooth", 0.08); tone(392, 0.3, "sawtooth", 0.07, -40, 0.01); tone(311, 0.22, "sawtooth", 0.08, 40, 0.36); },
+  /** Yuriy's Mission-Critical Prompt: a keyboard clack */
+  clack() { noise(0.025, 0.07, 4200, "highpass"); tone(1500 + Math.random() * 500, 0.02, "square", 0.025); },
   jump() { tone(300, 0.12, "square", 0.05, 300); },
   lock: soon(() => { tone(523, 0.07, "square", 0.06); tone(1046, 0.12, "square", 0.05, 0, 0.05); noise(0.05, 0.08, 4000, "highpass"); }),
   coin: soon(() => { [1175, 1568, 2093].forEach((f, i) => tone(f, i === 2 ? 0.28 : 0.06, "square", 0.05, 0, i * 0.06)); noise(0.25, 0.06, 9500, "bandpass", 0, 0.1, 2.5); }),

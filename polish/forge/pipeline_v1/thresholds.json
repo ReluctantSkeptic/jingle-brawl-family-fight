@@ -1,0 +1,9 @@
+{
+ "_doc": "pipeline_v1 pass/fail thresholds on the guard frame (normalised to 170 px). Derived from the consistent group's own Luna guard cells (inna mars esther shiloh nora harper slavic gracy em remi grandpa bella elizabeth): ring min 0.912 / p10 0.96 / median 0.995; thick 2.26-3.70 (p10 2.88, median 3.01); flat 0.146-0.392; colors 145-333. Harper (ring 0.912, thick 2.26) is the weakest-outlined member and sits just under the gate on purpose. Known outliers fail: ally_b ring 0.79 thick 1.76, abby 0.906/2.28, faya ring 0.893, yuriy ring 0.913, alla_s (b193a8c) thick 2.45.",
+ "ring":   {"min": 0.95},
+ "thick":  {"min": 2.8, "max": 3.9},
+ "flat":   {"min": 0.13, "max": 0.40},
+ "colors": {"min": 140, "max": 340},
+ "spill":  {"max": 0.005},
+ "w_rel_vs_ih_guard": {"max_dev": 0.12}
+}

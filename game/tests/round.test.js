@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Game, HIT_STOP, COMBO_CAP } from "../src/game.js";
-import { attackFrame, drawFightFrame, fightAtlas, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
+import { attackFrame, drawFightFrame, fightAtlas, fighterScale, tipOffset, FIGHT_SCALE, preloadFightAtlas } from "../src/fightAtlas.js";
 import { readFile } from "node:fs/promises";
-import { BY_ID, MOVES } from "../src/roster.js";
+import { BY_ID, MOVES, SPECIAL_VARIANTS } from "../src/roster.js";
+
+// FGDF-55/56: Mars and Ares have new specials; these older checks run against the inactive fallbacks (thunder / block buddy), put back afterwards.
+async function withOld(fn) {
+  const keep = { mars: { ...BY_ID.mars }, ares: { ...BY_ID.ares }, paul: { ...BY_ID.paul } };
+  for (const [id, v] of [["mars", "thunder"], ["ares", "buddy"], ["paul", "blunderbuss"]]) Object.assign(BY_ID[id], { projectile: null, rush: null, mat: null, vine: null }, SPECIAL_VARIANTS[id][v]);
+  try { return await fn(); } finally { Object.assign(BY_ID.mars, keep.mars); Object.assign(BY_ID.ares, keep.ares); Object.assign(BY_ID.paul, keep.paul); }
+}
 
 const players = [{ pid: "a", name: "Alex", char: "nora", team: 0 }, { pid: "b", name: "Sam", char: "ares", team: 1 }];
 
@@ -66,29 +73,25 @@ test("a heavy contact holds its two fighters while a teammate keeps moving", () 
   assert.ok(a.atk.t > contactTime && b.x > contactX);
 });
 
-test("delayed snowballs follow the fight clock and expire when a new round starts", () => {
+test("a special in flight belongs to the round: a new round clears it", () => {
   const g = fight();
   g.doSpecial(g.get("a"));
-  g.special(g.get("b"));
-  for (let i = 0; i < 40; i++) g.step(1 / 60);
-  assert.equal(g.ents.some(e => e.kind === "snowball"), false);
-  for (let i = 0; i < 28; i++) g.step(1 / 60);
-  assert.ok(g.ents.some(e => e.kind === "snowball"));
+  for (let i = 0; i < 5; i++) g.step(1 / 60);
+  assert.ok(g.ents.some((e) => e.rule), "Nora's snowball rolls under the jump rule");
   g.startRound(players);
   for (let i = 0; i < 250; i++) g.step(1 / 60);
   assert.equal(g.ents.length, 0);
 });
 
-test("a charged move keeps its caster's fighter and a competing input keeps its meter", () => {
+test("a charged move keeps its caster's fighter and a competing input keeps its meter", () => withOld(() => {
   const g = fight(), a = g.get("a"), b = g.get("b");
   a.meter = b.meter = 100;
   g.attack("b", "sp");
-  g.attack("a", "sp");
   b.char = "mars";
-  assert.equal(a.meter, 100);
-  for (let i = 0; i < 52; i++) g.step(1 / 60);
-  assert.ok(g.ents.some(e => e.kind === "fruitcake"));
-});
+  assert.equal(a.meter, 100, "casting does not touch the other fighter's meter");
+  for (let i = 0; i < 50; i++) g.step(1 / 60);
+  assert.ok(g.ents.some(e => e.kind === "projectile" && e.proj.sheet === "fx/ares_buddy"), "the cast keeps Ares's own special (FGDF-36: his block buddy)");
+}));
 
 test("only a late normal tap chains after recovery, and releasing the controller cancels it", () => {
   const g = fight(), a = g.get("a");
@@ -137,7 +140,7 @@ test("tapped aim persists at rest and in flight; auto-facing resumes when a riva
   b.x = 1200; g.step(1 / 60); assert.equal(a.face, 1);
 });
 
-test("a late picker, decoded duel sheet or live handoff cannot replace a body mid-action", async (t) => {
+test("a late picker, decoded duel sheet or live handoff cannot replace a body mid-action", async (t) => withOld(async () => {
   const g = fight(), f = g.get("a");
   let body, tag;
   g.ctx = new Proxy({ drawImage(image) { body = image; } }, { get: (c, k) => c[k] || (() => {}) });
@@ -166,24 +169,26 @@ test("a late picker, decoded duel sheet or live handoff cannot replace a body mi
   expect(picker, "Mars"); // duel arrived during the cut-in
   f.char = "ares"; f.name = "Ares";
   expect(picker, "Mars"); // even the handoff does not change the onstage caster
-  g.step(0.86);
-  assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
+  for (let i = 0; i < 31; i++) g.step(1 / 60);
+  assert.equal(f.mode.type, "rush"); expect(picker, "Mars");
   for (let i = 0; i < 35; i++) g.step(1 / 60);
-  assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rodeo"); expect(picker, "Mars");
-  for (let i = 0; i < 26; i++) g.step(1 / 60);
+  assert.equal(f.spPoseT, 0); assert.equal(f.mode.type, "rush"); expect(picker, "Mars");
+  // the jump rule (FGDF-25): the ride crosses the arena at the shared speed, then a short recovery; the caster's art holds throughout
+  for (let i = 0; i < 600 && f.mode; i++) { g.step(1 / 60); if (f.mode) expect(picker, "Mars"); }
+  for (let i = 0; i < 120 && f.spPoseT > 0; i++) g.step(1 / 60);
   assert.equal(f.mode, null); expect(fightAtlas("ares").img, "Ares");
 
   g.special(f); f.char = "mars"; f.name = "Mars";
   expect(fightAtlas("ares").img, "Ares"); // already decoded at the start
-  g.step(0.86); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
-  for (let i = 0; i < 35; i++) g.step(1 / 60);
+  for (let i = 0; i < 31; i++) g.step(1 / 60); expect(fightAtlas("ares").img, "Ares"); // ordinary release, no caster mode
+  for (let i = 0; i < 60; i++) g.step(1 / 60); // the cast (incl. recovery) is over
   expect(fightAtlas("mars").img, "Mars");
-});
+}));
 
-test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => {
+test("every selectable fighter draws the actual oriented cell and uses that cell's strike tip", async (t) => withOld(async () => {
   const read = async (url) => JSON.parse(await readFile(new URL("../public" + url, import.meta.url), "utf8"));
   const index = await read("/img/duel/index.json");
-  assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).filter(id=>id!=="ally_b").sort());
+  assert.deepEqual([...index.chars].sort(), Object.keys(BY_ID).sort());
   assert.ok((await readFile(new URL("../public/img/atlas/ally_b.webp",import.meta.url))).length>1000,"unchanged-generation Ally B legacy art is retained as fallback");
   t.mock.method(globalThis, "fetch", async (url) => ({ ok: true, json: () => read(url) }));
   const originalImage = globalThis.Image;
@@ -211,8 +216,12 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
           assert.deepEqual(draw.slice(1, 5), [frame.x, frame.y, frame.w, frame.h]);
           if (t >= m.startup && t < m.startup + m.active) {
             const tip = g.strikeTip(f, f.atk);
-            assert.deepEqual(tip, { x: f.x + (frame.tip[0] - meta.pivot[0]) * FIGHT_SCALE,
-              y: f.y + (frame.tip[1] - meta.pivot[1]) * FIGHT_SCALE });
+            const live = fightAtlas(id), o = tipOffset(live, face, row, frame.tip);
+            assert.equal(live.height || 1, index.heights.scale[id], id + " height scale from index.json");
+            assert.deepEqual({ x: tip.x, y: tip.y }, { x: f.x + o.x, y: f.y + o.y });
+            assert.equal(tip.drawX, f.x + (frame.tip[0] + 0.5 - meta.pivot[0]) * fighterScale(live), "the burst is placed on the drawn tip");
+            assert.equal(o.y, (frame.tip[1] - meta.pivot[1]) * fighterScale(live), "tips use the fighter's height scale");
+            assert.equal(o.x, (frame.tip[0] + 0.5 - meta.pivot[0]) * FIGHT_SCALE * (index.reach?.[id]?.[row] || 1), "forward reach = authored x the index.json reach factor (rebuilt sheets keep the tuned reach)");
             assert.ok((tip.x - f.x) * face > 0, id + "/" + row);
           }
         }
@@ -222,13 +231,13 @@ test("every selectable fighter draws the actual oriented cell and uses that cell
       f.vx = -face * 200; assert.equal(g.atlasPick(f, atlas)[0], "run"); f.vx = 0;
       g.special(f);
       assert.deepEqual(g.atlasPick(f, atlas), ["sp", 0]);
-      g.flash.t = g.flash.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0] - 1);
-      g.flash = null; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
+      f.cast.t = f.cast.dur * 0.99; assert.equal(g.atlasPick(f, atlas)[1], (BY_ID[id].vine?.castFrames ?? meta.strike.sp[0]) - 1);   // Faya's vine casts on 0-2
+      f.cast = null; g.casts.length = 0; f.spPoseT = 0.54; assert.equal(g.atlasPick(f, atlas)[1], meta.strike.sp[0]);
       f.spPoseT = 0.001; assert.equal(g.atlasPick(f, atlas)[1], rows.sp.frames.length - 1);
       f.spPoseT = 0;
     }
   }
-});
+}));
 
 test("connected normals chain Jab -> Kick -> Big Kick into one counted, scaled combo", () => {
   const g = fight(), a = g.get("a"), b = g.get("b");

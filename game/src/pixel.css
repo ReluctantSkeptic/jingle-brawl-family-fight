@@ -76,6 +76,14 @@
   repeating-conic-gradient(var(--f3) 0 25%, transparent 0 50%) 0 calc(70% - 1px) / 2px 2px repeat-x,
   linear-gradient(var(--f1) 0 38%, var(--f2) 38% 70%, var(--f3) 70%); }
 .px-plate.is-hot { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); }
+/* Unified active menu selection highlight: ONLY the ONE .is-selected item is gold & animated. */
+.px-plate.is-selected { --f1: #ffe25c; --f2: #ffae2a; --f3: #e4641c; --edge: #fffbe0; color: var(--ink); outline: none; }
+.px-plate.is-selected b { color: var(--ink); text-shadow: 1px 1px 0 #fffbe0; }
+.px-plate.is-selected::before { inset: -2px -2px -4px -2px; background: #fff; animation: px-edge .3s steps(1) infinite; }
+.px-plate.is-selected.is-bump { animation: px-sel-bump .18s cubic-bezier(.2,1.6,.4,1); }
+.px-board .is-selected:focus, .px-board .is-selected:focus-visible { outline: none; }
+@keyframes px-edge { 50% { background: var(--red); } }
+@keyframes px-sel-bump { 0% { transform: scale(1.07); } 60% { transform: scale(.98); } 100% { transform: scale(1); } }
 .px-plate.is-red { --f1: #ff5a6a; --f2: #e2283c; --f3: #9a1028; --edge: #ffb0b8; }
 .px-plate.is-blue { --f1: #4f9cff; --f2: #2a78e6; --f3: #133a8a; --edge: #b0d6ff; }
 
@@ -119,3 +127,9 @@
   .px-board *, .px-board *::before, .px-board *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .px-blink { animation: none; }
 }
+
+/* Real gamepad button SVG icons (SN30 Pro green A, red B, cross D-pad) */
+.px-pad-ico { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; vertical-align: middle; font-style: normal; filter: drop-shadow(0 2px 0 rgba(14,6,30,.95)); }
+.px-pad-svg { width: 24px; height: 24px; display: block; }
+.px-pad-d-pad, .px-pad-dpad { width: 26px; height: 26px; }
+.px-key-pad { background: linear-gradient(#475569, #1e293b); color: #f8fafc; border-radius: 6px; padding: 0 7px 1px; font-size: 13px; border: 1.5px solid #0e061e; box-shadow: 0 2px 0 var(--ink); }

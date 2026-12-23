@@ -1,6 +1,9 @@
 import {mountSolo} from "./solo.js";
 import { mountDemo } from "./demo.js";
 import { mountHome } from "./home.js";
+import { mountTournamentArena } from "./tournamentArena.js";
+import { STAGE_ROTATION, rotationStage, takeRotationStart, saveRotationPos } from "./stageRotation.js";
+import { createTournament, getCurrentMatch, getCurrentRound, recordTournamentMatch, canReshuffle, recordMatchResult } from "./tournament.js";
 import qrcode from "qrcode-generator";
 import { FAMILIES, FAMILY_IDS, BY_ID, TEAMS, MOVES, rosterFor, isFamily, inFamily } from "./roster.js";
 import { Game, W, H } from "./game.js";
@@ -41,15 +44,19 @@ const SNOW = `<div class="snow" aria-hidden="true">${Array.from({ length: 40 }, 
 
 const pixel = (type) => `<img class="pixel-icon" src="/img/ui/${type}.svg" width="20" height="20" alt="" aria-hidden="true">`;
 
-async function startHost(familyId) {
+async function startHost(familyId, { tournament = false } = {}) {
   const buttons = app.querySelectorAll(".family-btn, .ts-fam");
   for (const button of buttons) button.disabled = true;
   try {
     const res = await fetch(`/api/new?family=${encodeURIComponent(familyId)}`);
     const room = await res.json();
-    if (res.ok && room.code) { location.href = `/host/${room.code}`; return; }
+    if (res.ok && room.code) { location.href = `/host/${room.code}${tournament ? "?tournament=1" : ""}`; return; }
   } catch {}
   for (const button of buttons) button.disabled = false;
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost" || window.ShieldBridge) {
+    location.hash = "#offline";
+    return;
+  }
   alert("Could not open a room. Please try again.");
 }
 
@@ -106,7 +113,7 @@ function tileHtml(c, { eager = false, extraClass = "", pressed = null } = {}) {
   const phase = [...c.id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 1), 0) % 30;
   const action = pressed === null ? `div role="listitem"` : `button type="button" aria-pressed="${pressed}"`;
   return `<${action} class="char-tile ${extraClass} ${soon ? "soon" : ""}" data-id="${c.id}" style="--portrait-bg:${bg};--portrait-shade:${shade};--portrait-accent:${accent};--portrait-ink:${ink};--portrait-phase:-${phase}s">
-    <div class="tile-art"><img class="tile-portrait" src="${portraitUrl(c.id)}" width="96" height="104" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async" draggable="false" /></div>
+    <div class="tile-art"><img class="tile-portrait" src="${portraitUrl(c.id)}" width="480" height="640" alt="" loading="${eager ? "eager" : "lazy"}" decoding="async" draggable="false" /></div>
     ${soon ? `<em class="soon-tag">Photo soon</em>` : ""}
     <b>${esc(c.name)}</b>
     <div class="tile-cursors"></div>
@@ -180,9 +187,11 @@ async function host(code) {
   const players = new Map();
   let phase = "lobby";
   let lastWinner = null, replayRound = false;
+  const tourneyMode = new URLSearchParams(location.search).get("tournament") === "1";
+  let tourney = tourneyMode ? createTournament({ familyId }) : null;
   const seriesKey = "jb.firstToTwo." + code;
-  let firstToTwo = false;
-  try { firstToTwo = sessionStorage.getItem(seriesKey) === "on"; } catch {}
+  let firstToTwo = tourneyMode;
+  if (!tourneyMode) { try { firstToTwo = sessionStorage.getItem(seriesKey) === "on"; } catch {} }
   const champion = () => !firstToTwo ? null : game.score[0] >= 2 ? 0 : game.score[1] >= 2 ? 1 : null;
   const nextRoundName = (round, done) => done ? "New match" : "Start round " + (round + 1);
   const hasTwoTeams = (list) => list.some(p => p.team === 0) && list.some(p => p.team === 1);
@@ -223,6 +232,22 @@ async function host(code) {
   let stageIndex = DEFAULT_STAGE;
   try { const stored = STAGES.findIndex(stage => stage.id === sessionStorage.getItem(stageKey)); if (stored >= 0) stageIndex = stored; }
   catch { /* stage selection is usable without session storage */ }
+  // Phone tournament: stages rotate automatically (Fireside Den -> Holiday House -> Winter Village) from match to match.
+  // The host's arena button cycles AUTO -> each stage; a manual pick lasts for that match only.
+  let hostStageRot = tourneyMode ? takeRotationStart() : 0;
+  let hostStageManual = false;
+  if (tourneyMode) stageIndex = rotationStage(hostStageRot);
+  const stageButtonLabel = () => (tourneyMode && !hostStageManual ? "Auto · " : "") + STAGES[stageIndex].label;
+  function advanceHostStage() {
+    if (!tourneyMode) return;
+    hostStageRot = (hostStageRot + 1) % STAGE_ROTATION.length;
+    hostStageManual = false;
+    stageIndex = rotationStage(hostStageRot);
+    saveRotationPos(hostStageRot);
+    setText($("#stagePick span"), stageButtonLabel());
+    $("#stagePick").setAttribute("aria-label", "Arena: " + stageButtonLabel() + ". Choose next arena");
+    paintArenaPreview();
+  }
   app.innerHTML = `
   <div class="host">
     <section class="lobby select-screen retro-select" id="lobby">${LIGHTS}${SNOW}
@@ -241,8 +266,9 @@ async function host(code) {
         <div class="featured-col left" id="feat-left"></div>
         <div class="select-mid">
           <div class="select-title">
-            <h2 class="choose">PLAYER SELECT</h2>
+            <h2 class="choose">${tourneyMode ? "FAMILY TOURNAMENT" : "PLAYER SELECT"}</h2>
           </div>
+          ${tourneyMode ? '<div class="tourney-host-bar" id="tourneyBanner"></div>' : ""}
           <div class="char-grid cols-${cols}" id="char-grid" role="list" aria-label="Fighter roster">${ROSTER.map((c) => tileHtml(c, { eager: true })).join("")}</div>
         </div>
         <div class="featured-col right" id="feat-right"></div>
@@ -251,7 +277,7 @@ async function host(code) {
         <div class="result" id="result"></div>
         <div class="lobby-actions">
           <button class="btn btn-ghost" id="stagePick" type="button" title="Change arena" aria-label="Arena: ${STAGES[stageIndex].label}. Choose next arena">
-            ${pixel("arena")} <span>${STAGES[stageIndex].label}</span>
+            ${pixel("arena")} <span>${tourneyMode ? "Auto · " : ""}${STAGES[stageIndex].label}</span>
           </button>
           <button class="btn btn-ghost" type="button" id="seriesMode" aria-pressed="false">First to 2</button>
           <button class="btn btn-gold big" id="start">Start the Brawl!</button>
@@ -292,7 +318,35 @@ async function host(code) {
     },
     matchWinner: champion,
     matchTarget: () => firstToTwo ? 2 : 0,
-    onRoundEnd: (win) => { lastWinner = win; saveBreak(); setTimeout(() => backToLobby(), 6000); broadcast(); },
+    onRoundEnd: (win) => {
+      lastWinner = win;
+      const ch = champion();
+      if (ch === 0 || ch === 1 || (!firstToTwo && (win === 0 || win === 1))) {
+        const winSide = firstToTwo ? ch : win;
+        const winners = game.fighters.filter((f) => f.team === winSide);
+        const losers = game.fighters.filter((f) => f.team === 1 - winSide);
+        const isFinal = !!(tourney && getCurrentMatch(tourney)?.isFinal);
+        for (const wf of winners) {
+          recordMatchResult({ winnerId: wf.char, loserId: losers[0]?.char || null, isTitle: isFinal });
+        }
+        if (tourney && tourney.status === "active" && firstToTwo && (ch === 0 || ch === 1)) {
+          const cur = getCurrentMatch(tourney);
+          if (cur) {
+            const wId = ch === 0 ? cur.p1 : cur.p2;
+            const wf = winners[0];
+            const lf = losers[0];
+            recordTournamentMatch(tourney, {
+              winnerId: wId,
+              winnerRounds: Math.max(2, game.score[ch] || 2),
+              loserRounds: Math.min(1, game.score[1 - ch] || 0),
+              winnerHpPct: wf ? Math.round((Math.max(0, wf.hp) / (wf.maxHp || 100)) * 100) : 50,
+              loserHpPct: lf ? Math.round((Math.max(0, lf.hp) / (lf.maxHp || 100)) * 100) : 0,
+            });
+          }
+        }
+      }
+      saveBreak(); setTimeout(() => backToLobby(), 6000); broadcast();
+    },
   });
   const preview = $(".cabinet-window canvas"), previewCtx = preview.getContext("2d");
   function paintArenaPreview() {
@@ -357,9 +411,16 @@ async function host(code) {
       // make a returning handset ready until its current holder opts in.
       if (m.t === "join" && (!inFamily(m.char, familyId) || ![0, 1].includes(m.team))) return;
       const oldChar = p.char, oldTeam = p.team, wasReady = p.ready;
-      p.char = inFamily(m.char, familyId) ? m.char : null;
-      p.name = BY_ID[p.char]?.name || "";
-      p.team = m.t === "join" ? m.team : null;
+      const tCur = tourney && tourney.status === "active" ? getCurrentMatch(tourney) : null;
+      if (tCur && m.t === "join" && p.slot < 2) {
+        p.char = p.slot === 0 ? tCur.p1 : tCur.p2;
+        p.name = BY_ID[p.char]?.name || "";
+        p.team = p.slot;
+      } else {
+        p.char = inFamily(m.char, familyId) ? m.char : null;
+        p.name = BY_ID[p.char]?.name || "";
+        p.team = m.t === "join" ? m.team : null;
+      }
       p.ready = m.t === "join" && (!gated || m.turn === turn);
       p.sitting = m.t === "focus" && m.sitting === true && (!gated || m.turn === turn);
       if (p.ready) {
@@ -515,9 +576,31 @@ async function host(code) {
     game.startRound(list.map((p) => ({ pid: p.pid, name: p.name, char: p.char, team: p.team })));
     broadcast();
   }
+  function renderTourneyBanner() {
+    const el = $("#tourneyBanner");
+    if (!el || !tourney) return;
+    if (tourney.status === "complete") {
+      const c = BY_ID[tourney.championId];
+      el.innerHTML = `<span class="thb-pill">🏆 FAMILY CHAMPION</span><img class="thb-face" src="${face(tourney.championId)}" alt=""><b>${esc(c?.name || tourney.championId)}</b><button type="button" class="btn btn-gold" id="thbNew">New Bracket</button><a class="btn btn-ghost" href="/#standings">Standings</a>`;
+      $("#thbNew")?.addEventListener("click", () => { tourney = createTournament({ familyId }); renderTourneyBanner(); });
+      return;
+    }
+    const cur = getCurrentMatch(tourney);
+    const rd = getCurrentRound(tourney);
+    if (!cur || !rd) return;
+    const c1 = BY_ID[cur.p1], c2 = BY_ID[cur.p2];
+    const wcTag = rd.wildcardId ? ` · ★ WILDCARD: ${esc(BY_ID[rd.wildcardId]?.name || rd.wildcardId)}` : "";
+    el.innerHTML = `<span class="thb-pill">${esc(rd.name)} · M${cur.matchIndex + 1}/${cur.totalInRound}${wcTag}</span>` +
+      `<span class="thb-vs"><img class="thb-face" src="${face(cur.p1)}" alt=""><b>${esc(c1?.name || cur.p1)}</b><em>vs</em><img class="thb-face" src="${face(cur.p2)}" alt=""><b>${esc(c2?.name || cur.p2)}</b></span>` +
+      `<span class="thb-acts">${canReshuffle(tourney) ? '<button type="button" class="btn btn-ghost" id="thbShuf">Reshuffle</button>' : ""}<a class="btn btn-ghost" href="/tournament?family=${encodeURIComponent(familyId)}&input=gamepads">Use Gamepads</a></span>`;
+    $("#thbShuf")?.addEventListener("click", () => { tourney = createTournament({ familyId }); renderTourneyBanner(); });
+  }
+  renderTourneyBanner();
   function backToLobby() {
     cancelAnimationFrame(frame); clearInterval(stateTimer);
     phase = "lobby"; game.phase = "idle";
+    advanceHostStage();
+    renderTourneyBanner();
     for (const p of players.values()) {
       if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
     }
@@ -528,11 +611,20 @@ async function host(code) {
   $("#stagePick").onclick = (e) => {
     if (phase !== "lobby" || starting) return;
     playMenuSound("focus", e);
-    stageIndex = (stageIndex + 1) % STAGES.length;
-    const stage = STAGES[stageIndex];
-    setText($("#stagePick span"), stage.label);
-    $("#stagePick").setAttribute("aria-label", `Arena: ${stage.label}. Choose next arena`);
-    try { sessionStorage.setItem(stageKey, stage.id); } catch {}
+    if (tourneyMode) {
+      const seq = [null, ...STAGE_ROTATION];
+      const cur = hostStageManual ? Math.max(0, seq.indexOf(stageIndex)) : 0;
+      const pick = seq[(cur + 1) % seq.length];
+      hostStageManual = pick !== null;
+      stageIndex = hostStageManual ? pick : rotationStage(hostStageRot);
+    } else {
+      // Arena cycle keeps the original order first (Holiday House -> Winter Village), then any added stage (Fireside Den).
+      const order = [DEFAULT_STAGE, ...STAGES.map((_, i) => i).filter(i => i !== DEFAULT_STAGE)];
+      stageIndex = order[(order.indexOf(stageIndex) + 1) % order.length];
+    }
+    setText($("#stagePick span"), stageButtonLabel());
+    $("#stagePick").setAttribute("aria-label", "Arena: " + stageButtonLabel() + ". Choose next arena");
+    try { sessionStorage.setItem(stageKey, STAGES[stageIndex].id); } catch {}
     paintArenaPreview();
   };
   $("#seriesMode").onclick = (e) => {
@@ -625,7 +717,7 @@ async function phone(code) {
     }
     if (sit) sit.hidden = !(state?.phase === "lobby" && self()?.needsTurn);
   }
-  const keys = { l: false, r: false };
+  const keys = { l: false, r: false, d: false };   // t215u: d = hold down to crouch
   const net = connect(`/ws/${code}?role=player&pid=${encodeURIComponent(pid)}`, onMsg, (ok, reason) => {
     connectionStatus(ok, reason);
     if (!ok) { releaseKeys(); receiveState(null); }
@@ -646,7 +738,7 @@ async function phone(code) {
   }
   function sendKeys() { net.send({ t: "in", ...keys }); }
   function releaseKeys() {
-    if (keys.l || keys.r) { keys.l = keys.r = false; sendKeys(); }
+    if (keys.l || keys.r || keys.d) { keys.l = keys.r = keys.d = false; sendKeys(); }
     for (const button of app.querySelectorAll(".controls .on")) button.classList.remove("on");
   }
   addEventListener("blur", releaseKeys);
@@ -784,6 +876,7 @@ async function phone(code) {
           <button class="k left" data-k="l" aria-label="Left">${pixel("back")}<b>Left</b></button>
           <button class="k up" data-j="1" aria-label="Jump">${pixel("jump")}<b>Jump</b></button>
           <button class="k right" data-k="r" aria-label="Right">${pixel("forward")}<b>Right</b></button>
+          <button class="k down" data-k="d" aria-label="Crouch">${pixel("jump")}<b>Crouch</b></button>
         </div>
         <button class="special" id="sp" data-a="sp"><span class="fill" id="spfill"></span><b>SPECIAL</b><small>${esc(c.special)}</small></button>
         <div class="atk" role="group" aria-label="Attack">
@@ -920,6 +1013,7 @@ async function phone(code) {
 const path = location.pathname;
 let m;
 if (path === "/solo" || path === "/solo/") mountSolo({Game,loadFighter:preloadFighter,unlockAudio});
+else if (path === "/tournament" || path === "/tournament/") mountTournamentArena({Game,loadFighter:preloadFighter,unlockAudio});
 else if ((m = path.match(/^\/host\/([A-Za-z]{4})\/?$/))) host(m[1].toUpperCase());
 else if ((m = path.match(/^\/join\/([A-Za-z]{4})\/?$/))) phone(m[1].toUpperCase());
 else if (/^\/(demo)\/?$/.test(path)) {

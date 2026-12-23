@@ -1,0 +1,425 @@
+{
+ "_doc": "Identity slots only. portrait = the person's own approved portrait (identity only). hair_ref = optional real-photo crop, hairstyle only. No style words here.",
+ "nora": {
+  "group": "toddler",
+  "who": "the little girl Nora (about 4)",
+  "facts": "a little girl about 4; light-brown hair in two high pigtails with a few loose strands; light skin; a cream short-sleeve top with ruffled sleeves and a small floral print; olive-green shorts with a drawstring; brown sandals.",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/nora.png"
+ },
+ "phoebe": {
+  "group": "kid",
+  "who": "the girl Phoebe (about 9), Em's younger sister",
+  "facts": "a 7-year-old girl drawn to look EXACTLY like the girl in her photos: a sweet soft ROUND face with full rounded cheeks, a small chin, a small button nose, SMALL natural almond-shaped brown eyes with soft brows (NOT big anime eyes; the same small eye size as her sister's sprite), a gentle closed-lip or small toothy smile; LONG loose wavy hair worn DOWN past her shoulders, medium light-brown with lighter caramel-blonde sun-streaked lengths and ends, a soft middle part with wispy strands framing her face (NO ponytail, NO scrunchie, NO bangs); a 1990s cool-kid outfit: an oversized light-wash DENIM JACKET with the sleeves pushed up, over a bright colorful tee (teal with a pink-and-yellow zigzag print), light-wash denim jeans with rolled cuffs, white high-top sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/phoebe.png",
+  "sp_kind": "rush",
+  "sp_poses": [
+   "GUARD",
+   "special: a cute curtsy: one foot crossed behind the other, both hands lifting the hem of her denim jacket a little, a sweet smile, two tiny pink sparkles beside her",
+   "special: graceful ballet wind-up: up on tiptoe, one leg pointed out low behind her, both arms raised in a pretty arc over her head, a happy smile, tiny sparkles",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 1 of 4: tipping sideways to the right, both hands reaching down toward the ground line, legs rising in a V",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 2 of 4: upside down on both hands on the ground line, legs straight up in a wide V with pointed toes, hair hanging down",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 3 of 4: coming over, one hand still on the ground line, legs sweeping across in an arc",
+   "special: SUPER CUTE GRACEFUL GYMNASTICS CARTWHEEL toward the RIGHT, very feminine like a little ballerina gymnast: pointed toes, straight legs in an elegant arc, her long wavy hair flowing, EMPTY hands (no prop), little golden and pink twinkling SPARKLES falling off her; cartwheel phase 4 of 4: landing on the first foot, body rising, arms sweeping up, sparkles trailing",
+   "special: elegant landing: a gymnast's finish pose, both feet together on the ground line, both arms raised up in a V, a big proud smile, a little burst of sparkles"
+  ],
+  "sp_prop": "a trail of little golden and pink twinkling SPARKLES",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_em.png",
+  "style_ref_note": "is the approved chibi sprite of her older SISTER Em: draw Phoebe in EXACTLY this drawing style (the same face rendering, the same SMALL eye size and eye shape, the same head-to-body proportions, outline and pixel shading) so the two sisters clearly belong together; Phoebe is a little younger and a little shorter. Do NOT copy Em's face, hair or clothes: Phoebe's face comes ONLY from her photo (Reference 3).",
+  "hair_ref": "polish/forge/pipeline_chibi/kit/portraits/phoebe_hair.png",
+  "sp_strike": [
+   3,
+   6
+  ]
+ },
+ "ares": {
+  "group": "kid",
+  "who": "the boy Ares (about 7)",
+  "facts": "a 7-year-old boy; spiky messy chestnut-brown hair; warm brown eyes; a light-grey short-sleeve t-shirt; charcoal-grey pants; dark shoes.",
+  "portrait": "polish/forge/ares_v1/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   4,
+   7
+  ],
+  "sp_poses": [
+   "GUARD",
+   "special: building magic: crouching, both hands held out low in front of him toward the RIGHT, palms down, fingers wiggling as if stacking invisible building blocks on the ground in front of him, tiny square pixel sparkles at his fingertips, an excited grin (nothing else drawn)",
+   "special: building magic: standing a little higher, both hands held out in front of him toward the RIGHT at waist height, palms down, as if placing an invisible block on a stack, tiny square pixel sparkles, tongue poking out in concentration (nothing else drawn)",
+   "special: building magic: on tiptoe, both hands held up in front of him toward the RIGHT at head height, palms down, as if placing the top block on a tall stack, tiny square pixel sparkles, a proud grin (nothing else drawn)",
+   "special: the command: pointing forward to the RIGHT with one arm fully stretched out, the other fist on his hip, shouting GO with an open mouth, a confident grin",
+   "special: bracing for the boom: crouched down, both hands pressed over his ears, eyes squeezed shut, a nervous excited grin",
+   "special: bracing for the boom again, crouched with both hands over his ears, one eye peeking open, giggling",
+   "special: celebrating: standing, both fists pumped up in the air, a huge happy grin"
+  ]
+ },
+ "alla_s": {
+  "group": "adult",
+  "who": "the young woman Ally S",
+  "facts": "a young woman; long wavy blonde balayage hair (darker roots, light blonde lengths); a bright smile; a CREAM knee-length dress with short sleeves, a MAROON waistband and maroon trim at the collar, sleeves and hem (NOT the maroon top of the portrait); white sneakers.",
+  "portrait": "polish/forge/alla_s/refs/portrait.png"
+ },
+ "paul": {
+  "group": "adult",
+  "who": "the man Paul (about 35)",
+  "facts": "an adult man about 35; SHORT ginger-brown hair: closely buzzed faded sides and back, a SHORT textured slightly spiky top brushed up only a little, a slightly high forehead (thinner and shorter than the portrait shows); a short trimmed ginger beard; a red-and-black plaid flannel shirt worn open over a dark t-shirt; a brown backpack with tan straps; blue jeans; brown boots.",
+  "portrait": "polish/forge/paul/refs/portrait.png",
+  "hair_ref": "polish/forge/pipeline_v1/kit/paul_hair_ref.png"
+ },
+ "liliya": {
+  "group": "adult",
+  "who": "the young woman Liliya (about 28)",
+  "facts": "long wavy caramel-brown hair with golden highlights worn down, warm brown eyes, a fitted long-sleeve burgundy-maroon top, blue jeans, white sneakers",
+  "portrait": "polish/forge/liliya/refs/portrait.png"
+ },
+ "vasily": {
+  "group": "adult",
+  "who": "the man Vasily (about 40)",
+  "facts": "short dark-brown hair, a full trimmed dark-brown beard with a moustache, warm brown eyes, tanned skin, a WHITE short-sleeved polo shirt with a small blue-and-yellow Ukrainian flag patch on the chest, dark charcoal trousers, dark brown shoes; a solid, fully ADULT man's build",
+  "portrait": "polish/forge/vasily_v1/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_prop": "Russian sauna VENIK (one of a PAIR, a bath broom: a thick bundle of leafy BIRCH twigs covered in bright GREEN leaves, the thin twig ends tied together with brown twine into a short handle; about as long as his forearm)"
+ },
+ "em": {
+  "group": "kid",
+  "who": "the girl Em (about 11)",
+  "facts": "long wavy brown hair, light-blue long-sleeve sweatshirt, blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/em.png",
+  "sp_kind": "rush",
+  "sp_prop": "FRYING PAN (a round black cast-iron skillet) and a wooden bakery ROLLING PIN",
+  "sp_poses": [
+   "GUARD",
+   "special: a FRYING PAN (a round black skillet) appears with a tiny sparkle in her front hand and a wooden bakery ROLLING PIN (two handles) in her rear hand, both held up daintily by their handles; still in fighting guard, a sweet smile",
+   "special: cute wind-up: up on tiptoe like a ballerina, one knee lifted, both arms curved gracefully out to the sides holding the FRYING PAN and the ROLLING PIN, a tiny pink heart sparkle beside her",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 1 of 4: facing the viewer, the FRYING PAN held straight out to the LEFT, the ROLLING PIN straight out to the RIGHT",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 2 of 4: turned a quarter (side-on), one arm and its kitchen tool swinging toward the viewer (foreshortened, big), the other behind her, curved motion streaks",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 3 of 4: seen from the back, hair fanned out, both arms straight out to the LEFT and RIGHT with the FRYING PAN and the ROLLING PIN",
+   "special: BALLERINA PIROUETTE, very girly and cute: she twirls on the toes of ONE foot just above the ground line, the other foot tucked against her standing knee (NO kick, no leg sticking out), long wavy hair and the hem of her sweatshirt flaring out from the spin, both arms stretched out at shoulder height, the FRYING PAN in one hand and the ROLLING PIN in the other, a few tiny pink hearts, sparkles and white flour puffs around her; twirl phase 4 of 4: turned a quarter more (side-on the other way), the ROLLING PIN swinging toward the viewer and the FRYING PAN behind her, curved motion streaks",
+   "special: landing: a cute curtsy landing, both feet on the ground line, knees bent, the FRYING PAN and the ROLLING PIN lowered at her sides, a happy wink"
+  ]
+ },
+ "esther": {
+  "group": "adult",
+  "who": "the young woman Esther",
+  "facts": "long wavy auburn hair pulled back into a high ponytail, a bright red sweat HEADBAND across her forehead, small gold hoop earrings; dressed as a TRACK ATHLETE (no jacket, no jeans): a fitted coral-red short-sleeve running t-shirt with a small white square race bib pinned on the front showing a big black number 7, black running shorts (mid-thigh), white ankle socks and bright neon-green running shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esther.png",
+  "sp_kind": "rush",
+  "sp_prop": "her own running legs (no prop: draw NO object in her hands)",
+  "sp_poses": [
+   "GUARD",
+   "special: CARTOON FEET-SPIN WIND-UP (running in place before a sprint): upper body leaning forward in a sprinter's lean, fists pumping, a fierce determined grin; her legs spin in place so fast they are drawn as ONE blurred circular WHEEL of legs and neon-green shoes under her hips (a classic cartoon leg-wheel of motion arcs), the wheel touching the ground line, small grey-white dust and smoke puffs kicked up at the wheel; wheel phase 1",
+   "special: CARTOON FEET-SPIN WIND-UP, same pose as the previous cell: leaning forward, fists pumping the other way, the legs a blurred spinning WHEEL of motion arcs and shoes under her hips (the arcs and shoes rotated to new positions), bigger dust and smoke puffs billowing from the wheel at the ground line; wheel phase 2",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 1 of 4: a HUGE exaggerated stride, the front leg reaching far forward with the heel striking the ground line, the rear leg stretched far back, legs almost in a split",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 2 of 4: airborne bound, both feet off the ground, the rear knee driving forward high, the other leg trailing straight behind",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 3 of 4: a HUGE exaggerated stride with the OTHER leg in front reaching far forward, heel striking the ground line, the first leg stretched far back",
+   "special: CARTOON SPEED-RUN TACKLE toward the RIGHT: a super-fast exaggerated sprint, torso leaning far forward almost horizontal, the front shoulder lowered like a football tackle, the ponytail and headband ends streaming straight back, white speed lines behind her; stride 4 of 4: airborne bound, both feet off the ground, the other knee driving forward high, the first leg trailing straight behind",
+   "special: skidding stop after the tackle: both feet planted on the ground line in a wide stance, leaning back a little, one fist pumped up in victory, a small dust cloud at her shoes"
+  ]
+ },
+ "esty": {
+  "group": "kid",
+  "who": "the girl Esty (about 11)",
+  "facts": "EXACTLY the same girl as her own approved sprite (Reference 4): the same face, the same eyes, the same smile and skin tone, and the same hair: long dark chocolate-brown hair parted in the middle and worn in TWO long braids over her shoulders; NEW OUTFIT: really cute, feminine medical SCRUBS: a soft blush-pink short-sleeved V-neck scrub top with a tiny white heart on the chest pocket, matching blush-pink scrub pants, a little white-and-pink stethoscope around her neck, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/esty.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   5
+  ],
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle, held up proudly in both hands like a prize (it is HUGE, almost too big for her), a confident glam smile; still in her fighting stance",
+   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other hugging the EXTRA-GINORMOUS SYRINGE upright beside her, a wink, braids swinging, tiny sparkles",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 1 of 3",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 2 of 3: braids flowing higher, more sparkles trailing",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the EXTRA-GINORMOUS SYRINGE out IN FRONT of her with both hands pointing to the RIGHT at waist height, her two braids flowing back behind her, little sparkles and speed streaks behind her; slide phase 3 of 3 (the impact): the SYRINGE thrust furthest forward, a big sparkly pink drop and a sparkle-star burst at its blunt tip",
+   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the EXTRA-GINORMOUS SYRINGE held upright beside her taller than her head, a glam pose, braids settling",
+   "special: standing up from the knee: rising elegantly back toward her guard, the giant SYRINGE resting on her shoulder, a satisfied smile"
+  ],
+  "sp_prop": "an EXTRA-GINORMOUS, funny-looking cartoon doctor's SYRINGE about as long as she is tall: a fat clear barrel full of bubbly pink liquid with big measuring marks, a huge round cartoon plunger with a big white thumb ring, a short blunt rounded cartoon tip with one big sparkly pink drop on it; silly and cute, never scary",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_esty.png",
+  "style_ref_note": "is THIS character's own approved chibi sprite: copy her FACE and HAIR from it EXACTLY (the same face rendering, eye size and shape, smile, skin tone, hair colour, middle part and the two long braids, the same head-to-body proportions); change ONLY her clothes to the scrubs in the identity facts (no trench coat, no boots)."
+ },
+ "elizabeth": {
+  "group": "kid",
+  "who": "the girl Elizabeth (about 8)",
+  "facts": "light-brown hair in two low pigtails with side-swept bangs, a white blouse with small black print, a black skirt, black shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/elizabeth.png"
+ },
+ "harper": {
+  "group": "kid",
+  "who": "the little girl Harper (about 7)",
+  "facts": "long wavy golden-blonde hair with a cream bow, a cream floral dress, tan shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/harper.png"
+ },
+ "mars": {
+  "group": "kid",
+  "who": "the boy Mars (about 8)",
+  "facts": "spiky auburn-brown hair, teal eyes, black t-shirt, dark-blue jeans, black sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/mars.png",
+  "sp_kind": "rush",
+  "sp_poses": [
+   "GUARD",
+   "special: a yellow zigzag LIGHTNING-BOLT TAIL pops out from the back of his waist with a small electric zap sparkle (an original cartoon design: a thick jagged yellow bolt shape with a brown base, not any existing character's tail); still in fighting guard, a surprised grin",
+   "special: wind-up: knees deeply bent in a crouch, torso twisted back, fists up, the LIGHTNING-BOLT TAIL raised and crackling with tiny blue-white sparks, about to leap into a spin",
+   "special: ELECTRIC SPINNING KICK like Street Fighter's hurricane kick, his whole body just OFF the ground (feet slightly above the ground line), upright torso, one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the yellow LIGHTNING-BOLT TAIL whipping around behind him, small blue-white electric arcs crackling around him; spin phase 1 of 4: facing the viewer, the kicking leg straight out to the RIGHT, the tail swinging out to the LEFT",
+   "special: ELECTRIC SPINNING KICK like Street Fighter's hurricane kick, his whole body just OFF the ground (feet slightly above the ground line), upright torso, one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the yellow LIGHTNING-BOLT TAIL whipping around behind him, small blue-white electric arcs crackling around him; spin phase 2 of 4: turned a quarter, the kicking leg pointing toward the viewer (foreshortened), the tail swinging out to the RIGHT behind him",
+   "special: ELECTRIC SPINNING KICK like Street Fighter's hurricane kick, his whole body just OFF the ground (feet slightly above the ground line), upright torso, one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the yellow LIGHTNING-BOLT TAIL whipping around behind him, small blue-white electric arcs crackling around him; spin phase 3 of 4: seen from the back (the tail clearly visible), the kicking leg straight out to the LEFT",
+   "special: ELECTRIC SPINNING KICK like Street Fighter's hurricane kick, his whole body just OFF the ground (feet slightly above the ground line), upright torso, one leg kicked STRAIGHT out horizontally at hip height, the other leg tucked under him, the yellow LIGHTNING-BOLT TAIL whipping around behind him, small blue-white electric arcs crackling around him; spin phase 4 of 4: turned a quarter more, the kicking leg pointing away from the viewer, the tail swinging toward the viewer on the LEFT",
+   "special: landing: both feet back on the ground line, knees bent absorbing the landing, fists up, the LIGHTNING-BOLT TAIL fading away in a small puff of yellow sparks"
+  ],
+  "sp_prop": "yellow zigzag LIGHTNING-BOLT TAIL"
+ },
+ "remi": {
+  "group": "toddler",
+  "who": "the toddler girl Remi (about 3)",
+  "facts": "big curly dark-brown hair gathered in a high puff, a cream ruffled blouse, beige pants, tan shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/remi.png"
+ },
+ "grandpa": {
+  "group": "elder",
+  "who": "the elderly grandfather Grandpa (about 70)",
+  "facts": "bald on top with a clearly visible fringe of short GREY hair on the sides and back of the head (not a fully bald head), a thick GREY MUSTACHE that is always drawn in every frame, an older wrinkled grandfather's face with grey eyebrows and smile lines, navy-blue tank top, blue jeans, brown shoes; he moves like a spry grandfather",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/grandpa.png"
+ },
+ "yuriy": {
+  "group": "adult",
+  "who": "the man Yuriy",
+  "facts": "short spiky brown hair, full trimmed brown beard, black crew-neck t-shirt, black trousers, black-and-white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/yuriy.png",
+  "_sheet_source": "Dec 5 (Yuriy t131u): Yuriy's game sheet is the Dec 5 chibi ROMAN sheet set (it looked like Yuriy), re-rendered at Yuriy's height (rebuild.py from _pipeline_chibi_runs/redo/yuriy = copy of the old roman raws). Do not regenerate Yuriy from these facts unless asked."
+ },
+ "faya": {
+  "group": "adult",
+  "who": "the woman Faya",
+  "facts": "long wavy brown hair, black t-shirt, olive-green scarf, blue jeans, brown boots",
+  "portrait": "polish/forge/faya/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a leafy green VINE (a thick bright-green stem with heart-shaped leaves and curly tendrils)",
+  "sp_poses": [
+   "GUARD",
+   "special: a short leafy green VINE sprouts and coils around her front forearm with a tiny green sparkle, leaves unfurling; still in fighting guard, a mischievous smile",
+   "special: wind-up: the front arm with the coiled VINE pulled back beside her hip, torso twisted back, knees bent low, eyes on the target, about to lash",
+   "special: lash: the front arm thrust forward LOW to the RIGHT at knee height, palm open; a short stub of the leafy VINE leaves her palm and exits toward the right edge of the cell (only the first part of the vine, its end cut off at the cell edge)",
+   "special: reeling in: leaning back hard like a tug-of-war, both hands gripping a taut leafy VINE that runs from her hands straight out to the RIGHT edge of the cell at waist height, heels dug in, a determined grin",
+   "special: cartoon BONK wind-up: standing upright, one arm raised high straight above her head with a closed fist, the other hand on her hip, a cheeky slapstick grin, eyes half closed",
+   "special: cartoon BONK: the raised fist swung down in front of her to the RIGHT at the height of the TOP of a person's head standing right in front of her (a silly knuckle bonk, not a punch), a small white impact star at the fist, eyes closed with a cheeky grin",
+   "special: cheeky finish: standing upright, one hand on her hip, the other hand dusting off her knuckles, a satisfied smile, a couple of tiny leaves floating down"
+  ]
+ },
+ "matt": {
+  "group": "adult",
+  "who": "the man Matt, a lumberjack",
+  "facts": "short brown hair, full brown beard, red-and-black plaid flannel shirt worn open over a grey t-shirt, blue jeans, brown work boots",
+  "portrait": "polish/forge/matt/refs/portrait.png",
+  "sp_kind": "roll",
+  "sp_prop": "big LOG (a short thick tree trunk section, about as long as his arm and half as thick: rough dark-brown bark with a knot, one cut end facing the viewer showing pale tree rings), lying on its side"
+ },
+ "abby": {
+  "group": "kid",
+  "who": "the girl Abby (about 13)",
+  "facts": "long straight brown hair, white t-shirt, light-blue jeans, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/abby.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   7
+  ],
+  "sp_prop": "GIANT ARTIST'S PAINTBRUSH (as long as she is tall: a long wooden handle, a silver metal ferrule and a big fat bristle tip loaded with bright pink and blue paint)",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle, held upright in both hands like a staff, a drop of paint dripping from its bristle tip, an excited grin",
+   "special: batting stance like a baseball batter: the PROP held in both hands back over her rear shoulder like a bat, knees bent, eyes on a big round glossy PAINT BUBBLE (a wobbly ball of swirled bright pink, sky-blue and yellow paint, as big as her head) floating just in front of her at waist height",
+   "special: the SWING: the PROP swung around level in front of her at waist height like a baseball bat, the bristle tip flicking forward to the right with a splash of paint drops; the paint bubble has LEFT, draw NO bubble in this pose",
+   "special: follow-through: the PROP swung all the way around past her front shoulder, her body twisted toward the right, a few paint drops flying off the bristle tip",
+   "special: recovering: the PROP resting on her shoulder like a bat, a proud grin",
+   "special: artist flourish: holding the PROP up in one hand like a painter, the other hand on her hip, a few colourful paint splats on the ground at her feet",
+   "special: back toward guard: the PROP held down at her side in one hand, the other fist up, smiling"
+  ]
+ },
+ "slavic": {
+  "group": "adult",
+  "who": "the man Slavic",
+  "facts": "navy-blue baseball cap, wavy brown hair to the neck, short beard, grey hoodie, black trousers, white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/slavic.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   4,
+   7
+  ],
+  "sp_prop": "GOLF CLUB (a long silver golf driver with a black rubber grip and a big round black club head)",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle in his hands; a small white GOLF BALL sits on a little wooden tee on the ground line just in front of his feet; a relaxed grin",
+   "special: addressing the ball like a golfer: feet apart, knees slightly bent, bent forward a little at the hips, both hands on the PROP's grip, the club head resting on the ground just behind the little white golf ball on its tee, eyes on the ball",
+   "special: BACKSWING: the PROP swung up high behind his head with both hands, shoulders turned away, eyes still on the little white golf ball on its tee in front of his feet",
+   "special: IMPACT, the release: the PROP swung down and through at the ground in front of him, a white impact star where the club head meets the tee; the golf ball has LEFT, draw NO ball in this pose",
+   "special: follow-through: the PROP swung all the way up over his front shoulder, body turned toward the right, the classic golf finish pose on the toe of the rear foot",
+   "special: watching the shot: standing, the PROP resting on his shoulder, one hand shading his eyes as he looks far off toward the right",
+   "special: a happy fist pump, the PROP held low in the other hand, a big grin"
+  ]
+ },
+ "bella": {
+  "group": "kid",
+  "who": "the girl Bella (about 10)",
+  "facts": "long brown hair with straight bangs, pink t-shirt, rolled-cuff blue jeans, pink sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/bella.png"
+ },
+ "gracy": {
+  "group": "kid",
+  "who": "the girl Gracy (about 11)",
+  "facts": "long straight strawberry-blonde hair, green eyes, the SAME face and hair as her approved sprite; dressed as a CHEERLEADER (no jeans, no long-sleeve top): a sleeveless red-and-white cheer top with a white chevron stripe, a pleated red cheer skirt with white trim, white ankle socks and white cheer sneakers, a red-and-white bow in her hair",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/gracy.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_gracy.png",
+  "style_ref_note": "is THIS character's own approved chibi sprite (her current look): keep her FACE and HAIR EXACTLY as drawn here (the same face shape, eyes, eye size, nose, smile, hair colour, hairstyle, parting and hair length) and the same drawing style and proportions. ONLY the clothes change: ignore its white X top and jeans and draw the cheerleader outfit from the IDENTITY FACTS.",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a GIANT VOLLEYBALL (as big as her torso: white, with curved yellow and blue panels and dark panel seams)",
+  "sp_poses": [
+   "GUARD",
+   "special: a PROP pops into existence with a tiny sparkle, held up above her head in both hands, a confident grin",
+   "special: the toss: knees bent low, both arms swinging up as she tosses the PROP high above her head (the PROP at the top of the cell), eyes on it",
+   "special: the jump: a small jump, both feet OFF the ground line, the hitting arm cocked far back behind her head, the other arm pointing up at the PROP which is just above and in front of her",
+   "special: the SPIKE: still in the air, her hitting arm whipped forward and DOWN, the open palm smashing the PROP which is right at her hand in front of her, a white impact star burst at the contact, the PROP flattened a little by the hit",
+   "special: release: landing on the ground line, knees bent, the hitting arm swung all the way down in follow-through; the PROP has LEFT, draw NO prop in this pose",
+   "special: follow-through: straightening up, the hitting arm still low and forward, EMPTY hands (no prop), a fierce smile",
+   "special: cheer finish: standing on the ground line, one fist pumped high in the air like a cheerleader, the other hand on her hip, a big smile, EMPTY hands (no prop)"
+  ]
+ },
+ "inna": {
+  "group": "adult",
+  "who": "the woman Inna",
+  "facts": "dark olive knit beanie, long wavy auburn hair, black crop top, black leggings, black-and-white sneakers",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/inna.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   6
+  ],
+  "sp_prop": "YOGA MAT (a thick lavender-purple foam yoga mat rolled up into a tight cylinder about as long as her forearm, the spiral of the rolled mat visible at its end)",
+  "sp_poses": [
+   "GUARD",
+   "special: a rolled-up PROP appears with a tiny sparkle, held horizontally in both arms against her chest, a calm smile; still in her stance",
+   "special: kneeling down on one knee, setting the rolled-up PROP on the ground line in front of her front foot, both hands resting on top of the roll",
+   "special: release: still low on one knee, both arms pushed straight forward low along the ground toward the right, palms open, as if she just gave the roll a push; the PROP has LEFT her hands, draw NO prop in this pose",
+   "special: rising calmly: standing upright on both feet, palms pressed together in front of her chest (prayer hands), eyes closed, a serene smile, EMPTY hands (no prop)",
+   "special: YOGA TREE POSE: balanced on ONE straight leg on the ground line, the other knee bent out to the side with that foot pressed against the inner thigh of the standing leg, both arms raised straight above her head with the palms pressed together, eyes closed, a serene smile, EMPTY hands (no prop)",
+   "special: YOGA TREE POSE again (the same balance on one straight leg, the other foot against the inner thigh), breathing: the raised arms a tiny bit lower, palms still together above her head, a peaceful smile, two or three tiny sparkles around her, EMPTY hands (no prop)",
+   "special: finishing: standing on both feet on the ground line, a small calm bow with the palms pressed together at her chest (namaste), EMPTY hands (no prop)"
+  ]
+ },
+ "shiloh": {
+  "group": "toddler",
+  "who": "the toddler girl Shiloh (about 2)",
+  "facts": "big curly golden-blonde hair, a cream puff-sleeve dress, small brown shoes",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/shiloh.png"
+ },
+ "ally_b": {
+  "group": "adult",
+  "who": "the young woman Ally B",
+  "facts": "long wavy honey-blonde hair, blue eyes, a cream cable-knit turtleneck sweater, light-blue jeans, beige boots",
+  "portrait": "polish/forge/ally_b/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   5
+  ],
+  "sp_prop": "a giant real-estate FOR SALE yard SIGN (a white-painted wooden post with a short crossarm at the top, and a red-and-white rectangular sign board hanging from the crossarm on two little chains, the board reading FOR SALE in bold letters)",
+  "sp_poses": [
+   "GUARD",
+   "special: PROP appears with a tiny sparkle, held up proudly in both hands by its post like a prize, a confident glam smile; still in her stance",
+   "special: glam wind-up: a fabulous model pose, one hand on her hip, the other holding the FOR SALE SIGN upright beside her by its post, a wink, hair swinging, tiny sparkles",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 1 of 3",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 2 of 3: hair flowing higher, more sparkles trailing",
+   "special: GLAM SLIDE: she slides low along the ground toward the RIGHT, sitting low on one bent leg with the other leg stretched out forward, leaning back elegantly, holding the FOR SALE SIGN out IN FRONT of her with both hands by its wooden post, the hanging sign board facing the viewer at chest height on the RIGHT, her long wavy hair flowing back behind her, little sparkles and speed streaks behind her; slide phase 3 of 3 (the impact): the FOR SALE SIGN thrust furthest forward, a small sparkle-star burst at its edge",
+   "special: landing on ONE knee at the end of the slide: one knee down on the ground line, the other foot planted, the FOR SALE SIGN planted upright beside her like in a front yard, a glam pose, hair settling",
+   "special: standing up from the knee: rising elegantly back toward her guard, the FOR SALE SIGN held at her side, a satisfied smile"
+  ]
+ },
+ "grandma_kb": {
+  "group": "elder",
+  "who": "the grandmother Grandma KB (about 60)",
+  "facts": "long straight brown hair past the shoulders, an older woman's face with smile lines and crow's feet, a soft warm smile, a mustard-yellow cable-knit turtleneck sweater, brown trousers, brown boots; a mature fully ADULT woman's figure, clearly a grandmother in her sixties, never a girl or teenager",
+  "portrait": "polish/forge/grandma_kb_v3/refs/portrait.png"
+ },
+ "grandma_st": {
+  "group": "elder",
+  "who": "the grandmother Grandma St (a youthful grandmother, looks about 50)",
+  "facts": "a youthful, pretty woman who looks about 50, drawn to look EXACTLY like her portrait photo: a soft oval face with gently rounded cheeks, warm brown eyes, arched dark brows, a small nose and a big warm friendly smile showing teeth, only the faintest smile lines; voluminous chin-to-shoulder-length wavy DARK CHOCOLATE-BROWN hair with soft side-swept bangs and full bouncy waves (NO grey, NO silver, NO white streaks anywhere, the whole head of hair is dark brown); a dusty-mauve V-neck knit cardigan with small buttons, dark grey slim trousers, brown low shoes; a SLIM, slender adult woman's figure (as slim as the other grandma in the style reference), clearly a grown woman, never a girl or teenager",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/grandma_st.png",
+  "style_ref": "polish/forge/pipeline_chibi/kit/style_grandma_kb.png",
+  "style_ref_note": "is the approved chibi sprite of the OTHER grandmother (Grandma KB): draw Grandma St in EXACTLY this drawing style and with this SLIM, youthful build and proportions (same head size, same slim adult body, same face rendering and eye size); do NOT copy her face, hair or clothes: Grandma St's face, hair and clothes come ONLY from her portrait (Reference 3) and the identity facts.",
+  "sp_kind": "rush",
+  "sp_strike": [
+   3,
+   6
+  ],
+  "sp_prop": "a big wooden soup LADLE",
+  "sp_poses": [
+   "GUARD",
+   "special: a big wooden soup LADLE appears in her front hand with a tiny sparkle; still in her fighting stance, a mischievous smile",
+   "special: stirring: the LADLE held out in front of her, stirring a big circle in the air like stirring an invisible pot, a happy cook's grin, a little curl of steam",
+   "special: the summon: the LADLE raised high over her head in her front hand like a magic wand, the other arm out wide, chin up, a big confident smile, tiny red and gold sparkles",
+   "special: pointing the LADLE straight forward to the RIGHT at arm's length like a conductor, the other hand on her hip, a cheeky grin",
+   "special: holding the pose: the LADLE pointed forward to the RIGHT, the other hand cupped beside her mouth as if calling dinner is ready, an open happy mouth",
+   "special: proud: both hands on her hips, the LADLE tucked in her front fist, chin up, laughing with eyes closed",
+   "special: a gracious little bow, one hand on her chest, the LADLE held at her side, a warm smile"
+  ]
+ },
+ "grandpa_st": {
+  "group": "elder",
+  "who": "the grandfather Grandpa St (about 65)",
+  "facts": "short grey-brown hair neatly side-parted, a friendly older face with smile lines, clean-shaven, a black suit jacket, white shirt, black tie, black trousers, black dress shoes",
+  "portrait": "polish/forge/grandpa_st_v2/refs/portrait.png",
+  "sp_kind": "rush",
+  "sp_strike": [
+   5,
+   6
+  ],
+  "sp_prop": "a giant DYNAMIC MICROPHONE (a classic stage mic: a big round silver mesh ball head on a black handle, as big as his head) on a long black CORD",
+  "sp_poses": [
+   "GUARD",
+   "special: the PROP appears with a tiny sparkle in his front hand, its long black cord looped in the other hand; still in guard, a showman's grin",
+   "special: wind-up: swinging the microphone in a circle on its cord beside him like a lasso, the black cord held firmly in his front hand, the mic a blur, a playful grin",
+   "special: throw: the front arm thrust forward LOW to the RIGHT at knee height, still gripping the black CORD; the microphone has flown away, the taut black cord runs from his hand straight out to the RIGHT edge of the cell (draw NO microphone, only the cord)",
+   "special: reeling in: leaning back hard like a tug-of-war, both hands pulling a taut black CORD hand over hand, the cord running from his hands straight out to the RIGHT edge of the cell at waist height, heels dug in, a determined grin",
+   "special: cartoon BONK wind-up: standing upright, holding the big PROP by its handle raised high above his head in one hand, the cord dangling from it, the other hand on his hip, a cheeky slapstick grin",
+   "special: cartoon BONK: the PROP swung down in front of him to the RIGHT at the height of the TOP of a person's head standing right in front of him (a silly bonk with the round mic head), a small white impact star at the mic head, eyes closed with a cheeky grin",
+   "special: showman finish: standing upright, holding the PROP up to his mouth like a crooner, the other arm stretched out to the side, a big satisfied smile, two tiny music notes floating"
+  ]
+ },
+ "roman": {
+  "group": "adult",
+  "who": "the tall man Roman (about 30)",
+  "facts": "SHORT, SMALL, neat dark-brown hair: cropped close on the sides and back, only a little longer textured top with a slightly messy short fringe (NOT big, NOT bushy, NOT curly, NOT spiky, no volume on top); light dark stubble only (no full beard, no moustache); a lean face with an angular jaw and defined cheekbones, dark brown eyes, straight dark eyebrows, a small wry closed-mouth smile; OUTFIT: a WHITE TRACKSUIT - a white zip-up track jacket (zipped, with a collar) and matching white track pants, with one subtle thin light-grey stripe down the sleeves and the outer legs; white sneakers. NO black t-shirt, NO jeans. His face is his own: he must NOT look like the style-kit man with spiky hair and a full beard.",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/roman_ts_ref.png",
+  "_refs": "Dec 5 tracksuit (FGDF-20): portrait = composite of the APPROVED Dec 5 chibi Roman idle (left, identity: face, hair, stubble, proportions) + his own photo panel 1 (right). Outfit comes from the facts (white tracksuit). Photo source: OneDrive/Desktop/portraits/Roman.png (= ImageGen handoff 06 Roman/01 identity-reference.jpg).",
+  "sp_prop": "LAPTOP COMPUTER that unmistakably reads as a laptop, NOT a phone or tablet: wide landscape shape about as wide as his shoulders, a thin wide screen lid hinged open about 110 degrees above a flat silver-grey keyboard deck with visible rows of dark key squares and a small trackpad, a dark bezel around a blue screen, shown in three-quarter side view so BOTH the open lid and the keyboard deck are clearly visible"
+ },
+ "aura": {
+  "group": "toddler",
+  "who": "the newborn baby girl Aura (a few weeks old), a tiny chubby baby brawler, cute but fierce",
+  "facts": "a chubby newborn baby: fair skin, very rosy pink cheeks, short soft dark brown baby hair (a light fuzz with a small swirl on top), a BIG knotted Christmas-green bow headband on her head, a puffy WHITE cloth diaper (her only clothing) with a small green safety pin at the hip, a small Christmas-green pacifier in her mouth, dark eyes with a fierce little scowl, bare chubby arms, legs and bare feet",
+  "portrait": "polish/forge/pipeline_chibi/kit/portraits/aura.png",
+  "poses": {
+   "ih": [
+    "GUARD",
+    "sleepy guard: eyelids drooping half closed, fists sinking a little lower (knees and feet unchanged)",
+    "dozing in guard: eyes peacefully CLOSED, head nodding forward a little, fists lowered to the chest",
+    "asleep standing: eyes peacefully closed, head drooped forward, fists low at the belly, a tiny content smile (feet unchanged)",
+    "SNAPS AWAKE: eyes wide open, head jerks up, fists shoot back up near the chin, fierce scowl",
+    "back in the fierce fighting guard, eyes open (almost the first pose)",
+    "hit: struck in the face, head and torso snap backward, eyes squeezed shut, the pacifier pops half out",
+    "hit: recoil at its furthest, leaning back, arms flung loose",
+    "hit: recovering, leaning back less",
+    "hit: almost back in guard"
+   ]
+  }
+ }
+}

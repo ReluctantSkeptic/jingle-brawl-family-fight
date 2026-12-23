@@ -30,7 +30,7 @@ def test(url):
             page.get_by_role('heading',name='Select your fighter').wait_for()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             tiles=page.locator('.sel-tile:not(.sel-random)')
-            assert tiles.count()==29, tiles.count()
+            assert tiles.count()==30, tiles.count()   # Aura (t197u) made it 30
             for el in page.locator('.sel-tile').all():
                 r=el.bounding_box(); assert r['width']>=30 and r['height']>=30 and r['x']>=0 and r['x']+r['width']<=viewport['width']+1, r
             page.wait_for_function("[...document.querySelectorAll('.sel-tile img')].filter(i=>i.loading==='eager').every(i=>i.complete&&i.naturalWidth)")

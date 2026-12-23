@@ -11,10 +11,10 @@ test("overlapping arrows send an ordered aim only on a new press", () => {
   input.release("key:ArrowLeft");
   input.release("touch:1");
   assert.deepEqual(packets, [
-    { l: false, r: true, aim: 1 },
-    { l: true, r: true, aim: -1 },
-    { l: false, r: true },
-    { l: false, r: false },
+    { l: false, r: true, d: false, aim: 1 },
+    { l: true, r: true, d: false, aim: -1 },
+    { l: false, r: true, d: false },
+    { l: false, r: false, d: false },
   ]);
 });
 
@@ -26,7 +26,20 @@ test("same-arrow pointers remain independent and blur clears held input without 
   assert.equal(input.has("l"), true);
   input.clear();
   input.release(2); // late lostpointercapture
-  assert.deepEqual(packets.slice(-2), [{ l:true, r:false }, { l:false, r:false }]);
+  assert.deepEqual(packets.slice(-2), [{ l:true, r:false, d:false }, { l:false, r:false, d:false }]);
+});
+
+test("t215u: down is held like an arrow (crouch) and never turns the fighter", () => {
+  const packets = [], input = directionInput(p => packets.push(p));
+  input.press("key:ArrowDown", "d");
+  input.press("key:ArrowRight", "r");
+  input.release("key:ArrowDown");
+  assert.deepEqual(packets, [
+    { l: false, r: false, d: true },
+    { l: false, r: true, d: true, aim: 1 },
+    { l: false, r: true, d: false },
+  ]);
+  assert.equal(input.has("d"), false);
 });
 
 test("native direction atlases draw the authored side without mirroring", () => {

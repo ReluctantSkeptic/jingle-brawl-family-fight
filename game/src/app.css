@@ -126,15 +126,16 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
 .bars em { display: block; height: 100%; transition: width .15s; } .hp em { background: linear-gradient(90deg, #4ade80, #a3f7bf); } .mt em { background: linear-gradient(90deg, #7cc8ff, var(--gold)); }
 .status { text-align: center; font-family: var(--display); font-size: 20px; margin: 8px 0; color: var(--gold); min-height: 24px; letter-spacing: .5px; }
 .start { align-self: center; margin-bottom: 8px; }
-.controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "sp sp" "gap gap" "dpad atk"; gap: 12px; }
-.dpad { grid-area: dpad; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "up up" "l r"; gap: 10px; }
-.dpad .up { grid-area: up; } .dpad .left { grid-area: l; } .dpad .right { grid-area: r; }
-.atk { grid-area: atk; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.controls { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "sp sp" "gap gap" "dpad atk"; gap: 12px; }   /* audit: minmax(0, ...) so a 320 px phone never pushes Big Punch / Big Kick off the edge */
+.dpad { grid-area: dpad; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "l up r" "l dn r"; gap: 10px; }   /* t215u: jump over crouch in the middle */
+.dpad .up { grid-area: up; } .dpad .left { grid-area: l; height: auto; } .dpad .right { grid-area: r; height: auto; } .dpad .down { grid-area: dn; }
+.dpad .down .pixel-icon { transform: scaleY(-1); }
+.atk { grid-area: atk; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .special { grid-area: sp; }
 .k, .a, .special { border: 0; color: #fff; border-radius: 22px; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .k { font-size: 34px; height: 96px; background: linear-gradient(180deg, #4d5bd6, #2b3394); box-shadow: 0 6px 0 #1b1f5e; }
 .k.up { background: linear-gradient(180deg, #a07bf0, #6a3fc8); box-shadow: 0 6px 0 #3d2278; }
-.atk { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; order: 2; }
+.atk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; order: 2; }
 .a { height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: linear-gradient(180deg, #fffaf0, #e9dcc5); color: var(--ink); box-shadow: 0 6px 0 #a3906d; }
 .a .pixel-icon { height: 36px; } .a b { font-family: var(--display); font-size: 17px; letter-spacing: .5px; }
 .a-hp, .a-hk { background: linear-gradient(180deg, #fff1a6, var(--gold)); box-shadow: 0 6px 0 var(--gold-d); }
@@ -593,3 +594,17 @@ body.offline::after { content: "Reconnecting…"; position: fixed; top: 10px; le
   mask: url(/img/ui/bulb.svg) center / 100% 100% no-repeat;
   border-radius: 0;
 }
+/* polish r2: a short landscape TV/laptop window (e.g. 668x375): ten across, so all 30 faces fit above the team bars */
+@media (max-height: 520px) and (orientation: landscape) {
+  .char-grid.cols-6, .char-grid.cols-5 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+
+/* Phone-mode Family Tournament banner inside TV host lobby */
+.tourney-host-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 8px 14px; margin: 0 auto 10px;
+  background: rgba(14, 10, 44, 0.92); border: 2px solid #ffd24a; border-radius: 8px; max-width: 780px; color: #fff; font-size: 0.9rem; }
+.thb-pill { background: #ffd24a; color: #100826; font-weight: 800; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.78rem; }
+.thb-vs { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.thb-vs em { font-style: normal; color: #ffd24a; font-size: 0.8rem; }
+.thb-face { width: 28px; height: 28px; object-fit: cover; image-rendering: pixelated; border: 1px solid #ffd24a; border-radius: 3px; }
+.thb-acts { display: inline-flex; gap: 6px; align-items: center; }
+.thb-acts .btn { padding: 4px 10px; font-size: 0.78rem; }

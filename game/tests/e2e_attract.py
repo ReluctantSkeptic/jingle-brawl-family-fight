@@ -1,9 +1,10 @@
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 import time,sys
 HOME=sys.argv[1].rstrip("/") if len(sys.argv)>1 else "http://127.0.0.1:8911"
 with sync_playwright() as p:
- b=p.chromium.launch(channel='msedge')
+ b=p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or "msedge")
  tv=b.new_page(viewport=dict(width=1280,height=720))
  errs=[];rs=[];ws=[]
  tv.on("pageerror",lambda e:errs.append(str(e)))

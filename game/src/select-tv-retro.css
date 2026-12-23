@@ -358,6 +358,7 @@
   .host #lobby.retro-select .select-dock:has(.result:not(:empty)) .lobby-actions {grid-row:3;}
 }
 .arena[data-stage="holiday-house"] canvas { image-rendering: pixelated; }
+.arena[data-stage="fireside"] canvas { image-rendering: pixelated; }
 
 /* On short hosts, show the sprite beside the existing team text. */
 @media (max-height:410px) and (max-width:760px) and (orientation:landscape) {
@@ -365,4 +366,9 @@
  .host #lobby.retro-select .featured-col.right > .feat:nth-child(1 of .feat[data-char]:not([data-char=""])) {padding-inline:0 60px;}
  .host #lobby.retro-select .featured-col > .feat:nth-child(1 of .feat[data-char]:not([data-char=""])) .feat-stage {position:absolute;grid-area:auto;inset:0 auto 0 0;width:58px;}
  .host #lobby.retro-select .featured-col.right > .feat:nth-child(1 of .feat[data-char]:not([data-char=""])) .feat-stage {inset:0 0 0 auto;}
+}
+/* polish r2: a short landscape window (e.g. 668x375): ten faces across so all 30 fit (six across ran off the top) */
+@media (max-height:410px) and (max-width:760px) and (orientation:landscape) {
+  .host #lobby.retro-select .char-grid {width:min(100%,520px);}
+  .host #lobby.retro-select .char-grid.cols-6, .host #lobby.retro-select .char-grid.cols-5 {grid-template-columns:repeat(10,minmax(0,1fr));}
 }

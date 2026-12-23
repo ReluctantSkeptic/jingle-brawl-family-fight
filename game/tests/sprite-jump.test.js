@@ -44,7 +44,7 @@ test("recoil, attacks, and KO still take priority over airborne art", () => {
   f.stun = 0.2;
   assert.equal(game.atlasPick(f,atlas)[0],"hit");
   f.stun = 0; game.attack(f.pid,"lp");
-  assert.equal(game.atlasPick(f,atlas)[0],"lp");
+  assert.equal(game.atlasPick(f,atlas)[0],"jp", "t215u: a punch in the air is the jump punch row");
   f.ko = true;
   assert.equal(game.atlasPick(f,atlas)[0],"fail");
 });

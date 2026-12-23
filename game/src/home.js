@@ -1,42 +1,60 @@
 // Arcade title screen + main menu, drawn on a fixed 960x540 board (540x960 on
 // portrait phones). Every older path is kept: host Stasyuk / Kibitskiy
 // (#host-*), /demo, /solo and the join-code form (#joinForm, #code), and the
-// #menu / #family / #join / #howto hashes. Idle on the title for 15 s and a
-// CPU-vs-CPU demo fight plays, like an arcade attract loop.
+// #menu / #family / #standings / #join / #howto hashes. Idle on the title for 15 s
+// and a CPU-vs-CPU demo fight plays, like an arcade attract loop.
 import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
+import { PadTracker, BTN } from "./gamepad.js";
+import { padEchoHeld } from "./consoleNav.js";
+import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI, fitCanvas } from "./pixelkit.js";
+import { getStandings, getTopLeaders, resetWinTracker } from "./tournament.js";
+import { rotatingBackdrop } from "./stageRotation.js";
+import { watchInputHintMode } from "./inputHint.js";
+import { unlockAudioFromGamepad } from "./audio.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const face = (id) => `/img/faces/${id}.webp`;
 const SEEN = "jb.titleSeen";
-const VIEWS = ["title", "menu", "family", "join", "howto"];
+const VIEWS = ["title", "menu", "family", "standings", "join", "howto", "offline"];
 const ATTRACT_AFTER = 15000, ATTRACT_FOR = 17500;
 
 const MENU = [
-  { key: "family", label: "Family Battle", aria: "Family Battle", tag: "2-8P", pose: "wave" },
-  { key: "arcade", label: "Arcade", aria: "Arcade 1P", tag: "1P", href: "/solo?arcade", pose: "hp" },
+  { key: "family", label: "Family Battle", aria: "Family Battle Tournament", tag: "BRACKET", pose: "wave" },
+  { key: "arcade", label: "Arcade", aria: "Arcade 1P or 2P", tag: "1-2P", href: "/solo?arcade", pose: "hp" },
+  { key: "standings", label: "Standings", aria: "Family Win Tracker", tag: "WINS", pose: "wave" },
   { key: "demo", label: "Demo", aria: "Demo", tag: "CPU", href: "/demo", pose: "hk" },
   { key: "join", label: "Join", aria: "Join with Code", tag: "PHONE", pose: "jump" },
   { key: "howto", label: "How to Play", aria: "How to Play", tag: "?", pose: "lp", small: true },
 ];
 
+function countConnectedPads() {
+  try {
+    if (!navigator.getGamepads) return 0;
+    return Array.from(navigator.getGamepads()).filter((g) => g && g.connected !== false).length;
+  } catch {
+    return 0;
+  }
+}
+
 function familyCard(id, i) {
   const f = FAMILIES[id], roster = rosterFor(id);
   const faces = roster.filter((c) => c.art !== "placeholder" && c.id !== "ally_b").slice(0, 8);
-  return `<button type="button" class="ts-fam family-btn ts-fam-${id} ${i ? "is-blue" : "is-red"}" id="host-${id}" data-family="${id}" aria-label="Host ${esc(f.name)}">
+  return `<button type="button" class="ts-fam family-btn ts-fam-${id} ${i ? "is-blue" : "is-red"}" id="host-${id}" data-family="${id}" aria-label="Start ${esc(f.name)} Tournament">
     <span class="ts-fam-tag">${i ? "2P SIDE" : "1P SIDE"}</span>
     <span class="ts-fam-name px-jy px-ol">${esc(f.short)}</span>
     <span class="ts-fam-sub">FAMILY</span>
     <span class="ts-fam-heads" aria-hidden="true">${faces.map((c, k) => `<i style="--k:${k}"><img src="${portraitUrl(c.id)}" alt="" draggable="false"></i>`).join("")}</span>
     <span class="ts-fam-meta" aria-hidden="true"><b class="px-jy">${roster.length}</b> FIGHTERS</span>
-    <span class="ts-fam-go px-plate is-hot" aria-hidden="true"><b class="px-jy">HOST</b> ▶</span>
+    <span class="ts-fam-go px-plate" aria-hidden="true"><b class="px-jy" data-fam-go>FIGHT</b> ▶</span>
   </button>`;
 }
 
 const HOWTO = [
-  [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["A"], "JAB"], [["Z"], "KICK"], [["S"], "BIG PUNCH"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
+  [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["▼"], "CROUCH"], [["A"], "JAB"], [["S"], "BIG PUNCH"], [["Z"], "KICK"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
 ];
 
 export function mountHome({ root, startHost, sound = () => {}, loadFighter = null }) {
@@ -50,12 +68,24 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       ? `<a class="${cls}" href="${m.href}" aria-label="${esc(m.aria)}" data-key="${m.key}" style="--k:${i}">${inner}</a>`
       : `<button type="button" class="${cls}" aria-label="${esc(m.aria)}" data-key="${m.key}" style="--k:${i}">${inner}</button>`;
   }).join("");
-  const keyPrompts = coarse ? "" : {
-    title: prompts([["↵", "START"]]),
-    menu: prompts([["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]),
-    family: prompts([["◀ ▶", "SELECT"], ["↵", "HOST"], ["ESC", "BACK"]]),
-    join: prompts([["A-Z", "CODE"], ["↵", "JOIN"], ["ESC", "BACK"]]),
-    howto: prompts([["ESC", "BACK"]]),
+  // Single-mode hints: keyboard on PC, gamepad buttons on Shield/controllers, nothing on touch.
+  const hintBar = (list) => prompts(list.map(([g, label, kind]) => [g, label, kind]));
+  const keyPromptsFor = (mode) => mode === "touch" ? {} : mode === "gamepad" ? {
+    title: hintBar([["OK", "START", "pad"]]),
+    menu: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "BACK", "pad"]]),
+    family: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "START", "pad"], ["BK", "BACK", "pad"]]),
+    standings: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "PICK", "pad"], ["BK", "BACK", "pad"]]),
+    join: hintBar([["OK", "JOIN", "pad"], ["BK", "BACK", "pad"]]),
+    howto: hintBar([["BK", "BACK", "pad"]]),
+    offline: hintBar([["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "BACK", "pad"]]),
+  } : {
+    title: hintBar([["↵", "START"]]),
+    menu: hintBar([["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]),
+    family: hintBar([["◀ ▶ ▲ ▼", "SELECT"], ["↵", "START"], ["ESC", "BACK"]]),
+    standings: hintBar([["◀ ▶", "FILTER"], ["ESC", "BACK"]]),
+    join: hintBar([["A-Z", "CODE"], ["↵", "JOIN"], ["ESC", "BACK"]]),
+    howto: hintBar([["ESC", "BACK"]]),
+    offline: hintBar([["◀ ▶", "SELECT"], ["↵", "OK"], ["ESC", "BACK"]]),
   };
   root.innerHTML = `<div class="px-stage ts-stage">
   <div class="px-board ts" data-view="title">
@@ -70,12 +100,46 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     <p class="ts-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     <p class="ts-free" aria-hidden="true">FREE PLAY</p>
 
+    <button type="button" class="ts-leaders px-frame" data-open-standings aria-label="Open Family Win Tracker"></button>
     <div class="ts-pv" aria-hidden="true"><canvas class="ts-pv-burst"></canvas><canvas class="ts-pv-spr"></canvas></div>
     <nav class="ts-menu" aria-label="Main menu">${items}<i class="px-cursor ts-cursor" aria-hidden="true"></i></nav>
 
     <section class="ts-panel ts-family" aria-labelledby="ts-family-h">
       <h2 class="ts-h" id="ts-family-h"><span class="px-title" data-t="Family Battle"><span>Family Battle</span></span></h2>
+      <div class="ts-fmodebar" role="group" aria-label="Controller mode">
+        <button type="button" class="ts-fmode px-plate" data-fmode="gamepads" id="fmode-gamepads">
+          <b class="px-jy">GAMEPADS</b>
+          <span class="ts-fmode-sub" data-pad-status>0/2 PADS · OFFLINE</span>
+        </button>
+        <button type="button" class="ts-fmode px-plate" data-fmode="phones" id="fmode-phones">
+          <b class="px-jy">MOBILE PHONES (QR)</b>
+          <span class="ts-fmode-sub">USE PHONES — OR PLUG IN 2 GAMEPADS!</span>
+        </button>
+      </div>
+      <p class="ts-fmode-hint" data-fmode-hint aria-live="polite"></p>
       <div class="ts-fams">${FAMILY_IDS.map(familyCard).join("")}<b class="ts-fams-vs" aria-hidden="true"><img src="${UI}vs.png" alt=""></b></div>
+      <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
+    </section>
+
+    <section class="ts-panel ts-standings" aria-labelledby="ts-standings-h">
+      <h2 class="ts-h" id="ts-standings-h"><span class="px-title" data-t="Win Tracker"><span>Win Tracker</span></span></h2>
+      <div class="ts-st-box px-frame">
+        <div class="ts-st-top">
+          <div class="ts-st-tabs" role="tablist" aria-label="Filter by family">
+            <button type="button" class="ts-st-tab px-plate" data-st-filter="all" role="tab" aria-selected="true">ALL (30)</button>
+            <button type="button" class="ts-st-tab px-plate" data-st-filter="stasyuk" role="tab" aria-selected="false">STASYUK (19)</button>
+            <button type="button" class="ts-st-tab px-plate" data-st-filter="kibitskiy" role="tab" aria-selected="false">KIBITSKIY (15)</button>
+          </div>
+          <div class="ts-st-resetwrap">
+            <button type="button" class="ts-st-reset px-plate" data-st-reset>RESET STATS</button>
+            <button type="button" class="ts-st-cancel px-plate" data-st-cancel hidden>CANCEL</button>
+          </div>
+        </div>
+        <div class="ts-st-hdr" aria-hidden="true">
+          <span>#</span><span>FIGHTER</span><span>FAMILY</span><span>🏆</span><span>WINS</span><span>PLAYED</span><span>WIN %</span>
+        </div>
+        <ol class="ts-st-list" data-st-list></ol>
+      </div>
       <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
     </section>
 
@@ -86,7 +150,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
           <input id="code" required pattern="[A-Za-z]{4}" title="Enter the four-letter room code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="" aria-label="Room code" />
           <span class="ts-slot" aria-hidden="true"></span><span class="ts-slot" aria-hidden="true"></span><span class="ts-slot" aria-hidden="true"></span><span class="ts-slot" aria-hidden="true"></span>
         </label>
-        <button class="ts-go px-plate is-hot" type="submit"><b class="px-jy">JOIN</b> ▶</button>
+        <button class="ts-go px-plate" type="submit"><b class="px-jy">JOIN</b> ▶</button>
       </form>
       <p class="ts-join-art" aria-hidden="true"><i class="ts-ico-tv"><b>ABCD</b></i><em>▶</em><i class="ts-ico-phone"><b>ABCD</b></i></p>
       <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
@@ -112,11 +176,25 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
     </section>
 
-    <div class="ts-keys" aria-hidden="true">${Object.entries(keyPrompts).map(([v, html]) => `<div data-for="${v}">${html}</div>`).join("")}</div>
+    <section class="ts-panel ts-offline" aria-labelledby="ts-offline-h">
+      <h2 class="ts-h" id="ts-offline-h"><span class="px-title" data-t="Offline Mode"><span>Offline Mode</span></span></h2>
+      <div class="ts-offbox px-frame">
+        <p class="ts-offmsg" data-off-msg>Offline — plug in Bluetooth gamepads to run the Family Tournament offline, or retry Wi-Fi!</p>
+        <p class="ts-offstatus" aria-live="polite"></p>
+        <div class="ts-offacts">
+          <button type="button" class="ts-offbtn px-plate" data-off-gamepads><b class="px-jy">SWITCH TO GAMEPADS</b> ▶</button>
+          <a class="ts-offbtn px-plate" href="/solo?arcade" data-off-arcade><b class="px-jy">ARCADE / 2P</b></a>
+          <button type="button" class="ts-offbtn px-plate" data-off-retry><b class="px-jy">RETRY WI-FI</b></button>
+        </div>
+      </div>
+      <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
+    </section>
+
+    <div class="ts-keys" aria-hidden="true">${["title", "menu", "family", "standings", "join", "howto", "offline"].map((v) => `<div data-for="${v}"></div>`).join("")}</div>
     <p class="ts-help px-sr" aria-live="polite"></p>
     <i class="px-flashbox ts-flash" aria-hidden="true"></i>
   </div>
-  <div class="ts-attract" aria-hidden="true"><b class="ts-attract-demo">DEMO PLAY</b><b class="ts-attract-press px-blink">${coarse ? "TAP TO START" : "PRESS START"}</b></div>
+  <div class="ts-attract" aria-hidden="true"><b class="ts-attract-press px-blink">${coarse ? "TAP TO START" : "PRESS START"}</b></div>
 </div>`;
 
   const stage = root.querySelector(".ts-stage");
@@ -126,17 +204,122 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   const menuItems = [...ts.querySelectorAll(".ts-item")];
   const cursorEl = $(".ts-cursor");
   let view = "title", lastItem = coarse ? "join" : "family";
+  let offlineTarget = "family", offlineFamily = "stasyuk";
+  let familyMode = (window.ShieldBridge || countConnectedPads() >= 2) ? "gamepads" : "phones";
+  let userPickedMode = false;
+  let lastDetectedPads = -1;
+  let standingsFilter = "all";
+  let resetConfirming = false;
 
   // ---------------------------------------------------------------- board + layers
   const snow = new PixelSnow($(".ts-snow"), { count: 80 });
   const board = mountBoard(ts, { onChange: (o, w, h) => { snow.resize(w, h); } });
-  pixelBackdrop($(".ts-backdrop"), "/img/stage.webp", { dark: 0.42 });
+  watchInputHintMode((mode) => {
+    ts.dataset.hint = mode;
+    const set = keyPromptsFor(mode);
+    for (const d of ts.querySelectorAll(".ts-keys [data-for]")) d.innerHTML = set[d.dataset.for] || "";
+  });
+  rotatingBackdrop($(".ts-backdrop"), { dark: 0.42 });
   new LightString($(".ts-lights"));
   new PixelRays($(".ts-rays"), { size: 420, n: 22, alpha: 1 });
   new PixelRays($(".ts-pv-burst"), { size: 225, n: 16, alpha: .7, speed: .5 });
 
   const flash = () => { const f = $(".ts-flash"); f.classList.remove("is-on"); void f.offsetWidth; f.classList.add("is-on"); };
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  // ---------------------------------------------------------------- win tracker UI
+  function renderLeadersStrip() {
+    const strip = $("[data-open-standings]");
+    if (!strip) return;
+    const top = getTopLeaders(3);
+    if (!top.length) {
+      strip.innerHTML = `<span class="ts-ldr-hd">🏆 FAMILY WIN TRACKER</span><span class="ts-ldr-empty">NO WINS YET — START A TOURNAMENT!</span>`;
+      return;
+    }
+    strip.innerHTML = `<span class="ts-ldr-hd">🏆 TOP WINNERS</span><span class="ts-ldr-rows">${top.map((r, i) => `<span class="ts-ldr-row"><em>#${i + 1}</em><img src="${face(r.id)}" alt="" draggable="false"><b>${esc(r.name)}</b><i>${r.titles ? `🏆${r.titles} · ` : ""}${r.wins}W</i></span>`).join("")}</span>`;
+  }
+
+  function clearResetConfirm() {
+    resetConfirming = false;
+    const btn = $("[data-st-reset]");
+    const cancel = $("[data-st-cancel]");
+    if (btn) { btn.textContent = "RESET STATS"; btn.classList.remove("is-active"); }
+    if (cancel) cancel.hidden = true;
+  }
+
+  function renderStandings() {
+    clearResetConfirm();
+    for (const tab of ts.querySelectorAll("[data-st-filter]")) {
+      const on = tab.dataset.stFilter === standingsFilter;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    const rows = getStandings({ family: standingsFilter });
+    const list = $("[data-st-list]");
+    list.scrollTop = 0;
+    list.innerHTML = rows.map((r, i) => {
+      const famBadge = r.families.length > 1
+        ? '<span class="ts-st-fam is-both">BOTH</span>'
+        : r.families[0] === "kibitskiy"
+          ? '<span class="ts-st-fam is-kb">KIBITSKIY</span>'
+          : '<span class="ts-st-fam is-st">STASYUK</span>';
+      const topCls = i < 3 && (r.wins > 0 || r.titles > 0) ? ` is-top-${i + 1}` : "";
+      return `<li class="ts-st-row${topCls}">
+        <span class="ts-st-rank">#${i + 1}</span>
+        <span class="ts-st-who"><img src="${face(r.id)}" alt="" draggable="false"><b>${esc(r.name)}</b></span>
+        ${famBadge}
+        <span class="ts-st-trophies">${r.titles > 0 ? `🏆 ${r.titles}` : "-"}</span>
+        <span class="ts-st-wins">${r.wins}</span>
+        <span class="ts-st-played">${r.played}</span>
+        <span class="ts-st-pct">${r.played > 0 ? r.winPct + "%" : "-"}</span>
+      </li>`;
+    }).join("");
+    renderLeadersStrip();
+  }
+
+  // ---------------------------------------------------------------- family input mode (auto-detect gamepads)
+  function syncFamilyMode({ autoSwitch = false } = {}) {
+    const n = countConnectedPads();
+    if (autoSwitch && n >= 2 && lastDetectedPads < 2 && familyMode !== "gamepads") {
+      familyMode = "gamepads";
+      userPickedMode = false;
+      if (view === "family") {
+        sound("confirm");
+        flash();
+      }
+    } else if (!userPickedMode && (window.ShieldBridge || n >= 2)) {
+      familyMode = "gamepads";
+    }
+    lastDetectedPads = n;
+
+    const gpBtn = $("#fmode-gamepads");
+    const phBtn = $("#fmode-phones");
+    const padSt = $("[data-pad-status]");
+    const hint = $("[data-fmode-hint]");
+    if (gpBtn) {
+      gpBtn.classList.toggle("is-active", familyMode === "gamepads");
+      gpBtn.classList.toggle("is-ready", n >= 2);
+      gpBtn.setAttribute("aria-pressed", familyMode === "gamepads" ? "true" : "false");
+    }
+    if (phBtn) {
+      phBtn.classList.toggle("is-active", familyMode === "phones");
+      phBtn.setAttribute("aria-pressed", familyMode === "phones" ? "true" : "false");
+    }
+    if (padSt) {
+      padSt.textContent = n >= 2 ? `${n} GAMEPADS DETECTED — READY!` : `${n}/2 CONNECTED · OFFLINE COUCH`;
+    }
+    if (hint) {
+      hint.textContent = familyMode === "gamepads"
+        ? (n >= 2
+          ? "✓ 2+ GAMEPADS DETECTED — PICK A FAMILY TO START THE TOURNAMENT BRACKET!"
+          : "COUCH GAMEPADS MODE (WORKS 100% OFFLINE) — PLUG IN 2 GAMEPADS OR USE KEYBOARD!")
+        : "MOBILE PHONES (QR CODE) — USE YOUR PHONES, OR PLUG IN 2 GAMEPADS TO AUTO-SWITCH!";
+      hint.classList.toggle("is-ready", n >= 2 && familyMode === "gamepads");
+    }
+    for (const go of ts.querySelectorAll("[data-fam-go]")) {
+      go.textContent = familyMode === "gamepads" ? "BRACKET" : "QR HOST";
+    }
+  }
 
   // ---------------------------------------------------------------- fighters
   const pool = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()].filter((c) => c.art !== "placeholder" && c.id !== "ally_b");
@@ -167,20 +350,269 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     kick($(".ts-pv"), "is-pop");
   }
 
-  // ---------------------------------------------------------------- menu selection
+  // ---------------------------------------------------------------- unified menu engine
+  const menus = createMenuStack({ onSound: (k) => sound(k) });
+  menus.bindPointer(ts);
+
   function placeCursor(el) {
     if (!el) return;
-    cursorEl.style.left = el.offsetLeft - 8 + "px"; cursorEl.style.top = Math.round(el.offsetTop + el.offsetHeight / 2 - 12) + "px";
+    cursorEl.style.left = el.offsetLeft - 8 + "px";
+    cursorEl.style.top = Math.round(el.offsetTop + el.offsetHeight / 2 - 12) + "px";
   }
-  function select(el, { focus = true, quiet = false } = {}) {
-    if (!el) return;
-    const changed = lastItem !== el.dataset.key || !el.classList.contains("is-sel");
-    for (const it of menuItems) { it.classList.toggle("is-sel", it === el); it.classList.toggle("is-hot", it === el); }
-    lastItem = el.dataset.key;
-    help.textContent = el.getAttribute("aria-label");
-    placeCursor(el);
-    if (changed) { kick(el, "is-bump"); if (view === "menu") pose(); if (!quiet) {} }
-    if (focus && document.activeElement !== el) el.focus({ preventScroll: true });
+
+  function navigateToUrl(url) {
+    menus.lockNavigation();
+    if (motionOK()) wipe(ts, () => location.assign(url));
+    else location.assign(url);
+  }
+
+  function activateMainMenuItem(el) {
+    if (!el || menus.gate.isNavigationLocked()) return;
+    sound("confirm");
+    flash();
+    kick(el, "is-press");
+    if (el.href) {
+      navigateToUrl(el.href);
+      return;
+    }
+    const key = el.dataset.key;
+    if (key === "join" && window.ShieldBridge) {
+      if (window.ShieldBridge.isOnline()) {
+        menus.lockNavigation();
+        window.ShieldBridge.openOnline("#join");
+      } else {
+        offlineTarget = "join";
+        show("offline");
+      }
+      return;
+    }
+    show(key);
+  }
+
+  function activateFamilyItem(el) {
+    if (!el || menus.gate.isNavigationLocked()) return;
+    if (el.hasAttribute("data-back")) { sound("back"); show("menu", { from: "family" }); return; }
+    if (el.dataset.fmode) {
+      familyMode = el.dataset.fmode;
+      userPickedMode = true;
+      sound("confirm");
+      syncFamilyMode();
+      menus.refresh({ animate: false, focus: true });
+      return;
+    }
+    if (el.dataset.family) {
+      const id = el.dataset.family;
+      sound("confirm");
+      kick(el, "is-lock");
+      flash();
+      if (familyMode === "gamepads") {
+        navigateToUrl("/tournament?family=" + encodeURIComponent(id) + "&input=gamepads");
+        return;
+      }
+      if (window.ShieldBridge) {
+        if (window.ShieldBridge.isOnline()) {
+          menus.lockNavigation();
+          window.ShieldBridge.openOnline("#family-phones-" + id);
+        } else {
+          offlineTarget = "family-phones";
+          offlineFamily = id;
+          show("offline");
+        }
+        return;
+      }
+      menus.lockNavigation();
+      startHost(id, { tournament: true });
+    }
+  }
+
+  function activateStandingsItem(el) {
+    if (!el || menus.gate.isNavigationLocked()) return;
+    if (el.hasAttribute("data-back")) { clearResetConfirm(); sound("back"); show("menu", { from: "standings" }); return; }
+    if (el.dataset.stFilter) {
+      if (standingsFilter !== el.dataset.stFilter) {
+        standingsFilter = el.dataset.stFilter;
+        sound("focus");
+        renderStandings();
+        menus.refresh({ animate: false, focus: true });
+      }
+      return;
+    }
+    if (el.hasAttribute("data-st-reset")) {
+      const cancel = $("[data-st-cancel]");
+      if (!resetConfirming) {
+        resetConfirming = true;
+        el.textContent = "CONFIRM RESET?";
+        el.classList.add("is-active");
+        if (cancel) cancel.hidden = false;
+        sound("focus");
+        menus.refresh({ animate: true, focus: true });
+        return;
+      }
+      resetWinTracker();
+      sound("confirm");
+      flash();
+      renderStandings();
+      menus.refresh({ animate: false, focus: true });
+      return;
+    }
+    if (el.hasAttribute("data-st-cancel")) {
+      clearResetConfirm();
+      sound("back");
+      menus.refresh({ animate: false, focus: true });
+    }
+  }
+
+  function activateOfflineItem(el) {
+    if (!el || menus.gate.isNavigationLocked()) return;
+    if (el.hasAttribute("data-back")) { sound("back"); show("menu", { from: "offline" }); return; }
+    if (el.hasAttribute("data-off-gamepads")) {
+      familyMode = "gamepads";
+      userPickedMode = true;
+      sound("confirm");
+      flash();
+      navigateToUrl("/tournament?family=" + encodeURIComponent(offlineFamily || FAMILY_IDS[0]) + "&input=gamepads");
+      return;
+    }
+    if (el.hasAttribute("data-off-retry")) {
+      sound("confirm");
+      if (window.ShieldBridge && window.ShieldBridge.isOnline()) {
+        const target = offlineTarget === "join" ? "#join" : "#family-phones-" + (offlineFamily || FAMILY_IDS[0]);
+        menus.lockNavigation();
+        window.ShieldBridge.openOnline(target);
+      } else {
+        const st = $(".ts-offstatus");
+        if (st) st.textContent = "STILL OFFLINE — CHECK WI-FI OR PICK GAMEPADS MODE!";
+        kick($(".ts-offbox"), "is-err");
+      }
+      return;
+    }
+    if (el.href) {
+      sound("confirm");
+      flash();
+      navigateToUrl(el.href);
+    }
+  }
+
+  function mountViewMenu(next, { from = null, silent = false } = {}) {
+    if (next === "title") {
+      menus.replace({
+        id: "title",
+        container: $(".ts-title"),
+        rows: [[$(".ts-press")]],
+        initial: $(".ts-press"),
+        onConfirm: () => { sound("confirm"); flash(); show("menu"); },
+        onBack: () => {},
+      }, { lock: !silent, silent });
+      return;
+    }
+    if (next === "menu") {
+      const startEl = menuItems.find((m) => m.dataset.key === (from || lastItem)) || menuItems[0];
+      menus.replace({
+        id: "menu",
+        mode: "vertical",
+        container: $(".ts-menu"),
+        rows: menuItems.map((m) => [m]),
+        initial: startEl,
+        onSelect: (el, _prev, meta) => {
+          lastItem = el.dataset.key;
+          help.textContent = el.getAttribute("aria-label") || "";
+          placeCursor(el);
+          if (view === "menu" && !meta?.silent) pose();
+        },
+        onConfirm: (el) => activateMainMenuItem(el),
+        onBack: () => {},
+      }, { lock: !silent, silent });
+      requestAnimationFrame(() => placeCursor(menus.getSelected()));
+      pose();
+      return;
+    }
+    if (next === "family") {
+      menus.replace({
+        id: "family",
+        container: $(".ts-family"),
+        getRows: () => [
+          [...ts.querySelectorAll(".ts-family [data-back]")],
+          [...ts.querySelectorAll(".ts-family .ts-fmode")],
+          [...ts.querySelectorAll(".ts-family .ts-fam")],
+        ],
+        initial: $("#host-" + FAMILY_IDS[0]),
+        onSelect: (el, prev, meta) => {
+          if (meta?.source !== "init" && el?.dataset?.fmode && prev?.dataset?.fmode && familyMode !== el.dataset.fmode) {
+            familyMode = el.dataset.fmode;
+            userPickedMode = true;
+            syncFamilyMode();
+          }
+        },
+        onConfirm: (el) => activateFamilyItem(el),
+        onBack: () => { sound("back"); show("menu", { from: "family" }); },
+      }, { lock: !silent, silent });
+      return;
+    }
+    if (next === "standings") {
+      menus.replace({
+        id: "standings",
+        container: $(".ts-standings"),
+        getRows: () => [
+          [...ts.querySelectorAll(".ts-standings [data-back]")],
+          [
+            ...ts.querySelectorAll(".ts-standings [data-st-filter]"),
+            ...ts.querySelectorAll(".ts-standings [data-st-reset], .ts-standings [data-st-cancel]"),
+          ],
+        ],
+        initial: $("[data-st-filter=\"" + standingsFilter + "\"]"),
+        onSelect: (el, _prev, meta) => {
+          if (meta?.source !== "init" && el?.dataset?.stFilter && standingsFilter !== el.dataset.stFilter) {
+            standingsFilter = el.dataset.stFilter;
+            renderStandings();
+          }
+        },
+        onConfirm: (el) => activateStandingsItem(el),
+        onBack: () => {
+          if (resetConfirming) { clearResetConfirm(); sound("back"); menus.refresh({ animate: false, focus: true }); return; }
+          sound("back"); show("menu", { from: "standings" });
+        },
+      }, { lock: !silent, silent });
+      return;
+    }
+    if (next === "join") {
+      menus.replace({
+        id: "join",
+        container: $(".ts-join"),
+        allowTextInputArrows: true,
+        rows: [[$("#code")], [$(".ts-go")], [...ts.querySelectorAll(".ts-join [data-back]")]],
+        initial: $("#code"),
+        onConfirm: (el) => {
+          if (el.hasAttribute("data-back")) { sound("back"); show("menu", { from: "join" }); return; }
+          $("#joinForm").requestSubmit?.() ?? $("#joinForm").dispatchEvent(new Event("submit", { cancelable: true }));
+        },
+        onBack: () => { sound("back"); show("menu", { from: "join" }); },
+      }, { lock: !silent, silent });
+      if (!silent) setTimeout(() => $("#code")?.focus({ preventScroll: true }), 60);
+      return;
+    }
+    if (next === "howto") {
+      menus.replace({
+        id: "howto",
+        container: $(".ts-howto"),
+        rows: [[...ts.querySelectorAll(".ts-howto [data-back]")]],
+        onConfirm: () => { sound("back"); show("menu", { from: "howto" }); },
+        onBack: () => { sound("back"); show("menu", { from: "howto" }); },
+      }, { lock: !silent, silent });
+      return;
+    }
+    if (next === "offline") {
+      menus.replace({
+        id: "offline",
+        container: $(".ts-offline"),
+        getRows: () => [
+          [...ts.querySelectorAll(".ts-offline .ts-offbtn")],
+          [...ts.querySelectorAll(".ts-offline [data-back]")],
+        ],
+        initial: $("[data-off-gamepads]"),
+        onConfirm: (el) => activateOfflineItem(el),
+        onBack: () => { sound("back"); show("menu", { from: "offline" }); },
+      }, { lock: !silent, silent });
+    }
   }
 
   // ---------------------------------------------------------------- views
@@ -188,23 +620,25 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     view = next; ts.dataset.view = next; ts.scrollTop = ts.scrollLeft = 0;
     try { if (next !== "title") sessionStorage.setItem(SEEN, "1"); } catch {}
     if (next === "menu") {
-      select(menuItems.find((m) => m.dataset.key === (from || lastItem)) || menuItems[0], { focus: true, quiet: true });
-      requestAnimationFrame(() => placeCursor(menuItems.find((m) => m.classList.contains("is-sel"))));
-      pose();
+      renderLeadersStrip();
     } else if (next === "family") {
-      help.textContent = "Family Battle";
-      $("#host-" + FAMILY_IDS[0]).focus({ preventScroll: true });
+      help.textContent = "Family Battle Tournament";
+      syncFamilyMode({ autoSwitch: true });
+    } else if (next === "standings") {
+      help.textContent = "Family Win Tracker";
+      renderStandings();
     } else if (next === "join") {
       help.textContent = "Enter the room code";
-      if (!silent) setTimeout(() => $("#code").focus({ preventScroll: true }), 60);
     } else if (next === "howto") {
       help.textContent = "How to Play";
-      $(".ts-howto [data-back]").focus({ preventScroll: true });
+    } else if (next === "offline") {
+      help.textContent = "Offline Mode";
+      const st = $(".ts-offstatus"); if (st) st.textContent = "";
     } else {
       help.textContent = "";
-      $(".ts-press").focus({ preventScroll: true });
       slamLogo();
     }
+    mountViewMenu(next, { from, silent });
     for (const p of previews) next === "title" ? p.start() : p.stop();
     if (pv) next === "menu" ? pv.start() : pv.stop();
     if (location.hash !== (next === "title" ? "" : "#" + next)) history.replaceState(null, "", next === "title" || next === "menu" ? location.pathname : "#" + next);
@@ -212,30 +646,18 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   }
   function show(next, opts = {}) {
     if (!VIEWS.includes(next)) next = "menu";
+    if (next !== view) menus.gate.lockForScreenChange();
     if (next === view && !opts.force) return;
     if (opts.instant) return apply(next, opts);
     return wipe(ts, () => apply(next, opts), { color: next === "title" ? "b" : "a" });
   }
   function slamLogo() { kick($(".ts-logo"), "is-slam"); setTimeout(flash, 140); }
 
-  $(".ts-press").addEventListener("click", (e) => { sound("confirm", e); flash(); show("menu"); });
-  for (const it of menuItems) {
-    it.addEventListener("pointerenter", (e) => { if (view === "menu" && e.pointerType === "mouse") { if (!it.classList.contains("is-sel")) sound("focus", e); select(it); } });
-    it.addEventListener("focus", () => select(it, { focus: false }));
-    it.addEventListener("pointerdown", () => kick(it, "is-press"));
-    if (!it.href) it.addEventListener("click", (e) => { sound("confirm", e); flash(); show(it.dataset.key); });
-    else it.addEventListener("click", (e) => {
-      sound("confirm", e);
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || !motionOK()) return;
-      e.preventDefault(); flash(); wipe(ts, () => location.assign(it.href)); // the wipe covers the page change
-    });
-  }
-  for (const b of ts.querySelectorAll("[data-back]")) b.addEventListener("click", () => show("menu", { from: view }));
-  for (const id of FAMILY_IDS) {
-    const b = $("#host-" + id);
-    b.addEventListener("click", (e) => { sound("confirm", e); kick(b, "is-lock"); flash(); startHost(id); });
-    b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") b.focus({ preventScroll: true }); });
-  }
+  // Leaders strip on the main menu is mouse-clickable only (never focusable by keyboard/gamepad).
+  $("[data-open-standings]")?.addEventListener("click", (e) => {
+    if (view !== "menu" || menus.gate.isNavigationLocked()) return;
+    sound("confirm", e); flash(); show("standings");
+  });
 
   // ---------------------------------------------------------------- join code
   const code = $("#code"), slots = [...ts.querySelectorAll(".ts-slot")];
@@ -257,7 +679,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   $("#joinForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const v = code.value.trim().toUpperCase();
-    if (/^[A-Z]{4}$/.test(v)) { flash(); location.href = `/join/${v}`; }
+    if (/^[A-Z]{4}$/.test(v)) { flash(); menus.lockNavigation(); location.href = "/join/" + v; }
     else kick($(".ts-slots"), "is-err");
   });
 
@@ -269,59 +691,83 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     attractTimer = setTimeout(startAttract, ATTRACT_AFTER);
   }
   function startAttract() {
-    if (view !== "title" || stopDemo) return;
-    wipe(ts, () => {
-      stage.classList.add("is-attract");
-      const roster = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()];
-      stopDemo = mountDemo({ parent: stage, roster, loadFighter, onExit: () => {} });
-      ts.querySelector(".ts-press").blur();
-    });
-    attractEnd = setTimeout(() => endAttract(false), ATTRACT_FOR);
+    if (view !== "title" || stopDemo || document.hidden) return;
+    const overlay = stage.querySelector(".ts-attract");
+    stage.classList.add("is-attract");
+    const roster = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()];
+    stopDemo = mountDemo({ parent: overlay, roster, loadFighter, onExit: endAttract });
+    attractEnd = setTimeout(endAttract, ATTRACT_FOR);
   }
-  function endAttract(toMenu) {
+  function endAttract({ toMenu = false } = {}) {
     clearTimeout(attractEnd);
     if (!stopDemo) return;
     const stop = stopDemo; stopDemo = null;
-    wipe(ts, () => {
-      stop(); stage.classList.remove("is-attract");
-      if (toMenu) apply("menu"); else apply("title");
-    }, { color: "b" });
+    stop(); stage.classList.remove("is-attract");
+    if (toMenu) { flash(); show("menu"); } else armAttract();
   }
-  const anyInput = (e) => {
-    if (stopDemo) { e.preventDefault?.(); e.stopPropagation?.(); sound("confirm", e); endAttract(true); return true; }
-    if (view === "title") armAttract();
-    return false;
-  };
-  stage.addEventListener("pointerdown", anyInput, true);
+  for (const ev of ["pointerdown", "keydown"]) stage.querySelector(".ts-attract").addEventListener(ev, () => endAttract({ toMenu: true }));
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(attractTimer); else armAttract(); });
 
-  // ---------------------------------------------------------------- keys
+  function scrollStandingsList(dir) {
+    if (view !== "standings") return false;
+    const list = $("[data-st-list]");
+    const sel = menus.getSelected();
+    if (!list || sel?.hasAttribute("data-back")) return false;
+    if (dir === "down") {
+      list.scrollBy({ top: 120, behavior: motionOK() ? "smooth" : "auto" });
+      return true;
+    }
+    if (dir === "up" && list.scrollTop > 0) {
+      list.scrollBy({ top: -120, behavior: motionOK() ? "smooth" : "auto" });
+      return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- single keyboard + gamepad router
   addEventListener("keydown", (e) => {
-    if (!ts.isConnected || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (anyInput(e)) return;
-    const typing = e.target === code;
-    if (view === "title" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); sound("confirm", e); flash(); show("menu"); return; }
-    if (e.key === "Escape" || (e.key === "Backspace" && !typing)) {
-      if (view === "menu") show("title"); else if (view !== "title") show("menu", { from: view });
-      e.preventDefault(); return;
+    if (stopDemo) { e.preventDefault(); endAttract({ toMenu: true }); return; }
+    if (view === "standings" && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      if (padEchoHeld(e.key)) { e.preventDefault(); return; }
+      if (scrollStandingsList(e.key === "ArrowDown" ? "down" : "up")) { e.preventDefault(); return; }
     }
-    if (view === "menu" && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      e.preventDefault();
-      const i = menuItems.findIndex((m) => m.classList.contains("is-sel"));
-      const next = menuItems[(i + (e.key === "ArrowDown" ? 1 : -1) + menuItems.length) % menuItems.length];
-      sound("focus", e); select(next);
-    } else if (view === "family" && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
-      e.preventDefault();
-      const fams = [...ts.querySelectorAll(".ts-fam")];
-      const i = Math.max(0, fams.indexOf(document.activeElement));
-      fams[(i + 1) % fams.length].focus({ preventScroll: true }); sound("focus", e);
-    }
+    menus.handleKeyDown(e);
   });
+  addEventListener("keyup", (e) => menus.handleKeyUp(e));
+
+  const pads = new PadTracker();
+  const padLoop = (now) => {
+    if (!ts.isConnected) return;
+    let list = [];
+    try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch { list = []; }
+    const connectedCount = list.filter((g) => g && g.connected !== false).length;
+    if (view === "family" && connectedCount !== lastDetectedPads) {
+      syncFamilyMode({ autoSwitch: true });
+    }
+    for (const e of pads.poll(list, now / 1000)) {
+      if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
+      if (stopDemo && (e.type === "down" || e.type === "nav")) { endAttract({ toMenu: true }); continue; }
+      if (view === "standings" && e.type === "nav" && (e.dir === "down" || e.dir === "up") && scrollStandingsList(e.dir)) {
+        continue;
+      }
+      menus.handlePadEvent(e);
+    }
+    requestAnimationFrame(padLoop);
+  };
+  requestAnimationFrame(padLoop);
   ts.addEventListener("scroll", () => { ts.scrollTop = ts.scrollLeft = 0; });
   addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) show(h, { instant: !motionOK() }); });
-  addEventListener("resize", () => placeCursor(menuItems.find((m) => m.classList.contains("is-sel"))));
+  addEventListener("resize", () => placeCursor(menus.getSelected()));
 
-  let start = (location.hash || "").slice(1);
+  // Handle Shield online handoff hashes like #family-phones-stasyuk
+  const rawHash = (location.hash || "").slice(1);
+  const handoffMatch = rawHash.match(/^family-phones-(stasyuk|kibitskiy)$/);
+  if (handoffMatch) {
+    startHost(handoffMatch[1], { tournament: true });
+    return;
+  }
+
+  let start = rawHash;
   let seen = false; try { seen = sessionStorage.getItem(SEEN) === "1"; } catch {}
   if (!VIEWS.includes(start)) start = seen ? "menu" : "title";
   if (start !== "title") ts.classList.add("is-skip");

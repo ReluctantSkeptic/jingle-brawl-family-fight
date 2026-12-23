@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 :is(#char-grid,.pick-grid) .char-tile .tile-portrait {
-  object-fit: contain; object-position: center bottom; image-rendering: auto;
+  object-fit: contain; object-position: center bottom; image-rendering: pixelated;
   transform-origin: 50% 88%;
 }
 :is(#char-grid,.pick-grid) .char-tile.soon .tile-portrait { padding: 0; }
@@ -32,4 +32,26 @@
 @media (prefers-reduced-motion: reduce) {
   :is(#char-grid,.pick-grid) .char-tile .tile-art::before,
   :is(#char-grid,.pick-grid) .char-tile:is(.sel,.is-picked) .tile-portrait { animation: none; }
+}
+
+/* Normalised 3:4 shoulders-up portraits (480x640): give the art box the same
+   3:4 shape on the TV grid and the phone grid so nothing is letterboxed or
+   cut at the shoulders. Tile rows grow to fit; the label row is unchanged. */
+.host #lobby.retro-select .char-grid .char-tile { height: auto; }
+.host #lobby.retro-select .char-grid .tile-art,
+.retro-picker .pick .tile-art { height: auto; aspect-ratio: 3 / 4; }
+.retro-picker .char-tile.pick { aspect-ratio: auto; }
+
+/* Pixel-art portraits & sprites stay razor-sharp with nearest-neighbour scaling across every menu and HUD. */
+:is(#char-grid,.pick-grid) .char-tile .tile-portrait,
+.feat-face, .vs-face, .sel-tile img, .ts-fam img, .hud-face {
+  image-rendering: pixelated !important;
+}
+.feat-spr-slot canvas.feat-duel,
+.sel-big, .vs-l canvas, .vs-r canvas, .ts-pv-spr, .ts-fighter, .arc-tspr-l, .arc-tspr-r,
+.cont-spr, .res-hero canvas {
+  image-rendering: pixelated !important;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
 }

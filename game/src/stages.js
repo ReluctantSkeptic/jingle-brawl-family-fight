@@ -3,6 +3,9 @@
 export const STAGES = [
   { id: "village", label: "Winter Village", url: "/img/stage.webp" },
   { id: "holiday-house", label: "Holiday House", native: true, url: "/img/stages/holiday-house.hpx" },
+  // Fireside Den: the family's living room as a chunky pixel stage. The url is the still composite (lobby preview and
+  // first-frame fallback); the game draws the live parallax layers from /img/stages/fireside-v2.webp (src/firesideStage.js).
+  { id: "fireside", label: "Fireside Den", url: "/img/stages/fireside-v2-still.webp", pixel: true, indoor: true },
 ];
 // The Holiday House is the default arena; the village stays the decode fallback (STAGES[0]).
 export const DEFAULT_STAGE = STAGES.findIndex(s => s.id === "holiday-house");
