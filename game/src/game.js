@@ -170,7 +170,7 @@ export class Game {
       this.fighters.push({
         pid: p.pid, name: p.name, char: p.char, team: t, dummy: !!p.dummy,
         x, y: GROUND, vx: 0, vy: 0, face: t === 0 ? 1 : -1, hp: p.dummy ? 120 : 100, maxHp: p.dummy ? 120 : 100,
-        meter: 30, actT: 0, input: { l: false, r: false }, atk: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitStopDir: 0, hitFlash: 0, spFlashT: 0, hitT: 9, recoilT: 0, recoilDur: 0.18, recoilDir: 1, recoilAmp: 1, spRecoilT: 0, spRecoilDur: 0.16, spRecoilDir: 1, koSpin: null, winHopT: 0, winHopDur: 0.42, trail: Array.from({ length: 4 }, () => ({ active: false, x: 0, y: 0, face: 1, row: "sp", idx: 0, age: 0 })), trailHead: 0, trailAcc: 0, dmgDealt: 0, kos: 0, spPoseT: 0,
+        meter: 30, actT: 0, input: { l: false, r: false }, atk: null, lastPunchAnim: null, chainN: 0, chainBuffer: null, chainQueue: null, combo: null, bestCombo: 0, stun: 0, ko: false, koT: 0, inv: 0, mode: null, anim: "idle", animT: Math.random(), hitStopUntil: 0, hitStopDir: 0, hitFlash: 0, spFlashT: 0, hitT: 9, recoilT: 0, recoilDur: 0.18, recoilDir: 1, recoilAmp: 1, spRecoilT: 0, spRecoilDur: 0.16, spRecoilDir: 1, koSpin: null, winHopT: 0, winHopDur: 0.42, trail: Array.from({ length: 4 }, () => ({ active: false, x: 0, y: 0, face: 1, row: "sp", idx: 0, age: 0 })), trailHead: 0, trailAcc: 0, dmgDealt: 0, kos: 0, spPoseT: 0,
       });
     }));
     this.finishReason = null;
@@ -287,7 +287,12 @@ export class Game {
     f.spPoseT = 0;
     // If a missing/slow sheet arrives during this move, switch only after recovery:
     // the visible startup, strike envelope and recovery must use one set of art.
-    f.atk = { move, m, t: 0, hit: new Set(), ...this.captureArt(f) };
+    let animMove = move;
+    if (move === "lp" || move === "hp") {
+      animMove = f.lastPunchAnim ? (f.lastPunchAnim === "lp" ? "hp" : "lp") : move;
+      f.lastPunchAnim = animMove;
+    }
+    f.atk = { move, animMove, m, t: 0, hit: new Set(), ...this.captureArt(f) };
     f.chainN = chained ? f.chainN + 1 : 1; f.chainBuffer = null; f.chainQueue = null;
     this.sfx.whoosh();
   }
@@ -2019,7 +2024,7 @@ export class Game {
       return ["sp", Math.min(n - 1, spStart + Math.floor(elapsed * (n - spStart)))];
     }
     if (f.atk) {
-      const a = f.atk, name = rows[a.move] ? a.move : ROW_FALLBACK[a.move] || a.move, r = rows[name];
+      const a = f.atk, req = a.animMove || a.move, name = rows[req] ? req : ROW_FALLBACK[req] || req, r = rows[name];
       if (r) return [name, attackFrame(r.frames.length, at.meta.strike[name], a.m, a.t, r.ms)];
     }
     if (f.y < GROUND - 2) return ["jump", jumpCel(f)];
