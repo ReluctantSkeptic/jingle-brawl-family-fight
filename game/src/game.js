@@ -144,6 +144,15 @@ const CRASH_VY = 650;      // landing faster than this kicks up a pixel dust puf
 export class Game {
   constructor(canvas, images, hooks = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.img = images; this.hooks = hooks;
+    this.renderScale = 1;
+    if (canvas && canvas.width === W && canvas.height === H) {
+      const s = hooks.renderScale ?? 0.5;
+      if (s > 0 && s < 1) {
+        this.renderScale = s;
+        canvas.width = Math.round(W * s);
+        canvas.height = Math.round(H * s);
+      }
+    }
     this.sfx = hooks.demo ? quietSfx : liveSfx;
     this.fighters = []; this.ents = []; this.parts = []; this.pops = []; this.spRecs = []; this.spCtx = null;
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
@@ -2023,6 +2032,7 @@ export class Game {
   render() {
     const tRender0 = typeof performance !== "undefined" ? performance.now() : 0;
     const c = this.ctx;
+    if (this.renderScale !== 1 && c.setTransform) c.setTransform(this.renderScale, 0, 0, this.renderScale, 0, 0);
     c.save();
     if (this.shake > 0) {
       if (this.shakeDir) {
@@ -2074,7 +2084,8 @@ export class Game {
     this.casts.forEach((c, i) => this.drawFlash(c, i));
     this.drawHud();
     this.drawCombos();
-    if (tRender0) this.lighting.recordFrameMs(performance.now() - tRender0);
+    if (this.renderScale !== 1 && c.setTransform) c.setTransform(1, 0, 0, 1, 0, 0);
+    if (tRender0) this.lighting.recordFrame(tRender0, performance.now() - tRender0);
     if (this.phase === "intro") {
       if (ROUND_INTRO - this.introT < .8) this.drawVersus();
       else this.drawBanner("ROUND " + this.round, Math.max(0, ROUND_INTRO - this.introT - .8), "GET READY");
@@ -2347,7 +2358,7 @@ export class Game {
       c.translate(0, -((f.rollHop || 0) * Math.abs(Math.sin(k * hops * Math.PI)))); c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat / FGDF-52 rolling specials: they spin and hop, and land upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
-    if (!f.ko) this.lighting.drawFighterLighting(c, (o) => drawFightFrame(o, at, row, idx, f.face), this.stageId, f.x, f.y, this.time - this.stageClockStart, still);
+    if (!f.ko) this.lighting.drawFighterLighting(c, (o) => drawFightFrame(o, at, row, idx, f.face), this.stageId, f.x, f.y, this.time - this.stageClockStart, still, `${f.pid || f.char}|${row}|${idx}|${f.face}`);
     if (f.spikeT > 0 && !f.ko) this.drawSpikes(c, f, bodyExtent(at).h);
     if (f.guard && !f.ko) this.drawGuard(c, f, bodyExtent(at).h);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
@@ -2368,51 +2379,66 @@ export class Game {
     return f.x > w.face - 6 && f.y <= top + 2 ? top : GROUND;
   }
 
-  // Stepped 16-bit pixel-grid contact shadow (snapped to 4px art grid, dithered outer rim, solid stance core)
+  // Stepped 16-bit pixel-grid contact shadow (pre-rendered sprite cached by quantized size -> 1 drawImage/fighter)
   drawPixelShadow(c, x, y, rx, ry, airK = 1) {
     const P = 4;
     const cx = Math.round(x / P) * P, cy = Math.round(y / P) * P;
     const gx = Math.max(4, Math.round(rx / P)), gy = Math.max(2, Math.round(ry / P));
     const dark = this.stageId === "village" ? 0.44 : this.stageId === "holiday-house" ? 0.44 : 0.42;
-    const rim = dark * 0.52;
-    c.save();
-    for (let dy = -gy; dy <= gy; dy++) {
-      const ny = dy / Math.max(1, gy);
-      const span = Math.floor(gx * Math.sqrt(Math.max(0, 1 - ny * ny)));
-      if (span <= 0) continue;
-      const inner = Math.max(0, span - 1);
-      if (inner > 0 && Math.abs(dy) < gy) {
-        c.fillStyle = `rgba(12,8,28,${(dark * airK).toFixed(3)})`;
-        c.fillRect(cx - inner * P, cy + dy * P, inner * 2 * P, P);
+    this._shadowSprites ||= new Map();
+    const key = `${gx}|${gy}`;
+    let sp = this._shadowSprites.get(key);
+    if (!sp && (typeof OffscreenCanvas !== "undefined" || typeof document !== "undefined")) {
+      const sw = gx * 2 + 2, sh = gy * 2 + 2, scx = gx + 1, scy = gy + 1;
+      sp = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(sw, sh) : Object.assign(document.createElement("canvas"), { width: sw, height: sh });
+      const o = sp.getContext("2d");
+      for (let dy = -gy; dy <= gy; dy++) {
+        const ny = dy / Math.max(1, gy);
+        const span = Math.floor(gx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+        if (span <= 0) continue;
+        const inner = Math.max(0, span - 1);
+        if (inner > 0 && Math.abs(dy) < gy) {
+          o.fillStyle = "rgba(12,8,28,1)";
+          o.fillRect(scx - inner, scy + dy, inner * 2, 1);
+        }
+        o.fillStyle = "rgba(12,8,28,0.52)";
+        if (Math.abs(dy) === gy) {
+          for (let dx = -span; dx < span; dx++) if (((dx + dy) & 1) === 0) o.fillRect(scx + dx, scy + dy, 1, 1);
+        } else {
+          o.fillRect(scx - span, scy + dy, 1, 1);
+          o.fillRect(scx + (span - 1), scy + dy, 1, 1);
+        }
       }
-      c.fillStyle = `rgba(12,8,28,${(rim * airK).toFixed(3)})`;
-      if (Math.abs(dy) === gy) {
-        for (let dx = -span; dx < span; dx++) if (((dx + dy) & 1) === 0) c.fillRect(cx + dx * P, cy + dy * P, P, P);
-      } else {
-        c.fillRect(cx - span * P, cy + dy * P, P, P);
-        c.fillRect(cx + (span - 1) * P, cy + dy * P, P, P);
-      }
+      if (this._shadowSprites.size > 24) this._shadowSprites.clear();
+      this._shadowSprites.set(key, sp);
     }
-    c.restore();
+    if (sp) {
+      c.save();
+      c.globalAlpha = dark * airK;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(sp, cx - (gx + 1) * P, cy - (gy + 1) * P, sp.width * P, sp.height * P);
+      c.restore();
+    }
   }
 
   // Crisp silhouette-masked white/cream 16-bit hit-flash (source-atop on offscreen buffer; zero oval bleed onto stage)
   drawHitFlash(c, f, at, row, idx) {
     if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return;
-    const S = 512, cv = this.flashCv ||= (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S) : Object.assign(document.createElement("canvas"), { width: S, height: S }));
+    const S = 256, SCALE = 0.5, cv = this.flashCv ||= (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S) : Object.assign(document.createElement("canvas"), { width: S, height: S }));
     const o = cv.getContext("2d");
     o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.globalAlpha = 1; o.clearRect(0, 0, S, S);
     o.imageSmoothingEnabled = false;
-    o.translate(S / 2, S - 24);
+    o.scale(SCALE, SCALE);
+    o.translate(S, S * 2 - 24);
     drawFightFrame(o, at, row, idx, f.face);
     const isSp = f.spFlashT > 0;
     const a = isSp ? clamp(f.spFlashT * 14, 0.25, 0.85) : clamp(f.hitFlash * 5.5, 0.2, 0.78);
     o.globalCompositeOperation = "source-atop";
     o.fillStyle = isSp ? "#fff6c4" : "#ffffff";
-    o.fillRect(-S / 2, -(S - 24), S, S);
+    o.fillRect(-S, -(S * 2 - 24), S * 2, S * 2);
     o.globalCompositeOperation = "source-over"; o.setTransform(1, 0, 0, 1, 0, 0);
     c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = false;
-    c.drawImage(cv, -S / 2, -(S - 24));
+    c.drawImage(cv, -S, -(S * 2 - 24), S * 2, S * 2);
     c.restore();
   }
 

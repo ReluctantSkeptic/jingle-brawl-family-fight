@@ -40,9 +40,10 @@ export function mountDemo({parent, roster, loadFighter, onExit, background=false
   parent.append(view);
   if(!background) exit.focus();
   const art={sprites:{},faces:{},stage:null};
-  const game=new DemoGame(canvas,art,{demo:true,onCombo:(pid,n)=>{const side=game.fighters.findIndex(f=>f.pid===pid);if(side>=0)hud.combo(side,n);}});
+  const game=new DemoGame(canvas,art,{demo:true,renderScale:background?0.25:0.5,onCombo:(pid,n)=>{const side=game.fighters.findIndex(f=>f.pid===pid);if(side>=0)hud.combo(side,n);}});
+  if(background) game.lighting.quality="low";
   game.reduceStageMotion=motion;
-  let stopped=false, raf, previous, lag=0, sceneClock=0, endAt=0, stagePrev=STAGES.find((_,i)=>i!==DEFAULT_STAGE), lastPair="", tieSide=0;
+  let stopped=false, raf, previous, lastDraw=0, lag=0, sceneClock=0, endAt=0, stagePrev=STAGES.find((_,i)=>i!==DEFAULT_STAGE), lastPair="", tieSide=0;
   let loadTimeout=0, wake=null;
   let bots=[];
   const village=new Image();village.src=STAGES[0].url;
@@ -164,8 +165,11 @@ export function mountDemo({parent, roster, loadFighter, onExit, background=false
     if(previous!==undefined)lag+=Math.min(.12,(now-previous)/1000);
     previous=now;
     while(lag>=STEP){frame();lag-=STEP;}
-    game.render();
-    hud.draw(game,STEP);
+    if(!background || !lastDraw || now - lastDraw >= 32) {
+      lastDraw = now;
+      game.render();
+      hud.draw(game,STEP);
+    }
     if(endAt&&sceneClock>=endAt){delete view.dataset.winner;next();}
     else raf=requestAnimationFrame(paint);
   }

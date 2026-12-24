@@ -14,7 +14,7 @@ export const STAGES = [
 // The Holiday House is the default arena; the village stays the decode fallback (STAGES[0]).
 export const DEFAULT_STAGE = STAGES.findIndex(s => s.id === "holiday-house");
 export const HOUSE_W = 1376, HOUSE_H = 768;
-const HZ=16, PERIOD=24, TAU=Math.PI*2, LIMIT=7;
+const HZ=6, PERIOD=24, TAU=Math.PI*2, LIMIT=7;
 const mod=(x,n)=>((x%n)+n)%n;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u);};
@@ -214,8 +214,9 @@ export class HouseBackdrop {
       const p=this.ctx;
       p.drawImage(this.back,0,0);
       if(pose.tick!==0) lights(p,this.lightRig,pose.t,pose.lightGain);
+      const lowQ = game?.lighting?.resolveQuality?.() === "low";
       for(const part of this.parts) {
-        if(pose.tick===0) p.drawImage(part.sprite,part.x,part.y);
+        if(pose.tick===0 || lowQ) p.drawImage(part.sprite,part.x,part.y);
         else {
           if(part.arm) poseArm(part,pose.t,pose.gain);
           else poseTree(part,pose.t,pose.gain);

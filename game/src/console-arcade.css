@@ -1083,7 +1083,9 @@
   transform-origin: 0 0;
   transform: translate(-10%, -22.4%);
   display: block;
-  filter: blur(3px) brightness(0.86) saturate(1.18);
+  /* 480x270 demo canvas scaled smoothly gives soft defocused backdrop without expensive GPU/CPU Gaussian blur */
+  image-rendering: auto;
+  opacity: 0.88;
 }
 /* Console-style scrim: darker behind the menu list on the left, lighter over the
    fighters on the right, plus a soft vignette so the menu text stays punchy. */

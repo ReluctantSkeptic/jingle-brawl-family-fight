@@ -1,6 +1,8 @@
 // Pro-grade 2D pixel-art lighting, selective emissive bloom, floor light bounce,
 // color-tinted arcade afterimages, and adaptive 60fps performance governor.
 // Zero blur on sprites or HUD text; all fighter lighting is silhouette-masked (source-atop / destination-out).
+// Optimized for Android TV WebView (NVIDIA Shield): cached rim masks, pre-rendered glow/pool sprites,
+// 0.5x offscreen composite buffers, and rAF-aware adaptive governor.
 
 const TAU = Math.PI * 2;
 const PX = 4; // 16-bit art pixel grid at 1920x1080
@@ -53,66 +55,116 @@ export const STAGE_RIGS = {
 // Stage emissive points for selective bloom (normalized 0..1)
 const STAGE_EMISSIVES = {
   fireside: [
-    { x: 0.785, y: 0.690, r: 22, col: "rgba(255,155,55,0.68)", flicker: 1 },
-    { x: 0.785, y: 0.735, r: 16, col: "rgba(255,220,115,0.62)", flicker: 1 },
-    { x: 0.095, y: 0.44, r: 9, col: "rgba(255,215,95,0.38)", flicker: 0.4 },
-    { x: 0.115, y: 0.56, r: 9, col: "rgba(255,105,115,0.34)", flicker: 0.4 },
-    { x: 0.085, y: 0.65, r: 9, col: "rgba(115,235,165,0.34)", flicker: 0.4 },
-    { x: 0.155, y: 0.31, r: 11, col: "rgba(145,195,255,0.28)", flicker: 0 },
+    { x: 0.785, y: 0.690, r: 22, rgb: "255,155,55", a: 0.68, flicker: 1 },
+    { x: 0.785, y: 0.735, r: 16, rgb: "255,220,115", a: 0.62, flicker: 1 },
+    { x: 0.095, y: 0.44, r: 9, rgb: "255,215,95", a: 0.38, flicker: 0.4 },
+    { x: 0.115, y: 0.56, r: 9, rgb: "255,105,115", a: 0.34, flicker: 0.4 },
+    { x: 0.085, y: 0.65, r: 9, rgb: "115,235,165", a: 0.34, flicker: 0.4 },
+    { x: 0.155, y: 0.31, r: 11, rgb: "145,195,255", a: 0.28, flicker: 0 },
   ],
   village: [
     // Winter Backyard warm cedar sauna LED strip & interior glass window emissives
-    { x: 0.140, y: 0.540, r: 14, col: "rgba(255,186,88,0.52)", flicker: 0.10 },
-    { x: 0.212, y: 0.585, r: 16, col: "rgba(255,175,78,0.48)", flicker: 0.12 },
-    { x: 0.165, y: 0.610, r: 12, col: "rgba(255,196,105,0.40)", flicker: 0.08 },
+    { x: 0.140, y: 0.540, r: 14, rgb: "255,186,88", a: 0.52, flicker: 0.10 },
+    { x: 0.212, y: 0.585, r: 16, rgb: "255,175,78", a: 0.48, flicker: 0.12 },
+    { x: 0.165, y: 0.610, r: 12, rgb: "255,196,105", a: 0.40, flicker: 0.08 },
   ],
   "holiday-house": [
-    { x: 0.22, y: 0.46, r: 9, col: "rgba(255,210,110,0.34)", flicker: 0.25 },
-    { x: 0.34, y: 0.43, r: 9, col: "rgba(255,115,120,0.32)", flicker: 0.25 },
-    { x: 0.46, y: 0.41, r: 9, col: "rgba(120,235,165,0.32)", flicker: 0.25 },
-    { x: 0.54, y: 0.41, r: 9, col: "rgba(255,220,120,0.36)", flicker: 0.25 },
-    { x: 0.66, y: 0.43, r: 9, col: "rgba(120,205,255,0.32)", flicker: 0.25 },
-    { x: 0.78, y: 0.46, r: 9, col: "rgba(255,210,110,0.34)", flicker: 0.25 },
-    { x: 0.50, y: 0.52, r: 13, col: "rgba(255,205,118,0.40)", flicker: 0.15 },
+    { x: 0.22, y: 0.46, r: 9, rgb: "255,210,110", a: 0.34, flicker: 0.25 },
+    { x: 0.34, y: 0.43, r: 9, rgb: "255,115,120", a: 0.32, flicker: 0.25 },
+    { x: 0.46, y: 0.41, r: 9, rgb: "120,235,165", a: 0.32, flicker: 0.25 },
+    { x: 0.54, y: 0.41, r: 9, rgb: "255,220,120", a: 0.36, flicker: 0.25 },
+    { x: 0.66, y: 0.43, r: 9, rgb: "120,205,255", a: 0.32, flicker: 0.25 },
+    { x: 0.78, y: 0.46, r: 9, rgb: "255,210,110", a: 0.34, flicker: 0.25 },
+    { x: 0.50, y: 0.52, r: 13, rgb: "255,205,118", a: 0.40, flicker: 0.15 },
   ],
 };
 
-function drawSteppedPool(c, x, y, rx, ry, rgb, alpha) {
-  if (alpha <= 0.008) return;
-  const P = 8; // 8px vertical step on wide floor pools (half the fillRects, same crisp pixel-grid aesthetic)
-  const cx = Math.round(x / PX) * PX, cy = Math.round(y / P) * P;
+// Pre-rendered stepped 16-bit pixel ellipse sprite cache (1 drawImage vs ~45 fillRects per pool)
+const _poolSprites = new Map();
+function getPoolSprite(rgb) {
+  const key = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+  if (_poolSprites.has(key)) return _poolSprites.get(key);
+  const gx = 32, gy = 6;
+  const cv = makeCanvas(gx * 2 + 2, gy * 2 + 2);
+  if (!cv) return null;
+  const o = cv.getContext("2d");
+  const cx = gx + 1, cy = gy + 1;
   const rings = [
-    { f: 1.0, a: alpha * 0.30 },
-    { f: 0.68, a: alpha * 0.55 },
-    { f: 0.36, a: alpha * 0.90 },
+    { f: 1.0, a: 0.30 },
+    { f: 0.68, a: 0.55 },
+    { f: 0.36, a: 0.90 },
   ];
   for (const r of rings) {
-    const gx = Math.max(2, Math.round((rx * r.f) / PX));
-    const gy = Math.max(1, Math.round((ry * r.f) / P));
-    c.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${r.a.toFixed(3)})`;
-    for (let dy = -gy; dy <= gy; dy++) {
-      const ny = dy / Math.max(1, gy);
-      const span = Math.floor(gx * Math.sqrt(Math.max(0, 1 - ny * ny)));
-      if (span > 0) c.fillRect(cx - span * PX, cy + dy * P, span * 2 * PX, P);
+    const rx = Math.max(2, Math.round(gx * r.f));
+    const ry = Math.max(1, Math.round(gy * r.f));
+    o.fillStyle = `rgba(${key},${r.a})`;
+    for (let dy = -ry; dy <= ry; dy++) {
+      const ny = dy / Math.max(1, ry);
+      const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span > 0) o.fillRect(cx - span, cy + dy, span * 2, 1);
     }
   }
+  if (_poolSprites.size > 24) _poolSprites.clear();
+  _poolSprites.set(key, cv);
+  return cv;
+}
+
+// Pre-rendered radial glow stamp cache for selective bloom (zero per-frame createRadialGradient)
+const _glowStamps = new Map();
+function getGlowStamp(rgbStr) {
+  if (_glowStamps.has(rgbStr)) return _glowStamps.get(rgbStr);
+  const S = 48, R = S / 2;
+  const cv = makeCanvas(S, S);
+  if (!cv) return null;
+  const o = cv.getContext("2d");
+  const g = o.createRadialGradient(R, R, 0, R, R, R);
+  g.addColorStop(0, `rgba(${rgbStr},1)`);
+  g.addColorStop(0.5, `rgba(${rgbStr},0.42)`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  o.fillStyle = g;
+  o.fillRect(0, 0, S, S);
+  if (_glowStamps.size > 32) _glowStamps.clear();
+  _glowStamps.set(rgbStr, cv);
+  return cv;
+}
+
+function drawSteppedPool(c, x, y, rx, ry, rgb, alpha) {
+  if (alpha <= 0.008) return;
+  const sp = getPoolSprite(rgb);
+  const cx = Math.round(x / PX) * PX, cy = Math.round(y / 8) * 8;
+  const dw = Math.max(16, Math.round((rx * 2) / PX) * PX);
+  const dh = Math.max(16, Math.round((ry * 2) / 8) * 8);
+  if (sp) {
+    c.globalAlpha = clamp(alpha, 0, 1);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sp, cx - (dw >> 1), cy - (dh >> 1), dw, dh);
+    return;
+  }
+  const P = 8;
+  c.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`;
+  c.fillRect(cx - (dw >> 1), cy - (dh >> 1), dw, Math.max(P, dh));
 }
 
 export class LightingEngine {
   constructor() {
     this.rimCv = null;
+    this.rimCache = new Map(); // fighterKey -> { key, cv }
     this.trailCv = null;
     this.emCv = null;
     this.blurCv = null;
     this.flashes = [];
     this.quality = "high"; // "high" | "medium" | "low"
-    this.emaMs = 4;
+    this.emaMs = 6;        // render duration EMA (ms)
+    this.emaRafMs = 16.67; // actual rAF frame interval EMA (ms)
+    this.lastFrameAt = 0;
     this.slowStreak = 0;
+    this.fastStreak = 0;
     this.lastRenderMs = 0;
   }
 
   reset() {
     this.flashes.length = 0;
+    this.lastFrameAt = 0;
   }
 
   resolveQuality() {
@@ -120,27 +172,56 @@ export class LightingEngine {
       if (window.__jbLightingQuality) return window.__jbLightingQuality;
       try {
         const saved = window.localStorage?.getItem("jb_lighting");
-        if (saved === "high" || saved === "medium" || saved === "low") return saved;
+        if (saved === "high" || saved === "medium" || saved === "low" || saved === "off") return saved;
       } catch {}
     }
     return this.quality;
   }
 
-  // Called once per frame with render duration in ms; auto-degrades gently on weak devices
-  recordFrameMs(ms) {
-    this.lastRenderMs = ms;
-    this.emaMs = this.emaMs * 0.92 + ms * 0.08;
+  // Called once per frame with rAF timestamp and render duration (ms).
+  // Degrades quickly when real frame interval or render CPU exceeds 60fps budget; recovers with hysteresis.
+  recordFrame(nowMs, renderMs) {
+    this.lastRenderMs = renderMs;
+    this.emaMs = this.emaMs * 0.85 + renderMs * 0.15;
+    if (nowMs > 0) {
+      if (this.lastFrameAt > 0) {
+        const dt = nowMs - this.lastFrameAt;
+        // Ignore tab-switch / pause gaps (> 150ms) and zero deltas
+        if (dt > 1 && dt < 150) {
+          this.emaRafMs = this.emaRafMs * 0.85 + dt * 0.15;
+        }
+      }
+      this.lastFrameAt = nowMs;
+    }
     if (typeof window !== "undefined" && window.__jbLightingQuality) return;
-    if (this.emaMs > 14.5) {
+    const isSlow = this.emaRafMs > 22.0 || this.emaMs > 11.0;
+    const isFast = this.emaRafMs < 17.5 && this.emaMs < 6.5;
+    if (isSlow) {
       this.slowStreak++;
-      if (this.slowStreak >= 30) {
+      this.fastStreak = 0;
+      if (this.slowStreak >= 12) {
         this.slowStreak = 0;
         if (this.quality === "high") this.quality = "medium";
         else if (this.quality === "medium") this.quality = "low";
       }
+    } else if (isFast) {
+      this.slowStreak = Math.max(0, this.slowStreak - 1);
+      this.fastStreak++;
+      if (this.fastStreak >= 90) {
+        this.fastStreak = 0;
+        if (this.quality === "low") this.quality = "medium";
+        else if (this.quality === "medium") this.quality = "high";
+      }
     } else {
       this.slowStreak = Math.max(0, this.slowStreak - 1);
+      this.fastStreak = 0;
     }
+  }
+
+  // Backward-compatible entry point
+  recordFrameMs(ms) {
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    this.recordFrame(now, ms);
   }
 
   addFlash(x, y, rgb = [255, 224, 130], radius = 360, dur = 0.22, intensity = 0.9) {
@@ -231,67 +312,98 @@ export class LightingEngine {
     };
   }
 
-  // Pixel-crisp silhouette-masked directional rim light + subtle stage ambient + impact light bounce.
-  // Called inside drawAtlasFighter's transformed local coordinate system (origin at fighter feet).
-  drawFighterLighting(c, drawFrameFn, stageId, fx, fy, time, still = false) {
-    if (this.resolveQuality() !== "high") return;
-    const CW = 320, CH = 340, AX = 160, AY = 316;
-    const cv = this.rimCv ||= makeCanvas(CW, CH);
-    if (!cv) return;
-    const o = cv.getContext("2d");
+  // Pixel-crisp silhouette-masked directional rim light + impact light bounce.
+  // Uses 0.5x offscreen buffer (160x170 -> 4x fewer pixels) and per-fighter pose/light caching.
+  drawFighterLighting(c, drawFrameFn, stageId, fx, fy, time, still = false, cacheTag = null) {
+    const q = this.resolveQuality();
+    if (q !== "high" && q !== "medium") return;
+    const CW = 160, CH = 170, AX = 80, AY = 158, SCALE = 0.5;
     const L = this.sampleFighterLight(stageId, fx, fy, time, still);
-
-    // 1. Directional pixel-crisp rim mask: silhouette minus offset silhouette -> strictly inside sprite edge
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.globalCompositeOperation = "source-over";
-    o.globalAlpha = 1;
-    o.clearRect(0, 0, CW, CH);
-    o.imageSmoothingEnabled = false;
-    o.translate(AX, AY);
-    drawFrameFn(o);
-
     const stepPx = 5;
     const ox = Math.round(-L.lx * stepPx);
     const oy = Math.round(-L.ly * stepPx);
-    o.globalCompositeOperation = "destination-out";
-    o.translate(ox, oy);
-    drawFrameFn(o);
-    o.translate(-ox, -oy);
+    // Quantize RGB to steps of 16 so tiny flicker doesn't bust the rim cache every frame
+    const qr = L.rimRGB[0] & 0xf0, qg = L.rimRGB[1] & 0xf0, qb = L.rimRGB[2] & 0xf0;
+    const poseKey = cacheTag ? `${cacheTag}|${ox},${oy}|${qr},${qg},${qb}` : null;
 
-    o.globalCompositeOperation = "source-atop";
-    o.fillStyle = `rgb(${L.rimRGB[0]},${L.rimRGB[1]},${L.rimRGB[2]})`;
-    o.fillRect(-AX, -AY, CW, CH);
-    o.globalCompositeOperation = "source-over";
-    o.setTransform(1, 0, 0, 1, 0, 0);
+    let cv = null;
+    let cacheHit = false;
+    if (cacheTag) {
+      const slotId = cacheTag.split("|")[0];
+      let slot = this.rimCache.get(slotId);
+      if (!slot) {
+        if (this.rimCache.size >= 6) this.rimCache.clear();
+        const fresh = makeCanvas(CW, CH);
+        if (fresh) { slot = { key: null, cv: fresh }; this.rimCache.set(slotId, slot); }
+      }
+      if (slot) {
+        cv = slot.cv;
+        if (slot.key === poseKey) cacheHit = true;
+        else slot.key = poseKey;
+      }
+    } else {
+      cv = this.rimCv ||= makeCanvas(CW, CH);
+    }
+    if (!cv) return;
+
+    if (!cacheHit) {
+      const o = cv.getContext("2d");
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      o.globalCompositeOperation = "source-over";
+      o.globalAlpha = 1;
+      o.clearRect(0, 0, CW, CH);
+      o.imageSmoothingEnabled = false;
+      o.scale(SCALE, SCALE);
+      o.translate(AX / SCALE, AY / SCALE);
+      drawFrameFn(o);
+
+      o.globalCompositeOperation = "destination-out";
+      o.translate(ox, oy);
+      drawFrameFn(o);
+      o.translate(-ox, -oy);
+
+      o.globalCompositeOperation = "source-atop";
+      o.fillStyle = `rgb(${qr},${qg},${qb})`;
+      o.fillRect(-AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
+      o.globalCompositeOperation = "source-over";
+      o.setTransform(1, 0, 0, 1, 0, 0);
+    }
 
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = L.rimAlpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(cv, -AX, -AY);
+    c.drawImage(cv, -AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
 
-    // 2. Brief silhouette-masked light bounce on heavy hits/specials
-    if (L.bounce) {
-      o.setTransform(1, 0, 0, 1, 0, 0);
-      o.globalCompositeOperation = "source-over";
-      o.clearRect(0, 0, CW, CH);
-      o.translate(AX, AY);
-      drawFrameFn(o);
-      o.globalCompositeOperation = "source-atop";
-      o.fillStyle = `rgb(${L.bounce.rgb[0]},${L.bounce.rgb[1]},${L.bounce.rgb[2]})`;
-      o.fillRect(-AX, -AY, CW, CH);
-      o.globalCompositeOperation = "source-over";
-      o.setTransform(1, 0, 0, 1, 0, 0);
-      c.globalAlpha = L.bounce.alpha;
-      c.drawImage(cv, -AX, -AY);
+    // 2. Brief silhouette-masked light bounce on heavy hits/specials (high quality only)
+    if (L.bounce && q === "high") {
+      const bcv = this.rimCv ||= makeCanvas(CW, CH);
+      if (bcv) {
+        const o = bcv.getContext("2d");
+        o.setTransform(1, 0, 0, 1, 0, 0);
+        o.globalCompositeOperation = "source-over";
+        o.globalAlpha = 1;
+        o.clearRect(0, 0, CW, CH);
+        o.imageSmoothingEnabled = false;
+        o.scale(SCALE, SCALE);
+        o.translate(AX / SCALE, AY / SCALE);
+        drawFrameFn(o);
+        o.globalCompositeOperation = "source-atop";
+        o.fillStyle = `rgb(${L.bounce.rgb[0]},${L.bounce.rgb[1]},${L.bounce.rgb[2]})`;
+        o.fillRect(-AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
+        o.globalCompositeOperation = "source-over";
+        o.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalAlpha = L.bounce.alpha;
+        c.drawImage(bcv, -AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
+      }
     }
     c.restore();
   }
 
-  // Crisp color-tinted arcade afterimage (Marvel vs. Capcom / SF Alpha style, zero blur)
+  // Crisp color-tinted arcade afterimage (0.5x offscreen buffer -> 4x fewer pixels)
   drawTintedAfterimage(c, drawFrameFn, tintColor, alpha) {
     if (alpha <= 0.01 || this.resolveQuality() === "off") return;
-    const CW = 320, CH = 340, AX = 160, AY = 316;
+    const CW = 160, CH = 170, AX = 80, AY = 158, SCALE = 0.5;
     const cv = this.trailCv ||= makeCanvas(CW, CH);
     if (!cv) {
       c.save(); c.globalAlpha = alpha; drawFrameFn(c); c.restore();
@@ -303,55 +415,52 @@ export class LightingEngine {
     o.globalAlpha = 1;
     o.clearRect(0, 0, CW, CH);
     o.imageSmoothingEnabled = false;
-    o.translate(AX, AY);
+    o.scale(SCALE, SCALE);
+    o.translate(AX / SCALE, AY / SCALE);
     drawFrameFn(o);
     o.globalCompositeOperation = "source-atop";
     o.fillStyle = tintColor;
-    o.fillRect(-AX, -AY, CW, CH);
+    o.fillRect(-AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
     o.globalCompositeOperation = "source-over";
     o.setTransform(1, 0, 0, 1, 0, 0);
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = alpha;
     c.imageSmoothingEnabled = false;
-    c.drawImage(cv, -AX, -AY);
+    c.drawImage(cv, -AX / SCALE, -AY / SCALE, CW / SCALE, CH / SCALE);
     c.restore();
   }
 
-  // Selective bloom ONLY on bright emissives (2-pass downscaled 320x180 -> 160x90 -> lighter).
-  // Never blurs sprites or HUD text; ultra-fast on Android TV WebView.
+  // Selective bloom ONLY on bright emissives (high quality only; pre-rendered radial stamps -> zero per-frame gradients).
   drawSelectiveBloom(c, game, W, H, still = false) {
-    const q = this.resolveQuality();
-    if (q === "low" || q === "off") return;
-    const EW = 320, EH = 180, BW = 160, BH = 90;
-    const emCv = this.emCv ||= makeCanvas(EW, EH);
+    if (this.resolveQuality() !== "high") return;
+    const BW = 160, BH = 90;
     const blurCv = this.blurCv ||= makeCanvas(BW, BH);
-    if (!emCv || !blurCv) return;
-    const ec = emCv.getContext("2d");
+    if (!blurCv) return;
     const bc = blurCv.getContext("2d");
-    const sx = EW / W, sy = EH / H;
+    const sx = BW / W, sy = BH / H;
     const t = still ? 0 : (game.time - game.stageClockStart);
 
-    ec.setTransform(1, 0, 0, 1, 0, 0);
-    ec.clearRect(0, 0, EW, EH);
-    ec.globalCompositeOperation = "lighter";
+    bc.setTransform(1, 0, 0, 1, 0, 0);
+    bc.clearRect(0, 0, BW, BH);
+    bc.globalCompositeOperation = "lighter";
+    bc.imageSmoothingEnabled = true;
 
-    const spot = (x, y, r, col) => {
-      const g = ec.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, col);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ec.fillStyle = g;
-      ec.beginPath();
-      ec.arc(x, y, r, 0, TAU);
-      ec.fill();
+    const spot = (x, y, r, rgbStr, alpha) => {
+      if (alpha <= 0.01) return;
+      const sp = getGlowStamp(rgbStr);
+      if (!sp) return;
+      bc.globalAlpha = clamp(alpha, 0, 1);
+      const d = r * 2;
+      bc.drawImage(sp, x - r, y - r, d, d);
     };
 
-    // 1. Stage emissives (lamps, fireplace, fairy lights, tree star)
+    // 1. Stage emissives (lamps, fireplace, fairy lights, sauna)
     const ems = STAGE_EMISSIVES[game.stageId] || STAGE_EMISSIVES["holiday-house"];
     for (let i = 0; i < ems.length; i++) {
       const e = ems[i];
       const pulse = still || !e.flicker ? 1 : 0.85 + 0.15 * Math.sin(t * (3.2 + (i % 4) * 1.1) + i * 1.7);
-      spot(e.x * EW, e.y * EH, e.r * pulse, e.col);
+      spot(e.x * BW, e.y * BH, e.r * 0.55 * pulse, e.rgb, e.a);
     }
 
     // 2. Combat emissives: active hitsparks, fire, and special projectiles
@@ -360,11 +469,9 @@ export class LightingEngine {
       const k = clamp(p.t / Math.max(0.01, p.life), 0, 1);
       if (p.type === "pburst") {
         const a = (1 - k) * (p.big ? 0.85 : 0.60);
-        const col = p.block ? `rgba(125,228,255,${a.toFixed(3)})` : `rgba(255,215,105,${a.toFixed(3)})`;
-        spot(p.x * sx, p.y * sy, (p.big ? 22 : 14) * (0.7 + 0.5 * k), col);
+        spot(p.x * sx, p.y * sy, (p.big ? 12 : 8) * (0.7 + 0.5 * k), p.block ? "125,228,255" : "255,215,105", a);
       } else if (p.type === "flame" || p.type === "fring" || p.type === "slash") {
-        const a = (1 - k) * 0.55;
-        spot(p.x * sx, p.y * sy, 14, `rgba(255,148,52,${a.toFixed(3)})`);
+        spot(p.x * sx, p.y * sy, 8, "255,148,52", (1 - k) * 0.55);
       }
     }
 
@@ -372,22 +479,18 @@ export class LightingEngine {
       const e = game.ents[i];
       if (!e || e.dead) continue;
       if (e.kind === "bolt" || e.kind === "star" || e.kind === "ornament" || e.kind === "fire" || e.kind === "heart" || e.kind === "chordfx" || e.kind === "laser") {
-        spot(e.x * sx, e.y * sy, 16, "rgba(255,225,135,0.48)");
+        spot(e.x * sx, e.y * sy, 9, "255,225,135", 0.48);
       }
     }
 
     for (const fl of this.flashes) {
       const k = 1 - clamp(fl.t / fl.dur, 0, 1);
       const a = k * k * 0.72 * fl.intensity;
-      spot(fl.x * sx, fl.y * sy, fl.radius * sx * 0.45, `rgba(${fl.rgb[0]},${fl.rgb[1]},${fl.rgb[2]},${a.toFixed(3)})`);
+      const rgbStr = `${fl.rgb[0] & 0xf0},${fl.rgb[1] & 0xf0},${fl.rgb[2] & 0xf0}`;
+      spot(fl.x * sx, fl.y * sy, fl.radius * sx * 0.48, rgbStr, a);
     }
 
-    // 3. Soft 2-pass downsample bloom (zero ctx.filter overhead on Shield WebView)
-    bc.setTransform(1, 0, 0, 1, 0, 0);
-    bc.clearRect(0, 0, BW, BH);
-    bc.imageSmoothingEnabled = true;
-    bc.drawImage(emCv, 0, 0, BW, BH);
-
+    bc.globalAlpha = 1;
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = 0.52;

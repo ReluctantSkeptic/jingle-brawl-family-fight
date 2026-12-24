@@ -17,22 +17,39 @@ const SAUNA_PIPES = [
   { x: 0.228, y: 0.365, ph: 2.3 },
 ];
 
-// Crisp 16-bit stepped concentric pixel-grid glow (zero smooth radial gradients)
-function drawPixelGlow(c, x, y, r, rgb, alpha) {
-  const cx = Math.round(x / PX) * PX, cy = Math.round(y / PX) * PX;
+// Pre-rendered crisp 16-bit stepped concentric pixel-grid glow sprite (2 drawImages vs ~280 fillRects/frame)
+let _saunaGlowSprite = null;
+function getSaunaGlowSprite() {
+  if (_saunaGlowSprite) return _saunaGlowSprite;
+  const gr = 23, S = gr * 2 + 2, cx = gr + 1, cy = gr + 1;
+  const cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S)
+    : (typeof document !== "undefined" ? Object.assign(document.createElement("canvas"), { width: S, height: S }) : null);
+  if (!cv) return null;
+  const o = cv.getContext("2d");
   const rings = [
-    { frac: 1.0, a: alpha * 0.26 },
-    { frac: 0.66, a: alpha * 0.46 },
-    { frac: 0.34, a: alpha * 0.82 },
+    { frac: 1.0, a: 0.26 },
+    { frac: 0.66, a: 0.46 },
+    { frac: 0.34, a: 0.82 },
   ];
   for (const ring of rings) {
-    const gr = Math.max(1, Math.round((r * ring.frac) / PX));
-    c.fillStyle = `rgba(${rgb},${ring.a.toFixed(3)})`;
-    for (let dy = -gr; dy <= gr; dy++) {
-      const span = Math.floor(Math.sqrt(Math.max(0, gr * gr - dy * dy)));
-      if (span <= 0) continue;
-      c.fillRect(cx - span * PX, cy + dy * PX, span * 2 * PX, PX);
+    const rr = Math.max(1, Math.round(gr * ring.frac));
+    o.fillStyle = `rgba(255,178,76,${ring.a})`;
+    for (let dy = -rr; dy <= rr; dy++) {
+      const span = Math.floor(Math.sqrt(Math.max(0, rr * rr - dy * dy)));
+      if (span > 0) o.fillRect(cx - span, cy + dy, span * 2, 1);
     }
+  }
+  _saunaGlowSprite = cv;
+  return cv;
+}
+function drawPixelGlow(c, x, y, r, _rgb, alpha) {
+  const sp = getSaunaGlowSprite();
+  const cx = Math.round(x / PX) * PX, cy = Math.round(y / PX) * PX;
+  const d = Math.max(PX * 4, Math.round((r * 2) / PX) * PX);
+  if (sp) {
+    c.globalAlpha = clamp(alpha, 0, 1);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sp, cx - (d >> 1), cy - (d >> 1), d, d);
   }
 }
 
@@ -111,7 +128,10 @@ export class VillageBackdrop {
 
     // 3. Far & mid pixel-square snow behind fighters (4px-snapped)
     c.save();
-    for (const f of this.flakes) {
+    const lowQ = game.lighting?.resolveQuality?.() === "low";
+    for (let i = 0; i < this.flakes.length; i++) {
+      if (lowQ && (i & 1)) continue;
+      const f = this.flakes[i];
       if (f.layer === 2) continue;
       const ny = (f.y + f.v * t) % 1;
       const nx = (((f.x + Math.sin(t * 0.8 + f.sway) * f.amp + ox * (f.layer === 0 ? 0.0002 : 0.0004)) % 1) + 1) % 1;
@@ -125,7 +145,10 @@ export class VillageBackdrop {
     if (still) return;
     const t = game.time - game.stageClockStart;
     c.save();
-    for (const f of this.flakes) {
+    const lowQ = game.lighting?.resolveQuality?.() === "low";
+    for (let i = 0; i < this.flakes.length; i++) {
+      if (lowQ && (i & 1)) continue;
+      const f = this.flakes[i];
       if (f.layer !== 2) continue;
       const ny = (f.y + f.v * t) % 1;
       const nx = (((f.x + Math.sin(t * 1.1 + f.sway) * f.amp + (this.pan || 0) * 0.0014) % 1) + 1) % 1;
