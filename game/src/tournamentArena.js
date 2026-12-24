@@ -6,6 +6,7 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { directionInput } from "./directionInput.js";
 import { PadTracker, FIGHT_BUTTONS, BTN, isShoulderKey } from "./gamepad.js";
+import { onShieldPad } from "./shieldPad.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { mountBoard, wipe, PixelSnow, LightString, glyph, motionOK, UI, fitCanvas, onBoardScale, boardScale } from "./pixelkit.js";
 import { mountHolidayMenuFx } from "./holidayMenuFx.js";
@@ -869,6 +870,31 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
       return;
     }
     if (act === "pause") { setPaused(true); }
+  });
+
+  // Shield wrapper: shoulders/triggers/Start are caught natively and arrive here (Chromium mislabels them).
+  onShieldPad((ev) => {
+    let list = [];
+    try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch {}
+    const padIndices = list.filter((g) => g && g.connected !== false).map((g) => g.index);
+    const slotOf = (index) => { const slot = padIndices.indexOf(index); return padIndices.length >= 2 ? (slot === 0 ? "p1" : slot === 1 ? "p2" : null) : (slot === 0 || padIndices.length === 0 ? "p2" : null); };
+    if (ev.type === "special") {
+      if (!ev.down || menus.size() > 0) return;
+      const pid = slotOf(ev.index);
+      if (pid) { unlockAudioFromGamepad(); sendAction(pid, "sp"); }
+      return;
+    }
+    if (ev.type === "pause") {
+      unlockAudioFromGamepad();
+      if (!ev.down) { gate.noteConfirmRelease(); return; }
+      if (menus.size() > 0) { menus.handlePadEvent({ type: "down", index: ev.index, button: BTN.START, name: "START" }); return; }
+      if (screen === "fight" && !paused) { setPaused(true); return; }
+      if (screen === "bracket") {
+        const slot = padIndices.indexOf(ev.index);
+        if (padIndices.length >= 2 && (slot === 0 || slot === 1)) setPlayerReady(slot, true);
+        else if (padIndices.length <= 1) setPlayerReady(ready[0] ? 1 : 0, true);
+      }
+    }
   });
 
   // ------------------------------------------------------------------ Live Snowflake Wiggle

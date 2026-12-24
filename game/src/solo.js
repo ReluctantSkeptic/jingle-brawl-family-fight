@@ -15,6 +15,7 @@ import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { makeCpu } from "./cpu.js";
 import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters, isShoulderKey } from "./gamepad.js";
+import { onShieldPad } from "./shieldPad.js";
 import { isShieldApp, watchInputHintMode, resolvePadLabel } from "./inputHint.js";
 import { createInputGate, stepGrid, NAV_KEYS, CONFIRM_KEYS, BACK_KEYS, padEchoHeld, isPadKey } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
@@ -1193,6 +1194,21 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     toast('HERE COMES A NEW CHALLENGER!', 2000);
     setTimeout(() => { challenger = false; paused = false; resSpr.stop(); contSpr.stop(); arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); }, 1700);
   }
+  // Shield wrapper: shoulders/triggers/Start are caught natively and arrive here (Chromium mislabels them).
+  onShieldPad((ev) => {
+    if (ev.type === 'special') {
+      if (!ev.down) return;
+      const screen = arc.dataset.screen;
+      if (screen !== 'fight' || paused || menus.size() > 0) return;   // menus: shoulders/triggers do nothing
+      const i = seats.indexOf(padSource(ev.index));
+      const pid = i >= 0 && seats.at(i).connected ? livePid(i) : null;
+      if (pid) { unlockAudioFromGamepad(); action('sp', pid); }
+      else shoulderKeySpecial();   // pad not matched to a seat: only act when exactly one pad plays
+      return;
+    }
+    if (ev.type === 'pause') { unlockAudioFromGamepad(); onPad({ type: ev.down ? 'down' : 'up', index: ev.index, button: BTN.START, name: 'START' }); }
+  });
+
   function pollPads(now) {
     // Browsers stop reporting pads to a window that is not focused. That is not an unplug: hold the
     // last state, so alt-tabbing never drops anybody's seat.

@@ -7,6 +7,7 @@ import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { PadTracker, BTN, isShoulderKey } from "./gamepad.js";
+import { onShieldPad } from "./shieldPad.js";
 import { padEchoHeld } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
@@ -793,6 +794,14 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   addEventListener("keyup", (e) => menus.handleKeyUp(e));
 
   const pads = new PadTracker();
+  // Shield wrapper: Start arrives natively (acts like the pad's Start); shoulders/triggers do nothing in menus.
+  onShieldPad((ev) => {
+    if (ev.type !== "pause" || !ts.isConnected) return;
+    unlockAudioFromGamepad();
+    if (!ev.down) { menus.handlePadEvent({ type: "up", index: ev.index, button: BTN.START, name: "START" }); return; }
+    if (stopDemo) { endAttract({ toMenu: true }); return; }
+    menus.handlePadEvent({ type: "down", index: ev.index, button: BTN.START, name: "START" });
+  });
   const padLoop = (now) => {
     if (!ts.isConnected) return;
     let list = [];

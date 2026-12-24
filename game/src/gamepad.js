@@ -1,3 +1,4 @@
+import { fixShieldButtons } from "./shieldPad.js";
 // Gamepads plugged into the computer that shows Arcade (HTML5 Gamepad API).
 // Pure helpers (no DOM), so node tests can drive them with fake pads.
 //
@@ -50,6 +51,7 @@ export const isShoulderKey = (ev) => SHOULDER_KEYCODES.has(ev?.keyCode) || /^(Bu
 // One pad -> plain state: buttons[] booleans plus merged stick + d-pad directions.
 export function readPad(gp) {
   const buttons = Array.from(gp.buttons || [], pressed);
+  fixShieldButtons(gp, buttons);   // Shield wrapper: undo Chromium's 045e:02e0 X/Y scramble, drop mislabeled Select/Start
   applyTriggerAxes(gp, buttons);
   const ax = gp.axes || [];
   let x = ax[0] || 0, y = ax[1] || 0;
@@ -215,6 +217,7 @@ export const TEAM_SHORT = ["CANDY", "GREEN"];
 // to the SN30 Pro (Nintendo letters) inside the Shield TV app.
 export const NINTENDO_LABEL_ID = /8bitdo|sn30|sf30|pro 2|2dc8|nintendo|057e|pro controller|joy-?con/i;
 export const XBOX_LABEL_ID = /xbox|x-box|xinput|045e/i;
+
 const LAYOUT_KEY = "jb.padLabelLayout";
 
 // "nintendo" | "xbox" | null (unknown id)

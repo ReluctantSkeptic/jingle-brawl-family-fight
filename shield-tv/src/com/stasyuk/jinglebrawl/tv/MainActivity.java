@@ -14,6 +14,11 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -183,12 +188,114 @@ public class MainActivity extends Activity {
                 && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
+    // ---- Shield controller bridge (8BitDo SN30 Pro in X-Input = Xbox One S BT 045e:02e0) ----
+    // Chromium's Android Gamepad API applies its "Xbox One S 2016 firmware" table to 045e:02e0, which
+    // mislabels the shoulders (LB -> Select, RB -> Start) and drops the digital triggers (THUMBL/THUMBR).
+    // Catch shoulders, triggers and Start here, before the WebView, and tell the page directly.
+    private final Map<Integer, Boolean> triggerAxisDown = new HashMap<>();
+
+    private static boolean isGamepadSource(int source) {
+        return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    /** "special", "pause" or null (leave to the WebView / Gamepad API). */
+    static String shieldPadAction(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BUTTON_L1:
+            case KeyEvent.KEYCODE_BUTTON_R1:
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_BUTTON_R2:
+            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+                return "special";
+            case KeyEvent.KEYCODE_BUTTON_START:
+            case KeyEvent.KEYCODE_MENU:
+                return "pause";
+            default:
+                return null;
+        }
+    }
+
+    private static boolean isGameController(InputDevice d) {
+        if (d == null || d.isVirtual()) return false;
+        int s = d.getSources();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    /** Connected game controllers ordered by Android controller number (ties: device id). */
+    private static List<InputDevice> orderedControllers() {
+        List<InputDevice> out = new ArrayList<>();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (isGameController(d)) out.add(d);
+        }
+        out.sort((a, b) -> {
+            int c = Integer.compare(a.getControllerNumber(), b.getControllerNumber());
+            return c != 0 ? c : Integer.compare(a.getId(), b.getId());
+        });
+        return out;
+    }
+
+    private void sendPadEvent(String type, int deviceId, boolean down) {
+        if (webView == null) return;
+        List<InputDevice> pads = orderedControllers();
+        StringBuilder order = new StringBuilder("[");
+        StringBuilder nums = new StringBuilder("[");
+        int rank = -1, ctrl = 0;
+        for (int i = 0; i < pads.size(); i++) {
+            InputDevice d = pads.get(i);
+            if (i > 0) { order.append(','); nums.append(','); }
+            order.append(d.getId());
+            nums.append(d.getControllerNumber());
+            if (d.getId() == deviceId) { rank = i; ctrl = d.getControllerNumber(); }
+        }
+        order.append(']'); nums.append(']');
+        InputDevice dev = InputDevice.getDevice(deviceId);
+        int vendor = dev != null ? dev.getVendorId() : 0, product = dev != null ? dev.getProductId() : 0;
+        String js = "window.__jbPadEvent && window.__jbPadEvent({type:'" + type + "',device:" + deviceId
+                + ",down:" + down + ",rank:" + rank + ",controller:" + ctrl + ",order:" + order + ",controllers:" + nums
+                + ",vendor:" + vendor + ",product:" + product + "});";
+        webView.evaluateJavascript(js, null);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        // Analog triggers (pads that report L2/R2 as axes). Never consume motion events: the same
+        // event carries the sticks and the d-pad hat.
+        if (event.getAction() == MotionEvent.ACTION_MOVE && isGamepadSource(event.getSource())) {
+            int dev = event.getDeviceId();
+            float lt = Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float rt = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS));
+            boolean[] now = { lt > 0.5f, rt > 0.5f };
+            for (int t = 0; t < 2; t++) {
+                int key = dev * 2 + t;
+                boolean was = Boolean.TRUE.equals(triggerAxisDown.get(key));
+                if (now[t] != was) {
+                    triggerAxisDown.put(key, now[t]);
+                    sendPadEvent("special", dev, now[t]);
+                }
+            }
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int keyCode = event.getKeyCode();
         int source = event.getSource();
         boolean fromGamepad = (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+
+        String padAction = shieldPadAction(keyCode);
+        if (padAction != null && (fromGamepad || keyCode == KeyEvent.KEYCODE_BUTTON_START
+                || (keyCode == KeyEvent.KEYCODE_MENU && isGameController(event.getDevice())))) {
+            int act = event.getAction();
+            if (act == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) sendPadEvent(padAction, event.getDeviceId(), true);
+            else if (act == KeyEvent.ACTION_UP) sendPadEvent(padAction, event.getDeviceId(), false);
+            return true;
+        }
 
         // Let Bluetooth controllers reach Chromium's W3C Gamepad API cleanly without
         // BUTTON_B accidentally triggering Android TV Back/exit mid-match.
