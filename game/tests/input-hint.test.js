@@ -30,7 +30,7 @@ test("resolvePadLabel translates face buttons for Xbox and Nintendo layouts", ()
   for (const [tok, expected] of [["OK", "A"], ["BK", "B"], ["SOUTH", "A"], ["EAST", "B"], ["WEST", "X"], ["NORTH", "Y"], ["A", "A"], ["B", "B"], ["X", "X"], ["Y", "Y"]]) {
     assert.equal(resolvePadLabel(tok, "xbox"), expected, `xbox ${tok}`);
   }
-  for (const [tok, expected] of [["OK", "B"], ["BK", "A"], ["SOUTH", "B"], ["EAST", "A"], ["WEST", "Y"], ["NORTH", "X"], ["A", "B"], ["B", "A"], ["X", "Y"], ["Y", "X"]]) {
+  for (const [tok, expected] of [["OK", "A"], ["BK", "B"], ["SOUTH", "A"], ["EAST", "B"], ["WEST", "Y"], ["NORTH", "X"], ["A", "A"], ["B", "B"], ["X", "Y"], ["Y", "X"]]) {
     assert.equal(resolvePadLabel(tok, "nintendo"), expected, `nintendo ${tok}`);
   }
   for (const other of ["D-PAD", "LB", "RB", "START"]) {

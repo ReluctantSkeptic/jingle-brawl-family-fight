@@ -14,7 +14,7 @@ import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, 
 import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { makeCpu } from "./cpu.js";
-import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters } from "./gamepad.js";
+import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters, isShoulderKey } from "./gamepad.js";
 import { isShieldApp, watchInputHintMode, resolvePadLabel } from "./inputHint.js";
 import { createInputGate, stepGrid, NAV_KEYS, CONFIRM_KEYS, BACK_KEYS, padEchoHeld, isPadKey } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
@@ -200,8 +200,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
         <li>${faceBtn("NORTH")}<b>BIG PUNCH</b></li>
         <li>${faceBtn("SOUTH")}<b>KICK</b></li>
         <li>${faceBtn("EAST")}<b>BIG KICK</b></li>
-        <li><i class="xb xb-t">RB</i><i class="xb xb-t">RT</i><b>SPECIAL</b></li>
-        <li><i class="xb xb-t">LB</i><i class="xb xb-t">▲</i><b>JUMP</b></li>
+        <li><i class="xb xb-t">LB</i><i class="xb xb-t">RB</i><i class="xb xb-t">LT</i><i class="xb xb-t">RT</i><b>SPECIAL</b></li>
+        <li><i class="xb xb-t">▲</i><b>JUMP</b></li>
         <li><i class="xb xb-t">▼</i><b>CROUCH</b></li>
         <li><i class="xb xb-t">L STICK</i><b>MOVE</b></li>
         <li><i class="xb xb-t">START</i><b>PAUSE</b></li>
@@ -1053,11 +1053,26 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     button.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
 
+  const shoulderDown = (b) => !!b && (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5);
+  function shoulderSeenByPad() {
+    try { return Array.from(navigator.getGamepads?.() || []).some((g) => g && [4, 5, 6, 7].some((i) => shoulderDown(g.buttons?.[i]))); } catch { return false; }
+  }
+  function shoulderKeySpecial() {
+    const pads = seats.list.filter((s) => isPad(s.source) && s.connected);
+    if (pads.length === 1) { const pid = livePid(seats.list.indexOf(pads[0])); if (pid) action('sp', pid); }
+  }
   function onKey(ev) {
     const screen = arc.dataset.screen;
     const k = ev.key;
     const down = ev.type === 'keydown';
     if (!down && CONFIRM_KEYS.has(k)) gate.noteConfirmRelease();
+    // Hotfix: shoulder/trigger keys never pause, confirm, or go back. In a live fight a trigger key
+    // that the Gamepad API did not already report fires that pad's special (meter rules apply).
+    if (isShoulderKey(ev)) {
+      ev.preventDefault();
+      if (down && !ev.repeat && screen === 'fight' && !paused && menus.size() === 0 && !shoulderSeenByPad()) shoulderKeySpecial();
+      return;
+    }
     if (menus.size() > 0) {
       if (!down) { menus.handleKeyUp(ev); return; }
       if (screen === 'pause' && (k === 'p' || k === 'P')) { ev.preventDefault(); if (!ev.repeat) pause(false); return; }

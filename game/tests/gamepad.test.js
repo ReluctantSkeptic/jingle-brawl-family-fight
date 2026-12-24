@@ -16,7 +16,8 @@ test("standard pad maps to the arcade fight buttons (SF layout: punches on top, 
   assert.equal(FIGHT_BUTTONS[BTN.B], "hk");
   assert.equal(FIGHT_BUTTONS[BTN.RB], "sp");
   assert.equal(FIGHT_BUTTONS[BTN.RT], "sp");
-  assert.equal(FIGHT_BUTTONS[BTN.LB], "jump");
+  assert.equal(FIGHT_BUTTONS[BTN.LB], "sp");
+  assert.equal(FIGHT_BUTTONS[BTN.LT], "sp");
   assert.equal(FIGHT_BUTTONS[BTN.START], undefined, "START pauses, it is not an attack");
 });
 
@@ -261,4 +262,28 @@ test("a caster is held and cannot be hit during the wind-up, and a round ending 
   g.endRound(1);
   g.step(1 / 60);
   assert.equal(a.cast, null, "no special after the round is over");
+});
+
+// Hotfix 2026-12-24: every shoulder/trigger fires SPECIAL; menu letters are A = OK, B = Back.
+test("hotfix: LB/RB/LT/RT all map to special, and analog trigger buttons past 0.5 count as pressed", async () => {
+  const { isShoulderKey } = await import("../src/gamepad.js");
+  for (const b of [BTN.LB, BTN.RB, BTN.LT, BTN.RT]) assert.equal(FIGHT_BUTTONS[b], "sp");
+  assert.equal(FIGHT_BUTTONS[BTN.START], undefined);
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  buttons[BTN.LT] = { pressed: false, value: 0.7 };
+  const s = readPad({ index: 0, id: "8Bitdo SN30 Pro (Vendor: 045e Product: 02e0)", mapping: "standard", axes: [0, 0, 0, 0], buttons });
+  assert.equal(s.buttons[BTN.LT], true);
+  assert.equal(s.buttons[BTN.RT], false);
+  assert.equal(isShoulderKey({ keyCode: 104 }), true);
+  assert.equal(isShoulderKey({ keyCode: 13 }), false);
+});
+
+test("hotfix: non-standard pad exposing L2/R2 only as axes resting at -1", () => {
+  const buttons = Array.from({ length: 6 }, () => ({ pressed: false, value: 0 }));
+  const gp = { index: 7, id: "generic", mapping: "", axes: [0, 0, 0, 0, -1, -1, 0, 0], buttons };
+  assert.equal(readPad(gp).buttons[BTN.LT] ?? false, false);
+  gp.axes = [0, 0, 0, 0, 0.6, -1, 0, 0];
+  const s = readPad(gp);
+  assert.equal(s.buttons[BTN.LT], true);
+  assert.equal(s.buttons[BTN.RT] ?? false, false);
 });

@@ -16,15 +16,41 @@ const NAMES = Object.fromEntries(Object.entries(BTN).map(([k, v]) => [v, k]));
 // punches on top (X/Square = Jab, Y/Triangle = Big Punch),
 // kicks below (A/Cross = Kick, B/Circle = Big Kick), Special on RB/R1 or RT/R2,
 // Jump on up (stick or d-pad) or LB/L1 / LT/L2.
-export const FIGHT_BUTTONS = { [BTN.X]: "lp", [BTN.Y]: "hp", [BTN.A]: "lk", [BTN.B]: "hk", [BTN.RB]: "sp", [BTN.RT]: "sp", [BTN.LB]: "jump", [BTN.LT]: "jump" };
-export const PAD_LEGEND = [["X", "JAB"], ["Y", "BIG PUNCH"], ["A", "KICK"], ["B", "BIG KICK"], ["RB", "SPECIAL"], ["LB ▲", "JUMP"], ["▼", "CROUCH"], ["START", "PAUSE"]];   // polish 2p: the same move names on every screen
-export const PAD_HELP = "X/□ JAB · Y/△ BIG PUNCH · A/✕ KICK · B/○ BIG KICK · RB/R1 SPECIAL · ▲ or LB/L1 JUMP · ▼ CROUCH · START PAUSE";
+export const FIGHT_BUTTONS = { [BTN.X]: "lp", [BTN.Y]: "hp", [BTN.A]: "lk", [BTN.B]: "hk", [BTN.RB]: "sp", [BTN.RT]: "sp", [BTN.LB]: "sp", [BTN.LT]: "sp" };   // hotfix: all four shoulders/triggers = SPECIAL
+export const PAD_LEGEND = [["X", "JAB"], ["Y", "BIG PUNCH"], ["A", "KICK"], ["B", "BIG KICK"], ["LB RB LT RT", "SPECIAL"], ["▲", "JUMP"], ["▼", "CROUCH"], ["START", "PAUSE"]];   // polish 2p: the same move names on every screen
+export const PAD_HELP = "X/□ JAB · Y/△ BIG PUNCH · A/✕ KICK · B/○ BIG KICK · LB/L1 RB/R1 LT/L2 RT/R2 SPECIAL · ▲ JUMP · ▼ CROUCH · START PAUSE";
 
 const pressed = (b) => !!b && (typeof b === "object" ? b.pressed || b.value > 0.5 : b > 0.5);
+
+// L2/R2 sometimes reach the page only as analog axes (value 0..1 at rest 0, or -1..1 at rest -1).
+// On a "standard" pad the triggers are always buttons 6/7. On a non-standard pad, triggers are
+// checked at axes 4/5 only when that axis was seen resting at -1, so a stick is never mistaken
+// for a trigger.
+const triggerRest = new Map();   // pad index -> { axisIndex: rest }
+function applyTriggerAxes(gp, buttons) {
+  if (gp.mapping === "standard") return;
+  const ax = gp.axes || [];
+  if ((gp.buttons || []).length > BTN.RT) return;   // triggers already reported as buttons
+  if (ax.length < 8) return;
+  let rest = triggerRest.get(gp.index);
+  if (!rest) { rest = {}; triggerRest.set(gp.index, rest); }
+  for (const [axis, btn] of [[4, BTN.LT], [5, BTN.RT]]) {
+    const v = ax[axis];
+    if (typeof v !== "number") continue;
+    // Only trust an axis that was seen resting at -1 (a stick never rests there).
+    if (v <= -0.9) rest[axis] = -1;
+    if (rest[axis] === -1 && (v + 1) / 2 > 0.5) buttons[btn] = true;
+  }
+}
+
+// Android key codes for the four shoulders/triggers, if a WebView delivers them as key events.
+export const SHOULDER_KEYCODES = new Set([102, 103, 104, 105]);   // BUTTON_L1, R1, L2, R2
+export const isShoulderKey = (ev) => SHOULDER_KEYCODES.has(ev?.keyCode) || /^(ButtonL1|ButtonR1|ButtonL2|ButtonR2)$/.test(ev?.code || "");
 
 // One pad -> plain state: buttons[] booleans plus merged stick + d-pad directions.
 export function readPad(gp) {
   const buttons = Array.from(gp.buttons || [], pressed);
+  applyTriggerAxes(gp, buttons);
   const ax = gp.axes || [];
   let x = ax[0] || 0, y = ax[1] || 0;
   // Generic (non-standard) pads often report the d-pad on axes 6/7 instead of buttons 12-15.
@@ -231,6 +257,7 @@ export function getPadLayout() {
 export const getPadInputStyle = getPadLayout;
 
 // Prompt letters for the two menu actions under a layout.
-export function menuButtonLetters(layout = getPadLayout()) {
-  return layout === "nintendo" ? { confirm: "B", back: "A" } : { confirm: "A", back: "B" };
+export function menuButtonLetters() {
+  // Hotfix (X-Input, swapped A/B caps): the bottom button is labeled A = OK, the right button B = Back.
+  return { confirm: "A", back: "B" };
 }

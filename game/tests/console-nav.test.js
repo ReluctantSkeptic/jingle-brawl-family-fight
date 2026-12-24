@@ -84,7 +84,7 @@ test("pad label layout: 8BitDo SN30 Pro uses Nintendo letters, Xbox uses Xbox le
   // SN30 Pro in X-Input mode spoofs an Xbox pad: on the Shield it still gets the SN30 Pro letters.
   assert.equal(detectPadLayout([{ id: "Xbox One Wireless Controller (Vendor: 045e Product: 02e0)" }], { shield: true, stored: null }), "nintendo");
   assert.equal(detectPadLayout([], { shield: true, stored: null }), "nintendo");
-  assert.deepEqual(menuButtonLetters("nintendo"), { confirm: "B", back: "A" });
+  assert.deepEqual(menuButtonLetters("nintendo"), { confirm: "A", back: "B" });
   assert.deepEqual(menuButtonLetters("xbox"), { confirm: "A", back: "B" });
 });
 

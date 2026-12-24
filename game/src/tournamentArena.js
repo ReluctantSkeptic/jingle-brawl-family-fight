@@ -5,7 +5,7 @@ import { STAGES } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { directionInput } from "./directionInput.js";
-import { PadTracker, FIGHT_BUTTONS, BTN } from "./gamepad.js";
+import { PadTracker, FIGHT_BUTTONS, BTN, isShoulderKey } from "./gamepad.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { mountBoard, wipe, PixelSnow, LightString, glyph, motionOK, UI, fitCanvas, onBoardScale, boardScale } from "./pixelkit.js";
 import { mountHolidayMenuFx } from "./holidayMenuFx.js";
@@ -764,6 +764,17 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     const k = ev.key;
     const lk = k.length === 1 ? k.toLowerCase() : k;
     if (!down && CONFIRM_KEYS.has(k)) gate.noteConfirmRelease();
+    // Hotfix: shoulders/triggers never pause or navigate menus; a key-only trigger fires special in a live fight.
+    if (isShoulderKey(ev)) {
+      ev.preventDefault();
+      if (down && !ev.repeat && screen === "fight" && !paused && menus.size() === 0) {
+        let list = [];
+        try { list = Array.from(navigator.getGamepads?.() || []).filter((g) => g && g.connected !== false); } catch {}
+        const seen = list.some((g) => [4, 5, 6, 7].some((i) => { const b = g.buttons?.[i]; return !!b && (b.pressed || b.value > 0.5); }));
+        if (!seen && list.length <= 1) sendAction("p2", "sp");
+      }
+      return;
+    }
 
     // Active top-of-stack menu/modal (Quit Step 1/2, Pause, Champion) ALWAYS owns input first!
     if (menus.size() > 0) {

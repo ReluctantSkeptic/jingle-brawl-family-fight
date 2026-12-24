@@ -51,7 +51,7 @@ export function getInputHintMode() {
 // Non-face labels (D-PAD, LB, RB, START, etc.) are returned unchanged.
 const PAD_FACE_LABELS = {
   xbox: { OK: "A", BK: "B", SOUTH: "A", EAST: "B", WEST: "X", NORTH: "Y", A: "A", B: "B", X: "X", Y: "Y" },
-  nintendo: { OK: "B", BK: "A", SOUTH: "B", EAST: "A", WEST: "Y", NORTH: "X", A: "B", B: "A", X: "Y", Y: "X" },
+  nintendo: { OK: "A", BK: "B", SOUTH: "A", EAST: "B", WEST: "Y", NORTH: "X", A: "A", B: "B", X: "Y", Y: "X" },   // hotfix: A/B caps swapped to Xbox positions
 };
 
 export function resolvePadLabel(label, layout) {

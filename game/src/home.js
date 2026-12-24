@@ -57,7 +57,7 @@ const HOWTO_KB = [
   [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["▼"], "CROUCH"], [["A"], "JAB"], [["S"], "BIG PUNCH"], [["Z"], "KICK"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
 ];
 const HOWTO_PAD = [
-  [["D-PAD"], "MOVE", "pad"], [["LB"], "JUMP", "pad"], [["▼"], "CROUCH", "key"], [["WEST"], "JAB", "pad"], [["NORTH"], "BIG PUNCH", "pad"], [["SOUTH"], "KICK", "pad"], [["EAST"], "BIG KICK", "pad"], [["RB"], "SPECIAL", "pad"],
+  [["D-PAD"], "MOVE", "pad"], [["LB"], "SPECIAL", "pad"], [["▼"], "CROUCH", "key"], [["WEST"], "JAB", "pad"], [["NORTH"], "BIG PUNCH", "pad"], [["SOUTH"], "KICK", "pad"], [["EAST"], "BIG KICK", "pad"], [["RB"], "SPECIAL", "pad"],
 ];
 function renderHowToMoves(mode) {
   const isPad = mode === "gamepad";
