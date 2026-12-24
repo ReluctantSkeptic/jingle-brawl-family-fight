@@ -15,7 +15,7 @@
 .arc-bg { position: absolute; inset: -16px -30px; overflow: hidden; }
 .arc-backdrop { position: absolute; left: 0; top: 0; width: calc(100% + 36px); height: calc(100% + 9px); object-fit: cover; object-position: 50% 70%; animation: ts-drift 30s steps(60) infinite alternate; }
 @keyframes ts-drift { from { transform: translate(0, 0); } to { transform: translate(-36px, -9px); } }
-.arc-tint { position: absolute; inset: 0; background: linear-gradient(rgba(8,4,30,.8) 0 8%, rgba(8,4,30,.5) 8% 18%, rgba(8,4,30,.25) 18% 64%, rgba(8,4,30,.55) 64% 82%, rgba(8,4,30,.8) 82%); }
+.arc-tint { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,4,30,.76) 0%, rgba(8,4,30,.32) 18%, rgba(8,4,30,.10) 48%, rgba(8,4,30,.28) 72%, rgba(8,4,30,.80) 100%); }
 .arc[data-screen="fight"] .arc-bg, .arc[data-screen="pause"] .arc-bg, .arc[data-screen="vs"] .arc-bg, .arc[data-screen="cont"] .arc-bg { display: none; }
 .arc-snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
 .arc[data-screen="fight"] .arc-snow, .arc[data-screen="pause"] .arc-snow { display: none; }
@@ -55,7 +55,7 @@
 /* ------------------------------------------------------------------ select */
 .sel-bg { position: absolute; inset: 0; background-color: rgba(10,6,34,.55); }
 .sel-head h2 { position: absolute; left: 0; right: 0; top: 9px; margin: 0 auto; width: max-content; font-family: "Jersey 25", "Jersey 10", monospace; font-size: 41px; line-height: 1; z-index: 5; }
-.sel-timer { position: absolute; right: 12px; top: 6px; width: 69px; height: 54px; display: grid; place-items: center; z-index: 5; }
+.sel-timer { position: absolute; right: 52px; top: 6px; width: 69px; height: 54px; display: grid; place-items: center; z-index: 5; }
 .sel-timer b { font-family: "Jersey 25", "Jersey 10", monospace; font-size: 41px; line-height: 1; font-weight: normal; line-height: 1; color: var(--gold); text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink); margin-top: 2px; }
 .sel-timer.is-low b { color: #ff5a6a; }
 .sel-timer b.is-tick { animation: arc-tick .3s cubic-bezier(.3,1.8,.5,1); display: inline-block; }
@@ -141,14 +141,16 @@
 @keyframes vs-lines { to { transform: translateX(375px); } }
 .vs-seam { position: absolute; left: 50%; top: -30px; width: 9px; height: 600px; margin-left: -4px; transform: rotate(14deg); background: #fff; box-shadow: 0 0 0 1px var(--gold), 0 0 0 4px var(--ink); animation: vs-seam .12s steps(2) infinite; z-index: 3; }
 @keyframes vs-seam { 50% { background: var(--gold); } }
-.vs-stage { position: absolute; left: 0; right: 0; top: 12px; margin: 0; display: flex; justify-content: center; align-items: center; gap: 9px; z-index: 12; }
+.vs-stage { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; margin: 0; padding: 5px 14px 4px 8px; display: inline-flex; justify-content: center; align-items: center; gap: 9px; z-index: 12; background: rgba(12, 8, 30, 0.9); border: 2px solid var(--gold); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 rgba(0, 0, 0, 0.65); }
 .vs-stage i { font-style: normal; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; padding: 4px 6px 2px; background: var(--ink); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .vs-stage b { font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; font-weight: normal; color: #fff; text-transform: uppercase; letter-spacing: 1px; text-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink); }
 .vs-side { position: absolute; top: 0; bottom: 0; width: 480px; z-index: 5; }
 .vs-l { left: 0; } .vs-r { right: 0; }
-.vs-face { position: absolute; top: 33px; width: 255px; height: 276px; object-fit: contain; filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)); opacity: .95; }
-.vs-l .vs-face { left: 9px; } .vs-r .vs-face { right: 9px; transform: scaleX(-1); }
-.vs-side canvas { position: absolute; bottom: 72px; }
+.vs-face { position: absolute; top: 18px; width: 290px; height: 268px; object-fit: cover; object-position: 50% 8%; filter: saturate(1.12) contrast(1.06) drop-shadow(2px 0 0 var(--ink)); opacity: .44; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 95%); mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 95%); }
+.vs-l .vs-face { left: 6px; } .vs-r .vs-face { right: 6px; transform: scaleX(-1); }
+.vs-side::after { content: ""; position: absolute; bottom: 74px; width: 150px; height: 18px; background: rgba(6, 4, 18, 0.56); clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%); z-index: 1; pointer-events: none; }
+.vs-l::after { left: 118px; } .vs-r::after { right: 118px; }
+.vs-side canvas { position: absolute; bottom: 72px; z-index: 2; }
 .vs-l canvas { left: 96px; } .vs-r canvas { right: 96px; }
 .vs-name { position: absolute; bottom: 45px; display: flex; flex-direction: column; gap: 1px; z-index: 6; }
 .vs-l .vs-name { left: 21px; } .vs-r .vs-name { right: 21px; align-items: flex-end; }
@@ -160,7 +162,7 @@
 .vs-ladder { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; z-index: 12; }
 .vs-ladder li { position: relative; width: 33px; height: 36px; background: #1a1446; box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px #6a5cc8; overflow: hidden; }
 .vs-ladder img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
-.vs-ladder span { position: absolute; left: 1px; bottom: 1px; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+.vs-ladder span { position: absolute; right: 0; bottom: 0; padding: 1px 3px; background: rgba(10, 6, 30, 0.88); font-family: "Neo", "Press Start 2P", monospace; font-size: 10px; line-height: 1; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); }
 .vs-ladder .is-beat img { filter: grayscale(1) brightness(.5); }
 .vs-ladder .is-beat::after { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; font-family: "Jersey 20", "Jersey 10", monospace; font-size: 34px; line-height: 1; color: var(--red); text-shadow: 1px 1px 0 var(--ink); }
 .vs-ladder .is-now { box-shadow: 0 0 0 1px var(--ink), 0 0 0 2px var(--gold); animation: sel-bob .4s steps(2) infinite; }
@@ -245,7 +247,7 @@
 .arc-results:not(.is-clear) .res-spot { background: linear-gradient(rgba(140,160,255,0), rgba(140,160,255,.14)); }
 .res-hero canvas { position: absolute; left: 6px; bottom: 51px; }
 .arc-results:not(.is-clear) .res-hero canvas { filter: saturate(.5) brightness(.75); }
-.res-who { position: absolute; left: 21px; bottom: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.res-who { position: absolute; left: 21px; bottom: 16px; margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .res-who b { font-family: "Jersey 15", "Jersey 10", monospace; font-size: 54px; line-height: 1; font-weight: normal; line-height: .9; text-transform: uppercase; transform: skewX(-8deg); text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 2px 2px 0 var(--ink), 4px 4px 0 var(--ink); }
 .res-who span { font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: var(--gold); text-transform: uppercase; text-shadow: 1px 1px 0 var(--ink); }
 .res-rank { isolation: isolate; position: absolute; left: calc(50% - 51px); top: 123px; width: 180px; height: 225px; display: flex; flex-direction: column; align-items: center; }
@@ -402,14 +404,14 @@
 .arc[data-p0="4"] .sel-tile.is-p1::before { content: "4P"; background: #e8961a; } .arc[data-p0="4"] .sel-tile.is-p1::after { box-shadow: 0 0 0 2px #e8961a, inset 0 0 0 1px #fff; animation: none; }
 
 /* ---- one controls guide, tucked cleanly at the bottom during fight intro only (never overlapping PAUSED, VS art, or the top round timer) ---- */
-.arc-guide { display: none; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: 612px; padding: 6px 10px 8px; z-index: 95; background: rgba(14,6,30,.9); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--gold), 4px 6px 0 4px rgba(0,0,0,.45); pointer-events: none; font-family: "Neo", "Press Start 2P", monospace; font-size: 16px; line-height: 1; color: #fff; }
-.arc-guide h3 { margin: 0 0 6px; text-align: center; font-weight: normal; font-size: 16px; color: var(--gold); letter-spacing: 2px; }
-.arc-guide ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 6px; }
-.arc-guide li { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-.arc-guide li b { font-weight: normal; margin-left: 3px; text-shadow: 1px 1px 0 var(--ink); }
-.arc-guide .xb { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px 2px; border-radius: 12px; font-style: normal; color: #fff; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 2px 0 var(--ink); }
+.arc-guide { display: none; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 416px; padding: 4px 8px 5px; z-index: 95; background: rgba(12,6,28,.88); box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--gold), 2px 3px 0 2px rgba(0,0,0,.45); pointer-events: none; font-family: "Neo", "Press Start 2P", monospace; font-size: 9px; line-height: 1; color: #fff; }
+.arc-guide h3 { display: none; }
+.arc-guide ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 5px; }
+.arc-guide li { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.arc-guide li b { font-weight: normal; margin-left: 2px; text-shadow: 1px 1px 0 var(--ink); }
+.arc-guide .xb { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 2px 1px; border-radius: 8px; font-style: normal; font-size: 9px; color: #fff; text-shadow: 1px 1px 0 var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 0 var(--ink); }
 .arc-xbox .xb-x { background: #2b6fd6; } .arc-xbox .xb-y { background: #f0c020; color: var(--ink); text-shadow: none; } .arc-xbox .xb-a { background: #3aa13a; } .arc-xbox .xb-b { background: #d63a3a; }
-.arc-guide .xb-t { background: #3a3a52; border-radius: 6px; font-size: 16px; }
+.arc-guide .xb-t { background: #3a3a52; border-radius: 3px; font-size: 9px; }
 .arc.has-pad[data-touch="0"].is-intro[data-screen="fight"] .arc-xbox { display: block; }
 .arc:not(.has-pad)[data-touch="0"].is-intro[data-screen="fight"] .arc-legend { display: block; }
 .arc[data-touch="1"] .arc-guide { display: none !important; }

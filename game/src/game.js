@@ -10,6 +10,8 @@ import * as pfx from "./pixelFx.js";
 
 import { HouseBackdrop } from "./stages.js";
 import { FiresideBackdrop } from "./firesideStage.js";
+import { VillageBackdrop } from "./villageStage.js";
+import { LightingEngine } from "./lightingFx.js";
 
 export const W = 1920, H = 1080, GROUND = 985, LEFT = 90, RIGHT = 1830;
 const CELL_W = 96, CELL_H = 104, SCALE = FIGHT_SCALE * 2;
@@ -144,13 +146,14 @@ export class Game {
     this.sfx = hooks.demo ? quietSfx : liveSfx;
     this.fighters = []; this.ents = []; this.parts = []; this.pops = []; this.spRecs = []; this.spCtx = null;
     this.flakes = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(2, 6), v: rand(40, 120), s: rand(0, 6) }));
-    this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop(); this.fireside = new FiresideBackdrop();
+    this.stageId = "village"; this.stageClockStart = 0; this.houseBackdrop = new HouseBackdrop(); this.fireside = new FiresideBackdrop(); this.villageBackdrop = new VillageBackdrop();
+    this.lighting = new LightingEngine();
     this.reduceStageMotion = () => false;
     this.time = 0; this.realTime = 0; this.shake = 0; this.shakeDir = null; this.koPunchT = 0; this.casts = []; this.phase = "idle"; this.timer = ROUND_TIME; this.winner = null;
     this.score = [0, 0]; this.round = 0; this.actSeq = 0;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
     // Game feel: a camera that tracks and zooms a little, KO slow motion, impact frames.
-    this.cam = { x: W / 2, z: 1 }; this.slowmo = 0; this.impact = 0; this.koFocus = null; this.camera = true;
+    this.cam = { x: W / 2, z: 1 }; this.slowmo = 0; this.impact = 0; this.koFocus = null; this.superZoomT = 0; this.superZoomX = W / 2; this.camera = true;
   }
 
   // players: [{pid,name,char,team}]
@@ -159,7 +162,7 @@ export class Game {
     this.pending = []; this.shake = 0; this.shakeDir = null; this.koPunchT = 0; this.realTime = 0; this.dark = 0; this.spRecs = []; this.spCtx = null;
     this.ents = []; this.parts = []; this.pops = []; this.casts = []; this.winner = null;
     this.hpLag = [1, 1]; this.hpLagHold = [0, 0]; this.combos = []; this.whiteout = 0;
-    this.slowmo = 0; this.impact = 0; this.koFocus = null; this.cam = { x: W / 2, z: 1 };
+    this.slowmo = 0; this.impact = 0; this.koFocus = null; this.superZoomT = 0; this.superZoomX = W / 2; this.cam = { x: W / 2, z: 1 }; this.lighting.reset();
     const list = players.slice();
     for (const t of [0, 1]) if (!list.some((p) => p.team === t)) list.push({ pid: "dummy" + t, name: "Training Snowman", char: null, team: t, dummy: true });
     const byTeam = [list.filter((p) => p.team === 0), list.filter((p) => p.team === 1)];
@@ -354,6 +357,10 @@ export class Game {
     // Small pixel burst, stretched just enough to span any gap between the drawn limb and the drawn body (at.cover).
     this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: heavy || finisher ? 0.22 : 0.15, big: heavy || finisher, dir: direction || Math.sign(kbx) || 1, cover: at?.cover || 0 });
     if (heavy || finisher) this.impact = Math.max(this.impact, finisher ? 0.08 : 0.05);
+    if (heavy || finisher || this.spCtx || !direction) {
+      const flRgb = finisher ? [255, 240, 175] : (this.spCtx || !direction) ? [255, 205, 95] : [255, 224, 130];
+      this.lighting.addFlash(px, py, flRgb, finisher ? 520 : 380, finisher ? 0.30 : 0.22, finisher ? 1.0 : 0.82);
+    }
     const count = direction ? (heavy ? 3 : 1) : (heavy ? 6 : 3);
     for (let i = 0; i < count; i++) {
       this.parts.push({ type: "flake", x: px, y: py, vx: direction ? direction * rand(140, 420) : rand(-400, 400),
@@ -372,6 +379,7 @@ export class Game {
     if (heavy || dmg >= 9) this.shake = Math.max(this.shake, heavy ? 14 : 8);
     // polish r2: a grounded rival skids back on the knockback: a dust kick at the heels (one puff for a light, three for a heavy)
     if (direction && target.y >= GROUND - 1 && !target.ko) this.dust(target.x - direction * 22, GROUND - 6, direction, heavy ? 3 : 1);
+    this.pops = this.pops.filter((p) => p.text !== "BLOCK!" || Math.abs(p.x - target.x) > 220);
     if ((heavy || dmg >= 9) && !at?.noPop) this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color });
     // FGDF-42 impact juice (visual only, damage untouched): a big hit shakes the rival up/down/side to side with a mild wiggle; a knockdown
     // or KO tumbles them (an exaggerated tilt through the air). Specials add the same wiggle every tick of the carry (ruleCarry).
@@ -529,7 +537,7 @@ export class Game {
     const wall = dir > 0 ? RIGHT : LEFT;
     o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
     const at = { x: o.x - dir * 36, y: hit.y };
-    if (!c.flashed) { c.flashed = true; o.spFlashT = Math.max(o.spFlashT || 0, 0.045); this.impact = Math.max(this.impact, 0.04); }
+    if (!c.flashed) { c.flashed = true; o.spFlashT = Math.max(o.spFlashT || 0, 0.045); this.impact = Math.max(this.impact, 0.04); this.superZoomT = 0.38; this.superZoomX = o.x; this.lighting.addFlash(o.x, o.y - 120, o.team === 0 ? [120, 232, 255] : [255, 198, 92], 460, 0.32, 0.95); }
     this.juice(o, 0.1, 1);   // FGDF-42: shoved along, they jitter up/down/side to side
     if ((x + dir * gap - wall) * dir >= 0) {   // pinned at the wall: the last hit, with the knockdown
       const stop = this.time + 0.1; o.hitStopUntil = Math.max(o.hitStopUntil, stop);   // FGDF-42: a short hitstop on the rival for the big one (the caster's recovery timing is untouched)
@@ -1248,22 +1256,89 @@ export class Game {
   drawBelt(e) {
     const c = this.ctx, d = e.face, m = e.proj, lead = (m.r * 0.7 + 48) - 20, fx0 = Math.round(e.x0), fx1 = Math.round(e.x + d * lead), a = Math.min(fx0, fx1), b = Math.max(fx0, fx1);
     if (b - a > 6) {
+      // Grounded shadow beneath the treadmill conveyor
+      c.fillStyle = "rgba(10,6,22,.36)"; c.fillRect(a - 6, GROUND - 2, b - a + 24, 8);
       c.save(); c.beginPath(); c.rect(a, GROUND - 48, b - a, 48); c.clip();
       c.fillStyle = "#1d1a26"; c.fillRect(a, GROUND - 44, b - a, 38);                // outline
-      c.fillStyle = "#6c6880"; c.fillRect(a, GROUND - 42, b - a, 7);                 // top rail
-      c.fillStyle = "#2c2a38"; c.fillRect(a, GROUND - 35, b - a, 21);                // rubber belt
+      c.fillStyle = "#8a86a4"; c.fillRect(a, GROUND - 42, b - a, 3);                 // top rail highlight
+      c.fillStyle = "#5c5874"; c.fillRect(a, GROUND - 39, b - a, 4);                 // top rail body
+      c.fillStyle = "#262434"; c.fillRect(a, GROUND - 35, b - a, 21);                // rubber belt
+      c.fillStyle = "#1b1926"; c.fillRect(a, GROUND - 35, b - a, 3);                 // inner groove
       c.fillStyle = "#56526a"; c.fillRect(a, GROUND - 14, b - a, 6);                 // bottom rail
-      c.fillStyle = "#8bf06a"; const off = (e.t * S_BELT * d) % 40;                  // chevrons run along the belt, outward
-      for (let x = a - 40 + ((off % 40) + 40) % 40; x < b; x += 40) { c.beginPath(); c.moveTo(x, GROUND - 33); c.lineTo(x + 9 * d, GROUND - 24); c.lineTo(x, GROUND - 16); c.lineTo(x + 5 * d, GROUND - 16); c.lineTo(x + 14 * d, GROUND - 24); c.lineTo(x + 5 * d, GROUND - 33); c.closePath(); c.fill(); }
+      c.fillStyle = e.stage === 2 ? "#e8ff6a" : "#7dff6a"; const off = (e.t * S_BELT * d) % 40;
+      for (let x = a - 40 + ((off % 40) + 40) % 40; x < b; x += 40) { c.beginPath(); c.moveTo(x, GROUND - 32); c.lineTo(x + 9 * d, GROUND - 24); c.lineTo(x, GROUND - 17); c.lineTo(x + 5 * d, GROUND - 17); c.lineTo(x + 14 * d, GROUND - 24); c.lineTo(x + 5 * d, GROUND - 32); c.closePath(); c.fill(); }
       c.restore();
-      c.fillStyle = "#1d1a26"; c.beginPath(); c.arc(fx1, GROUND - 25, 19, 0, 7); c.fill(); c.fillStyle = "#8d89a3"; c.beginPath(); c.arc(fx1, GROUND - 25, 15, 0, 7); c.fill(); c.fillStyle = "#4a4660"; c.beginPath(); c.arc(fx1, GROUND - 25, 5, 0, 7); c.fill();
+      // Front roller wheel with pixel specular
+      c.fillStyle = "#1d1a26"; c.beginPath(); c.arc(fx1, GROUND - 25, 19, 0, 7); c.fill();
+      c.fillStyle = "#9d99b6"; c.beginPath(); c.arc(fx1, GROUND - 25, 15, 0, 7); c.fill();
+      c.fillStyle = "#d4d0e8"; c.fillRect(fx1 - 6, GROUND - 35, 8, 4);
+      c.fillStyle = "#4a4660"; c.beginPath(); c.arc(fx1, GROUND - 25, 5, 0, 7); c.fill();
       c.fillStyle = "#1d1a26"; for (let x = a + 30; x < b - 20; x += 180) c.fillRect(x, GROUND - 5, 22, 5);   // little feet
     }
     if (e.phase === "back" && b - a <= 6) return;
-    const o = e.owner, w = 104, h = 42, k = e.stageT < 0.15 ? 1 + 0.25 * (1 - e.stageT / 0.15) : 1, lab = m.speeds[Math.max(0, Math.min(2, e.stage || 0))], x = Math.round(o.x), y = GROUND - 345;   // LCD speed readout over her head
-    c.save(); c.translate(x, y); c.scale(k, k); c.globalAlpha = e.phase === "back" ? Math.max(0, 1 - e.pt / 0.3) : 1;
-    c.fillStyle = "#1d1a26"; c.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8); c.fillStyle = "#12331a"; c.fillRect(-w / 2, -h / 2, w, h);
-    c.fillStyle = e.stage === 2 ? "#e8ff6a" : "#7dff6a"; c.font = "bold 32px monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(lab, 0, 2); c.restore();
+    // Crisp 16-bit pixel-bitmap LED speed readout (zero system-font dependency, never blank)
+    const PX_DIGITS = {
+      "0": ["111","101","101","101","111"], "1": ["010","110","010","010","111"],
+      "2": ["111","001","111","100","111"], "6": ["111","100","111","101","111"],
+      "9": ["111","101","111","001","111"], ".": ["0","0","0","0","1"], "!": ["1","1","1","0","1"],
+    };
+    const o = e.owner, stg = Math.max(0, Math.min(2, e.stage || 0));
+    const lab = (m.speeds && m.speeds[stg]) || "6.0";
+    const k = e.stageT < 0.15 ? 1 + 0.2 * (1 - e.stageT / 0.15) : 1;
+    // Physically mount the LED console onto the treadmill front post with an angled 16-bit pixel steel mast
+    const x = Math.round(o.x - d * 104), y = GROUND - 260;
+    const ps = 5; // 5px per bitmap dot
+    const glyphs = [...lab].map((ch) => PX_DIGITS[ch] || PX_DIGITS["0"]);
+    const totalCols = glyphs.reduce((acc, g) => acc + g[0].length, 0) + (glyphs.length - 1);
+    const gw = totalCols * ps, gh = 5 * ps;
+    const padX = 14, padY = 9, bw = Math.max(96, gw + padX * 2), bh = gh + padY * 2 + 8;
+    const alpha = e.phase === "back" ? Math.max(0, 1 - e.pt / 0.3) : 1;
+    c.save(); c.globalAlpha = alpha; c.imageSmoothingEnabled = false;
+    // Pixel-stepped angled steel support mast bolting directly into the treadmill front handrail post
+    const baseX = Math.round(o.x - d * 94), baseY = GROUND - 152;
+    const topX = x, topY = y + Math.round(bh / 2) + 2;
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const mx = Math.round((baseX + (topX - baseX) * u) / 4) * 4;
+      const my = Math.round((baseY + (topY - baseY) * u) / 4) * 4;
+      c.fillStyle = "#120d1d"; c.fillRect(mx - 8, my - 4, 16, 12);
+      c.fillStyle = "#4d4868"; c.fillRect(mx - 4, my - 4, 8, 12);
+      c.fillStyle = "#9d99b6"; c.fillRect(mx - 4, my - 4, 4, 12);
+    }
+    // Sturdy lower collar bolted onto the treadmill's front console housing
+    c.fillStyle = "#120d1d"; c.fillRect(baseX - 14, baseY - 6, 28, 14);
+    c.fillStyle = "#6c688a"; c.fillRect(baseX - 10, baseY - 2, 20, 6);
+    c.translate(x, y); c.scale(k, k);
+    // Metallic 16-bit console bezel + sturdy mast neck collar
+    c.fillStyle = "#120d1d"; c.fillRect(-bw / 2 - 4, -bh / 2 - 4, bw + 8, bh + 8);
+    c.fillRect(-10, bh / 2 + 2, 20, 8);
+    c.fillStyle = "#6c688a"; c.fillRect(-6, bh / 2 + 2, 12, 4);
+    c.fillStyle = "#8a86a8"; c.fillRect(-bw / 2 - 2, -bh / 2 - 2, bw + 4, 3);
+    c.fillStyle = "#4d4868"; c.fillRect(-bw / 2 - 2, -bh / 2 + 1, bw + 4, bh + 1);
+    c.fillStyle = "#2b2740"; c.fillRect(-bw / 2 - 2, bh / 2, bw + 4, 2);
+    // Dark recessed LED screen + subtle scanline sheen
+    c.fillStyle = "#0b1f14"; c.fillRect(-bw / 2 + 3, -bh / 2 + 3, bw - 6, bh - 12);
+    c.fillStyle = "rgba(125,255,106,.08)"; c.fillRect(-bw / 2 + 3, -bh / 2 + 3, bw - 6, 6);
+    // 3 LED speed pips along bottom bar of console
+    for (let i = 0; i < 3; i++) {
+      c.fillStyle = i <= stg ? (stg === 2 ? "#ffe85a" : "#7dff6a") : "#23362a";
+      c.fillRect(-20 + i * 16, bh / 2 - 7, 10, 4);
+    }
+    // Crisp bitmap digits with 1px dark drop shadow + glowing LED fill
+    const colMain = stg === 2 ? "#f2ff78" : "#7dff6a";
+    const colGlow = stg === 2 ? "rgba(242,255,120,.28)" : "rgba(125,255,106,.25)";
+    let cx0 = Math.round(-gw / 2), cy0 = Math.round(-bh / 2 + 3 + ((bh - 12) - gh) / 2);
+    for (const g of glyphs) {
+      for (let r = 0; r < 5; r++) for (let q = 0; q < g[r].length; q++) {
+        if (g[r][q] !== "1") continue;
+        const px = cx0 + q * ps, py = cy0 + r * ps;
+        c.fillStyle = colGlow; c.fillRect(px - 1, py - 1, ps + 2, ps + 2);
+        c.fillStyle = colMain; c.fillRect(px, py, ps, ps);
+      }
+      cx0 += (g[0].length + 1) * ps;
+    }
+    c.restore();
   }
   // the roll's size: it gets smaller as the mat unrolls (and grows back as it rolls back up)
   matRoll(e) { return 1 - 0.35 * Math.min(1, Math.abs(e.x - e.x0) / 1400); }
@@ -1472,6 +1547,8 @@ export class Game {
     const real = dt;
     this.realTime += real;
     if (this.koPunchT > 0) this.koPunchT = Math.max(0, this.koPunchT - real);
+    if (this.superZoomT > 0) this.superZoomT = Math.max(0, this.superZoomT - real);
+    this.lighting.update(real);
     if (this.slowmo > 0) { this.slowmo = Math.max(0, this.slowmo - real); dt *= 0.3; if (!this.slowmo) this.koFocus = null; }
     this.impact = Math.max(0, this.impact - real);
     this.updateCamera(real);
@@ -1492,7 +1569,7 @@ export class Game {
       if (p.type === "brick") { p.rot += p.spin * dt; if (p.y > GROUND - 10 && p.vy > 0) { p.y = GROUND - 10; p.vy *= -p.bounce; p.vx *= 0.85; p.spin *= 0.7; if (Math.abs(p.vy) < 140) p.vy = 0; } } }   // FGDF-56: toy bricks bounce on the floor
     this.parts = this.parts.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
-    this.pops = this.pops.filter((p) => p.t < 0.9);
+    this.pops = this.pops.filter((p) => p.t < (p.big ? 0.62 : 0.44));
 
     this.snapFighters();   // polish 2p: specials that start on the same tick see the same world whichever was pressed first
     if (this.casts.length) {
@@ -1600,14 +1677,19 @@ export class Game {
           const sl = f.trail[ti];
           if (sl.active) { sl.age += dt; if (sl.age > 0.18) sl.active = false; }
         }
-        if (f.mode?.type === "rush" && !f.ko && !this.reduceStageMotion()) {
+        const wantsTrail = !f.ko && !this.reduceStageMotion() && (
+          f.mode?.type === "rush" || f.cast || f.spPoseT > 0 || f.spLock ||
+          f.tumbleT > 0 || (f.stun > 0 && Math.hypot(f.vx, f.vy) > 420)
+        );
+        if (wantsTrail) {
           f.trailAcc = (f.trailAcc || 0) + dt;
-          if (f.trailAcc >= 0.032) {
+          if (f.trailAcc >= 0.034) {
             f.trailAcc = 0;
             const at = f.char && fightAtlas(f.char);
             const [trRow, trIdx] = at ? this.atlasPick(f, at) : ["sp", 0];
             const sl = f.trail[f.trailHead];
             sl.active = true; sl.x = f.x; sl.y = f.y; sl.face = f.face; sl.row = trRow; sl.idx = trIdx; sl.age = 0;
+            sl.tint = f.tumbleT > 0 ? "#ff7ec8" : (f.team === 0 ? "#5ceeff" : "#ffb84d");
             f.trailHead = (f.trailHead + 1) % f.trail.length;
           }
         }
@@ -1863,9 +1945,14 @@ export class Game {
         const xs = live.map((f) => f.x), lo = Math.min(...xs), hi = Math.max(...xs);
         tx = (lo + hi) / 2; tz = clamp(W / (hi - lo + 760), 1, 1.09);
       }
+      if (this.superZoomT > 0 && !this.koFocus) {
+        const su = clamp(this.superZoomT / 0.38, 0, 1);
+        tx = tx * 0.4 + this.superZoomX * 0.6;
+        tz = Math.max(tz, 1.0 + 0.13 * Math.sin(su * Math.PI * 0.78));
+      }
       if (this.koFocus) { tx = this.koFocus.x; tz = 1.2 + (this.koPunchT > 0 ? 0.06 * (this.koPunchT / 0.26) : 0); }
     }
-    const k = Math.min(1, dt * (this.koPunchT > 0 ? 15 : this.koFocus ? 7 : 3.2));
+    const k = Math.min(1, dt * (this.koPunchT > 0 ? 15 : this.koFocus ? 7 : this.superZoomT > 0 ? 9 : 3.2));
     this.cam.z += (tz - this.cam.z) * k;
     const half = W / (2 * this.cam.z);
     this.cam.x += (clamp(tx, half, W - half) - this.cam.x) * k;
@@ -1874,6 +1961,7 @@ export class Game {
 
   // --- Rendering ----------------------------------------------------------
   render() {
+    const tRender0 = typeof performance !== "undefined" ? performance.now() : 0;
     const c = this.ctx;
     c.save();
     if (this.shake > 0) {
@@ -1891,7 +1979,7 @@ export class Game {
     if (holidayHouse) {
       const pad = Math.ceil(this.shake);
       c.save(); c.translate(-pad, -pad);
-      this.houseBackdrop.draw(c, this.img.stage, this.time-this.stageClockStart, W+pad*2, H+pad*2, this.reduceStageMotion());
+      this.houseBackdrop.draw(c, this.img.stage, this.time-this.stageClockStart, W+pad*2, H+pad*2, this.reduceStageMotion(), this);
       c.restore();
     } else if (this.stageId === "fireside") {
       // Fireside Den v2: parallax pixel layers (src/firesideStage.js); the still composite covers the atlas load.
@@ -1902,31 +1990,31 @@ export class Game {
         if (this.img.stage?.naturalWidth) c.drawImage(this.img.stage, 0, 0, W + pad * 2, H + pad * 2);
       }
       c.restore();
-    } else if (this.img.stage?.naturalWidth) {
-      c.drawImage(this.img.stage, -20, -20, W + 40, H + 40);
     } else {
-      c.fillStyle = "#1a1446"; c.fillRect(-20, -20, W+40, H+40);
+      this.villageBackdrop.draw(c, this.img.stage, this, W, H, this.reduceStageMotion());
     }
     if (this.dark) { c.fillStyle = `rgba(10,5,30,${Math.min(0.65, this.dark * 0.5)})`; c.fillRect(-20, -20, W + 40, H + 40); }
+    this.lighting.drawFloorBounce(c, this.stageId, GROUND, this.time - this.stageClockStart, this.reduceStageMotion());
     // ents behind fighters
     for (const e of this.ents) if (BEHIND_KINDS.has(e.kind)) this.drawEnt(e);
     for (const f of this.drawOrder()) this.drawFighter(f);
     for (const e of this.ents) if (!BEHIND_KINDS.has(e.kind)) this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
-    if (this.stageId === "fireside") this.fireside.foreground(c, W, H);   // corner presents, below the feet line
+    this.lighting.drawSelectiveBloom(c, this, W, H, this.reduceStageMotion());
+    if (this.stageId === "fireside") this.fireside.foreground(c, W, H, this.time - this.stageClockStart, this.reduceStageMotion());
     c.restore();
     // Keep the near flakes soft/sparse and the HUD completely unobscured.
     if (holidayHouse) {
       this.houseBackdrop.foreground(c, this.time-this.stageClockStart, W, H, this.reduceStageMotion());
-    } else if (this.stageId !== "fireside") {   // Fireside Den is indoors: no falling snow in front of the fighters
-      c.fillStyle = "rgba(255,255,255,.85)";
-      for (const s of this.flakes) { c.beginPath(); c.arc(s.x, s.y, s.r, 0, Math.PI * 2); c.fill(); }
+    } else if (this.stageId !== "fireside") {   // Winter Village crisp 16-bit foreground pixel snow
+      this.villageBackdrop.foreground(c, this, W, H, this.reduceStageMotion());
     }
     if (this.whiteout > 0) { c.save(); c.globalAlpha = Math.min(0.55, this.whiteout * 2.6); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.restore(); }
     this.casts.forEach((c, i) => this.drawFlash(c, i));
     this.drawHud();
     this.drawCombos();
+    if (tRender0) this.lighting.recordFrameMs(performance.now() - tRender0);
     if (this.phase === "intro") {
       if (ROUND_INTRO - this.introT < .8) this.drawVersus();
       else this.drawBanner("ROUND " + this.round, Math.max(0, ROUND_INTRO - this.introT - .8), "GET READY");
@@ -1944,9 +2032,10 @@ export class Game {
     if (f.ko) frame = Math.min(4, 3 + Math.floor(f.koT * 3));
     if (f.anim === "jump") frame = jumpCel(f);
     const w = CELL_W * SCALE, h = CELL_H * SCALE;
-    // shadow
-    const shadowW = f.char && fightAtlas(f.char) ? Math.max(34, 70 * rankScale(fightAtlas(f.char))) : 70;
-    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(f.x, GROUND + 4, shadowW * (1 - (GROUND - f.y) / 1200), 14 * shadowW / 70, 0, 0, Math.PI * 2); c.fill();
+    // Stepped 16-bit pixel-grid contact shadow (quantized 4px art grid + dithered rim, zero vector bull's-eye)
+    const shadowW = f.char && fightAtlas(f.char) ? Math.max(40, 78 * rankScale(fightAtlas(f.char))) : 78;
+    const airK = clamp(1 - (GROUND - f.y) / 760, 0.35, 1);
+    this.drawPixelShadow(c, f.x, GROUND + 4, shadowW * airK, (13 * shadowW / 74) * (0.68 + 0.32 * airK), airK);
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
     const showingSpecial = f.cast || f.spPoseT > 0 || !!f.towerE || !!f.mode?.rule || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
@@ -1980,7 +2069,7 @@ export class Game {
     }
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -h + 50, 0.9, f.face);
     c.restore();
-    if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 4; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 60, 100, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
+    // fallback sprite flash omitted (atlas fighters use silhouette-masked source-atop flash)
     if (f.atk) {
       const a = f.atk, m = a.m;
       const prog = a.t < m.startup ? a.t / m.startup * 0.3 : a.t < m.startup + m.active ? 1 : Math.max(0, 1 - (a.t - m.startup - m.active) / m.recover);
@@ -2042,12 +2131,11 @@ export class Game {
       for (let ti = 0; ti < f.trail.length; ti++) {
         const sl = f.trail[ti];
         if (!sl.active) continue;
-        const a = Math.max(0, 1 - sl.age / 0.18) * 0.36;
+        const a = Math.max(0, 1 - sl.age / 0.20) * 0.42;
         if (a <= 0.01) continue;
         c.save();
         c.translate(Math.round(sl.x), Math.round(sl.y));
-        c.globalAlpha = a;
-        drawFightFrame(c, at, sl.row, sl.idx, sl.face);
+        this.lighting.drawTintedAfterimage(c, (o) => drawFightFrame(o, at, sl.row, sl.idx, sl.face), sl.tint || (f.team === 0 ? "#5ceeff" : "#ffb84d"), a);
         c.restore();
       }
     }
@@ -2198,24 +2286,72 @@ export class Game {
       c.translate(0, -((f.rollHop || 0) * Math.abs(Math.sin(k * hops * Math.PI)))); c.translate(0, -h / 2); c.rotate((f.rollDir || 1) * f.rollA); c.translate(0, h / 2); }   // Inna's mat / FGDF-52 rolling specials: they spin and hop, and land upright
     else if (f.flipT > 0) { c.translate(0, -bodyExtent(at).h); c.scale(1, -1); }
     drawFightFrame(c, at, row, idx, f.face);
+    if (!f.ko) this.lighting.drawFighterLighting(c, (o) => drawFightFrame(o, at, row, idx, f.face), this.stageId, f.x, f.y, this.time - this.stageClockStart, still);
     if (f.spikeT > 0 && !f.ko) this.drawSpikes(c, f, bodyExtent(at).h);
     if (f.guard && !f.ko) this.drawGuard(c, f, bodyExtent(at).h);
     if (f.paintT > 0) this.drawPaint(c, f, at, row, idx);
     if (f.burnT > 0) this.drawBurn(c, f, at, row, idx);
+    if (f.hitFlash > 0 || f.spFlashT > 0) this.drawHitFlash(c, f, at, row, idx);
     if (f.mode && f.mode.type === "flop") fx.santaHat(c, 6, -200 * rankScale(at), 0.9 * rankScale(at), f.face);
     c.restore();
     if (f.stinkT > 0 && !f.ko) this.drawStinkLines(c, f, bodyExtent(at).h);
-    if (f.spFlashT > 0) { c.save(); c.globalAlpha = Math.min(0.85, f.spFlashT * 20); c.fillStyle = "#fff7c2"; c.beginPath(); c.ellipse(f.x, f.y - 115, 68, 108, 0, 0, Math.PI * 2); c.globalCompositeOperation = "screen"; c.fill(); c.restore(); }
-    if (f.hitFlash > 0) { c.save(); c.globalAlpha = f.hitFlash * 2; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(f.x, f.y - 110, 55, 95, 0, 0, Math.PI * 2); c.globalCompositeOperation = "overlay"; c.fill(); c.restore(); }
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
-  // t195u: the guard: a chunky pixel shield (2x grid, dark outline) held in front of the body; flashes white on a block
+  // Stepped 16-bit pixel-grid contact shadow (snapped to 4px art grid, dithered outer rim, solid stance core)
+  drawPixelShadow(c, x, y, rx, ry, airK = 1) {
+    const P = 4;
+    const cx = Math.round(x / P) * P, cy = Math.round(y / P) * P;
+    const gx = Math.max(4, Math.round(rx / P)), gy = Math.max(2, Math.round(ry / P));
+    const dark = this.stageId === "village" ? 0.56 : this.stageId === "holiday-house" ? 0.44 : 0.42;
+    const rim = dark * 0.52;
+    c.save();
+    for (let dy = -gy; dy <= gy; dy++) {
+      const ny = dy / Math.max(1, gy);
+      const span = Math.floor(gx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+      if (span <= 0) continue;
+      const inner = Math.max(0, span - 1);
+      if (inner > 0 && Math.abs(dy) < gy) {
+        c.fillStyle = `rgba(12,8,28,${(dark * airK).toFixed(3)})`;
+        c.fillRect(cx - inner * P, cy + dy * P, inner * 2 * P, P);
+      }
+      c.fillStyle = `rgba(12,8,28,${(rim * airK).toFixed(3)})`;
+      if (Math.abs(dy) === gy) {
+        for (let dx = -span; dx < span; dx++) if (((dx + dy) & 1) === 0) c.fillRect(cx + dx * P, cy + dy * P, P, P);
+      } else {
+        c.fillRect(cx - span * P, cy + dy * P, P, P);
+        c.fillRect(cx + (span - 1) * P, cy + dy * P, P, P);
+      }
+    }
+    c.restore();
+  }
+
+  // Crisp silhouette-masked white/cream 16-bit hit-flash (source-atop on offscreen buffer; zero oval bleed onto stage)
+  drawHitFlash(c, f, at, row, idx) {
+    if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return;
+    const S = 512, cv = this.flashCv ||= (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(S, S) : Object.assign(document.createElement("canvas"), { width: S, height: S }));
+    const o = cv.getContext("2d");
+    o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.globalAlpha = 1; o.clearRect(0, 0, S, S);
+    o.imageSmoothingEnabled = false;
+    o.translate(S / 2, S - 24);
+    drawFightFrame(o, at, row, idx, f.face);
+    const isSp = f.spFlashT > 0;
+    const a = isSp ? clamp(f.spFlashT * 14, 0.25, 0.85) : clamp(f.hitFlash * 5.5, 0.2, 0.78);
+    o.globalCompositeOperation = "source-atop";
+    o.fillStyle = isSp ? "#fff6c4" : "#ffffff";
+    o.fillRect(-S / 2, -(S - 24), S, S);
+    o.globalCompositeOperation = "source-over"; o.setTransform(1, 0, 0, 1, 0, 0);
+    c.save(); c.globalAlpha = a; c.imageSmoothingEnabled = false;
+    c.drawImage(cv, -S / 2, -(S - 24));
+    c.restore();
+  }
+
+  // t195u: the guard: sleek forward-placed pixel energy shield held at blocking forearms (never buries defender's face)
   drawGuard(c, f, h) {
-    const P = 4, cols = [[0,1,1,0],[1,1,1,1],[1,1,1,1],[1,1,1,1],[1,1,1,1],[0,1,1,0]];   // 6 x 4 cells of 4 px = a 16 x 24 shield, scaled up below
-    const k = 3, w = 4 * P * k, hh = 6 * P * k, x0 = f.face * 46 - w / 2, y0 = -h * 0.62 - hh / 2;
+    const P = 4, cols = [[0,1,1,0],[1,1,1,1],[1,1,1,1],[1,1,1,1],[1,1,1,1],[0,1,1,0]];
+    const k = 2.5, w = 4 * P * k, hh = 6 * P * k, x0 = f.face * 58 - w / 2, y0 = -h * 0.56 - hh / 2;
     const fill = f.guardFlash > 0 ? "#ffffff" : "#7fd3ff", lite = "#d6f3ff", K = "#1a1430";
-    c.save(); c.globalAlpha = 0.9; c.imageSmoothingEnabled = false;
+    c.save(); c.globalAlpha = f.guardFlash > 0 ? 0.92 : 0.72; c.imageSmoothingEnabled = false;
     if (f.guardFlash > 0) {
       const pk = clamp(f.guardFlash / 0.18, 0, 1), cx = x0 + w / 2, cy = y0 + hh / 2, sc = 1 + 0.18 * pk;
       c.translate(cx, cy); c.scale(sc, sc); c.translate(-cx, -cy);
@@ -2467,9 +2603,10 @@ export class Game {
     for (const p of this.parts) {
       const k = p.t / p.life;
       if (p.type === "stinkfx") { this.drawStinkFx(c, p, k); continue; }
+      const dustTone = this.stageId === "fireside" ? "warm" : "snow";
       if (p.type === "pburst") pfx.burst(c, p.x, p.y, k, p.big, p.dir, p.cover, !!p.block);
-      else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s);
-      else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24);
+      else if (p.type === "puff") pfx.puff(c, p.x, p.y, k, p.s, dustTone);
+      else if (p.type === "dust") pfx.puff(c, p.x, p.y, k, p.r / 24, dustTone);
       else if (p.type === "flame") this.drawFlame(c, p.x, p.y, p.s, k, p.ph + p.t * 14);
       else if (p.type === "fring") this.drawFireRing(c, p, k);
       else if (p.type === "slash") this.drawFireSlash(c, p, k);
@@ -2498,21 +2635,25 @@ export class Game {
       else if (p.type === "bolt") fx.bolt(c, p.x1, p.y1, p.x2, p.y2, this.time, "#ffd84d");
     }
     for (const p of this.pops) {
-      const k = p.t / 0.9; let s = p.big ? 1.6 : p.small ? 0.6 : 1;
+      const dur = p.big ? 0.62 : 0.44;
+      const k = clamp(p.t / dur, 0, 1); let s = p.big ? 1.45 : p.small ? 0.62 : 1.0;
       const cyr = /[Ѐ-ӿ]/.test(p.text); let size = cyr ? 56 : 64;
       const fontOf = () => { c.font = cyr ? `700 ${size}px Nunito, sans-serif` : `${size}px 'Luckiest Guy', 'Trebuchet MS', sans-serif`; };
       c.save(); fontOf();
       // long callouts (SUPERINTELLIGENCE ACHIEVED!, НАПАРИЛСЯ!) wrap and/or shrink so they stay on screen
-      let lines = [p.text]; const maxW = W - 80; let widthOf = (t) => c.measureText(t).width * s;
-      if (p.text.includes("\n")) { lines = p.text.split("\n"); if (s > 1.2) s = 1.2; }   // FGDF-47: Yuriy's callout is stacked on purpose: SUPER / INTELLIGENCE / ACHIEVED!
+      let lines = [p.text]; const maxW = W - 120; let widthOf = (t) => c.measureText(t).width * s;
+      if (p.text.includes("\n")) { lines = p.text.split("\n"); if (s > 1.15) s = 1.15; }
       else if (widthOf(p.text) > maxW && p.text.includes(" ")) {
         const mid = Math.floor(p.text.length / 2); let i = p.text.lastIndexOf(" ", mid); if (i < 4) i = p.text.indexOf(" ", mid);
         if (i > 0) lines = [p.text.slice(0, i), p.text.slice(i + 1)];
       }
       let tw = Math.max(...lines.map(widthOf));
-      while (tw > maxW && size > 28) { size -= 4; if (s > 1.15) s = 1.15; fontOf(); tw = Math.max(...lines.map(widthOf)); }
-      const hw = tw / 2 + 30, px = clamp(p.x, hw, W - hw); c.translate(px, p.y - k * 60); c.scale(s * (k < 0.15 ? k / 0.15 : 1), s * (k < 0.15 ? k / 0.15 : 1)); c.rotate(-0.08);
-      c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      while (tw > maxW && size > 28) { size -= 4; if (s > 1.1) s = 1.1; fontOf(); tw = Math.max(...lines.map(widthOf)); }
+      const popS = k < 0.16 ? (0.6 + 0.52 * (k / 0.16)) : k < 0.28 ? (1.12 - 0.12 * ((k - 0.16) / 0.12)) : 1.0;
+      const hw = (tw * popS) / 2 + 56, px = clamp(p.x, hw, W - hw);
+      const py = clamp(p.y - k * 72, 130, H - 90);
+      c.translate(px, py); c.scale(s * popS, s * popS); c.rotate(-0.08);
+      c.globalAlpha = k > 0.62 ? clamp((1 - k) / 0.38, 0, 1) : 1;
       fontOf(); c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 12; c.strokeStyle = "#1a0b2e"; c.fillStyle = p.color || "#ffd23f";
       const lh = size + 10; lines.forEach((line, i) => { const yy = (i - (lines.length - 1) / 2) * lh; c.strokeText(line, 0, yy); c.fillText(line, 0, yy); });
       c.restore();

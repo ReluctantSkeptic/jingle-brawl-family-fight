@@ -224,7 +224,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
 
   // ---------------------------------------------------------------- board + layers
   const snow = new PixelSnow($(".ts-snow"), { count: 80 });
-  const holidayFx = mountHolidayMenuFx(ts, { isActive: () => ts.isConnected, showGarland: false, showTopHalos: true, hearthGlow: true, cameoEnabled: true, safeMarginX: 54, cameoSide: "left", sleighYMin: 24, sleighYRange: 20 });
+  const holidayFx = mountHolidayMenuFx(ts, { isActive: () => ts.isConnected, showGarland: false, showTopHalos: true, hearthGlow: true, cameoEnabled: true, safeMarginX: 54, cameoSide: "left", sleighYMin: 44, sleighYRange: 16 });
   const board = mountBoard(ts, { onChange: (o, w, h) => { snow.resize(w, h); } });
   watchInputHintMode((mode) => {
     ts.dataset.hint = mode;

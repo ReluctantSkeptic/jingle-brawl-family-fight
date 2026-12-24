@@ -137,6 +137,8 @@ export class FiresideBackdrop {
     let name = "cat" + (Math.floor(t / 1.3) % 2);
     if (this.wake > 0) name = "cat3"; else if (this.twitch > 0) name = "cat2";
     const r = F.rects[name], x = cx + wall, y = cy - r[3];
+    this.sc.fillStyle = "rgba(28,14,12,0.52)";
+    this.sc.fillRect(Math.round(x + 2), Math.round(cy), r[2] - 4, 1);
     this.blit(name, x, y);
     if (this.wake > 3.3) this.blit("bang", x + 3, y - 7 - (Math.floor(t * 8) % 2));
     else if (!still && this.wake <= 0) {
@@ -180,15 +182,23 @@ export class FiresideBackdrop {
     return true;
   }
 
-  // Corner presents in front of the fighters. They sit below the feet line (art row 248+), so they never cover a
-  // body, and the HUD is drawn after them.
-  foreground(c, w, h) {
-    if (!this.load?.decoded) return;
-    const k = w / AW, fg = this.shift(RATE.fg);
-    c.save(); c.imageSmoothingEnabled = false;
-    for (const [n, x] of [["fgL", 2], ["fgR", AW - F.rects.fgR[2] - 2]]) {
-      const r = F.rects[n];
-      c.drawImage(this.atlas, r[0], r[1], r[2], r[3], Math.round(x + fg) * k, (AH - r[3]) * k, r[2] * k, r[3] * k);
+  // Subtle warm floating fireplace dust/ember motes in foreground (multi-layer parallax, avoids HUD).
+  foreground(c, w, h, t = 0, still = false) {
+    if (!this.load?.decoded || still) return;
+    const k = w / AW;
+    const pxOff = (this.pan || 0) * 1.6 * k;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 12; i++) {
+      const ph = (t * (0.14 + (i % 4) * 0.035) + i * 0.31) % 1;
+      const isEmber = i >= 8;
+      const baseX = isEmber ? (315 + ((i * 23) % 78)) : (180 + ((i * 41) % 210));
+      const mx = (baseX + Math.sin(t * (isEmber ? 2.2 : 1.3) + i * 2.1) * (isEmber ? 10 : 16)) * k + pxOff;
+      const my = ((isEmber ? 218 : 210) - ph * (isEmber ? 135 : 110)) * k;
+      const a = Math.sin(ph * Math.PI) * (isEmber ? 0.42 : 0.28);
+      if (a <= 0.01) continue;
+      c.fillStyle = isEmber ? `rgba(255,152,62,${a.toFixed(3)})` : `rgba(255,216,138,${a.toFixed(3)})`;
+      c.fillRect(Math.round(mx), Math.round(my), Math.round(k), Math.round(k));
     }
     c.restore();
   }

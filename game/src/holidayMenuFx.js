@@ -593,9 +593,10 @@ export function mountHolidayMenuFx(board, options = {}) {
     const rEnd = d2x + 6;
     bg.fillRect(Math.round(Math.min(rStart, rEnd)), sy + 6, Math.abs(Math.round(rEnd - rStart)), 1);
 
-    drawSprite(bg, SPR_SLEIGH, sx, sy, 1, flip, 0.98);
-    drawSprite(bg, deerSpr, d1x, d1y, 1, flip, 0.98);
-    drawSprite(bg, deerSpr, d2x, d2y, 1, flip, 1);
+    const edgeFade = Math.max(0, Math.min(1, Math.min((sx + 10) / 36, (VW - 48 - sx) / 36)));
+    drawSprite(bg, SPR_SLEIGH, sx, sy, 1, flip, 0.98 * edgeFade);
+    drawSprite(bg, deerSpr, d1x, d1y, 1, flip, 0.98 * edgeFade);
+    drawSprite(bg, deerSpr, d2x, d2y, 1, flip, edgeFade);
 
     // Rudolph's glowing pulsing red nose
     const noseX = flip ? d2x : d2x + 12;
@@ -635,7 +636,7 @@ export function mountHolidayMenuFx(board, options = {}) {
       rise = p * p;
     }
     const visibleH = Math.round(h * rise);
-    const y = VH - visibleH + cameoSink;
+    const y = Math.round(VH - visibleH - 10);
     const frameB = Math.floor(t * 3.2) % 2 === 1;
     drawSprite(fg, frameB ? spec.b : spec.a, cameo.x, y, spec.scale, cameo.flip, 0.96);
 

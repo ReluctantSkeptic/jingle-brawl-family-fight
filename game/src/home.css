@@ -6,14 +6,14 @@
 .ts-bg { position: absolute; inset: -16px -30px; overflow: hidden; }
 .ts-backdrop { position: absolute; left: 0; top: 0; width: calc(100% + 36px); height: calc(100% + 9px); object-fit: cover; object-position: 50% 70%; animation: ts-drift 24s steps(48) infinite alternate; }
 @keyframes ts-drift { from { transform: translate(0, 0); } to { transform: translate(-36px, -9px); } }
-.ts-tint { position: absolute; inset: 0; background: linear-gradient(rgba(8,4,30,.82) 0 6%, rgba(8,4,30,.55) 6% 14%, rgba(8,4,30,.25) 14% 26%, transparent 26% 66%, rgba(8,4,30,.35) 66% 80%, rgba(8,4,30,.7) 80%); }
+.ts-tint { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,4,30,.76) 0%, rgba(8,4,30,.34) 18%, rgba(8,4,30,.04) 45%, rgba(8,4,30,.18) 72%, rgba(8,4,30,.78) 100%); }
 .ts-rays { position: absolute; left: 50%; top: 32%; width: 840px; height: 840px; margin: -420px 0 0 -420px; opacity: .2; transition: opacity .4s; }
 @keyframes ts-spin { to { transform: rotate(360deg); } }
 .ts-lights { position: absolute; left: 0; top: 0; width: 960px; height: 39px; z-index: 6; }
 .ts-snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
-.ts-ground { position: absolute; left: -6px; right: -6px; bottom: 0; height: 45px; z-index: 3;
-  background: linear-gradient(#ffffff 0 2px, #e4f0ff 2px 10px, #c3d8f6 10px 21px, #93acdc 21px 33px, #6a7fbc 33px);
-  clip-path: polygon(0 14px, 4% 8px, 9% 10px, 15% 2px, 22% 9px, 30% 4px, 37% 12px, 45% 6px, 52% 9px, 60% 1px, 68% 9px, 75% 4px, 83% 10px, 90% 2px, 96% 9px, 100% 6px, 100% 100%, 0 100%); }
+.ts-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; z-index: 3;
+  background: linear-gradient(180deg, rgba(8,4,26,0) 0%, rgba(8,4,26,.82) 45%, rgba(8,4,26,.94) 100%);
+  border-top: 0; }
 
 /* Title fighters */
 .ts-fighter { position: absolute; bottom: 21px; z-index: 4; transition: transform .45s cubic-bezier(.5,0,.3,1), opacity .3s; }
@@ -54,7 +54,7 @@
 .ts:not([data-view="title"]) .ts-fighter { opacity: 0; transform: translateY(60px); }
 .ts:not([data-view="title"]) .ts-rays { opacity: .08; }
 .ts[data-view="menu"] { --ls: .56; }
-.ts[data-view="menu"] .ts-logo { left: 21px; margin-left: 0; top: 12px; }
+.ts[data-view="menu"] .ts-logo { left: 21px; margin-left: 0; top: 34px; }
 .ts[data-view="family"] .ts-logo, .ts[data-view="standings"] .ts-logo, .ts[data-view="join"] .ts-logo, .ts[data-view="howto"] .ts-logo, .ts[data-view="offline"] .ts-logo { opacity: 0; transition: opacity .2s; }
 .ts-keys > div { display: none; }
 .ts[data-view="title"] .ts-keys [data-for="title"], .ts[data-view="menu"] .ts-keys [data-for="menu"], .ts[data-view="family"] .ts-keys [data-for="family"],
@@ -298,9 +298,3 @@
 .ts-st-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ts-st-who img { width: 28px; height: 28px; object-fit: cover; image-rendering: pixelated; border: 1px solid #0e061e; flex: 0 0 auto; }
 .ts-st-who b { font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ts-st-fam { display: inline-block; padding: 2px 6px; font-size: 10px; text-align: center; }
-.ts-st-fam.is-st { background: #8f162a; color: #ffd4dc; }
-.ts-st-fam.is-kb { background: #143f91; color: #d4e8ff; }
-.ts-st-fam.is-both { background: #5b2e91; color: #f0dbff; }
-.ts-st-trophies { color: var(--gold); }
-.ts-st-wins { color: #7dff9b; }

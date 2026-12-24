@@ -153,7 +153,7 @@ export class ArcadeHud {
     const px = [[3, 0], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [1, 5], [2, 5], [4, 5], [5, 5], [0, 6], [6, 6]];
     c.fillStyle = "#0e061e"; for (const [a, b] of px) c.fillRect(x + a * 1.5 - 1, y + b * 1.5 - 1, 3.5, 3.5);
     const glint = on && Math.floor(this.t * 4) % 4 === 0;
-    for (const [a, b] of px) { c.fillStyle = on ? (b < 3 ? (glint ? "#ffffff" : "#fff07a") : "#ffae2a") : (b < 3 ? "#4a3c6a" : "#3a2c56"); c.fillRect(x + a * 1.5, y + b * 1.5, 1.5, 1.5); }
+    for (const [a, b] of px) { c.fillStyle = on ? (b < 3 ? (glint ? "#ffffff" : "#fff488") : "#ffae2a") : (b < 3 ? "#8b82b8" : "#564c82"); c.fillRect(x + a * 1.5, y + b * 1.5, 1.5, 1.5); }
   }
   center(game, me, cpu) {
     const { c } = this, m = this.m, cx = m.W / 2, y = m.top - 3;
@@ -175,18 +175,23 @@ export class ArcadeHud {
     const { c } = this, m = this.m, mirror = s === 1;
     const w = m.meterW, h = 9, y = m.meterY, x = mirror ? m.W - 16 - w : 16;
     const v = Math.max(0, Math.min(1, f.meter / 100)), full = v >= 1;
-    c.fillStyle = "#0e061e"; c.fillRect(x - 3, y - 3, w + 6, h + 6);
-    c.fillStyle = "#c8c4ff"; c.fillRect(x - 2, y - 2, w + 4, 1);
-    c.fillStyle = "#8a86c8"; c.fillRect(x - 2, y - 1, w + 4, h + 2);
-    c.fillStyle = "#4a4688"; c.fillRect(x - 2, y + h + 1, w + 4, 1);
-    c.fillStyle = "#0b0820"; c.fillRect(x, y, w, h);
     const fw = Math.round(w * v), flash = full && Math.floor(this.t * 8) % 2 === 0;
+    c.fillStyle = "#0e061e"; c.fillRect(x - 3, y - 3, w + 6, h + 6);
+    c.fillStyle = full ? (flash ? "#fffbe0" : "#ffd23f") : "#c8c4ff"; c.fillRect(x - 2, y - 2, w + 4, 1);
+    c.fillStyle = full ? "#c87818" : "#8a86c8"; c.fillRect(x - 2, y - 1, w + 4, h + 2);
+    c.fillStyle = full ? "#7a420c" : "#4a4688"; c.fillRect(x - 2, y + h + 1, w + 4, 1);
+    c.fillStyle = "#0b0820"; c.fillRect(x, y, w, h);
     const cols = full ? (flash ? ["#ffffff", "#fffbd0", "#fff07a", "#ffd23f", "#ffae2a"] : ["#fffbd0", "#fff07a", "#ffae2a", "#f08a22", "#e4641c"]) : ["#e0f4ff", "#b0e0ff", "#6ab8ff", "#4aa3ff", "#2a6ad8"];
     for (let r = 0; r < h; r++) { c.fillStyle = cols[Math.min(4, Math.floor((r / h) * 5))]; c.fillRect(mirror ? x + w - fw : x, y + r, fw, 1); }
     if (fw > 2 && motionOK()) { const gx = (this.t * 140) % (w + 40) - 20; if (gx > 0 && gx < fw) { c.fillStyle = "rgba(255,255,255,.7)"; c.fillRect(mirror ? x + w - gx : x + gx, y + 1, 2, h - 2); } }
     c.fillStyle = "#0e061e"; for (const k of [1 / 3, 2 / 3]) c.fillRect(Math.round(x + w * k), y, 1, h);
-    const lab = pxText(full ? "MAX" : "SP", { font: FONT.neo, size: 16, bands: [full ? (flash ? "#ffffff" : "#ffd23f") : "#cfe3ff"] });
-    c.drawImage(lab, mirror ? x - lab.width - 3 : x + w + 4, Math.round(y + h / 2 - lab.height / 2));
+    // Crisp high-contrast SP / MAX pill badge (legible over snow, wood, or dark stone)
+    const lab = pxText(full ? "MAX" : "SP", { font: FONT.j15, size: 18, bands: full ? (flash ? WHITE : GOLD) : ["#ffffff", "#d8ecff", "#9fd0ff"], shadow: false });
+    const bx = mirror ? x - lab.width - 10 : x + w + 5, by = y - 3, bw = lab.width + 6, bh = h + 6;
+    c.fillStyle = "#0e061e"; c.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    c.fillStyle = full ? (flash ? "#ffd23f" : "#c87818") : "#6e68a8"; c.fillRect(bx, by, bw, bh);
+    c.fillStyle = "#120c28"; c.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+    c.drawImage(lab, Math.round(bx + 3), Math.round(by + (bh - lab.height) / 2));
   }
   drawCombos(dt) {
     const { c } = this, m = this.m;

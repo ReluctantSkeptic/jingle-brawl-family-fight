@@ -179,6 +179,7 @@ const timeState=seconds=>{
 };
 
 export class HouseBackdrop {
+  constructor() { this.pan = 0; this.lastT = null; }
   prepare(url=STAGES[1].url) {
     if(this.load) return this.load;
     this.load={image:null,decoded:false};
@@ -196,8 +197,14 @@ export class HouseBackdrop {
     return entry;
   }
 
-  draw(c,_unusedLegacyImage,seconds,w,h,reduced=false) {
+  draw(c,_unusedLegacyImage,seconds,w,h,reduced=false,game=null) {
     if(!this.load?.decoded)return;
+    const dt=this.lastT==null?0:clamp(seconds-this.lastT,0,0.1);
+    this.lastT=seconds;
+    const live=game?.fighters?.filter(f=>!f.ko)||[];
+    const mid=live.length?live.reduce((a,f)=>a+f.x,0)/live.length:960;
+    const targetPan=reduced?0:clamp(((mid-960)/960)*-14,-14,14);
+    this.pan+=reduced?0:(targetPan-this.pan)*Math.min(1,dt*4.5||0.15);
     const pose=reduced?{tick:0,t:0,gain:0}:timeState(seconds);
     if(this.lastTick!==pose.tick) {
       const p=this.ctx;
@@ -214,13 +221,15 @@ export class HouseBackdrop {
       if(pose.tick!==0) weather(p,pose.t,pose.snowGain,false);
       this.lastTick=pose.tick;
     }
-    c.save();c.imageSmoothingEnabled=false;c.drawImage(this.scene,0,0,w,h);c.restore();
+    const ox=Math.round(this.pan);
+    const pad=16;
+    c.save();c.imageSmoothingEnabled=false;c.drawImage(this.scene,-pad+ox,0,w+pad*2,h);c.restore();
   }
 
   foreground(c,seconds,w,h,reduced=false) {
     if(reduced||!this.load?.decoded)return;
     const pose=timeState(seconds);
     if(pose.tick===0)return;
-    c.save();c.scale(w/HOUSE_W,h/HOUSE_H);weather(c,pose.t,pose.snowGain,true);c.restore();
+    c.save();c.translate(Math.round(this.pan*1.55),0);c.scale(w/HOUSE_W,h/HOUSE_H);weather(c,pose.t,pose.snowGain,true);c.restore();
   }
 }
