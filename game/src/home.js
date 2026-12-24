@@ -15,6 +15,7 @@ import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { getStandings, getTopLeaders, resetWinTracker } from "./tournament.js";
 import { rotatingBackdrop } from "./stageRotation.js";
 import { watchInputHintMode } from "./inputHint.js";
+import { mountHowToPlayControls } from "./howToPlayControls.js";
 import { unlockAudioFromGamepad } from "./audio.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -56,9 +57,12 @@ function familyCard(id, i) {
 const HOWTO_KB = [
   [["◀", "▶"], "MOVE"], [["▲"], "JUMP"], [["▼"], "CROUCH"], [["A"], "JAB"], [["S"], "BIG PUNCH"], [["Z"], "KICK"], [["X"], "BIG KICK"], [["C"], "SPECIAL"],
 ];
+// Gamepad How to Play: the SN30 Pro diagram replaces this list, but the list keeps the same real mapping
+// (Y left = Jab, X top = Big Punch, A bottom = Kick, B right = Big Kick, all four shoulders/triggers = Special).
 const HOWTO_PAD = [
-  [["D-PAD"], "MOVE", "pad"], [["LB"], "SPECIAL", "pad"], [["▼"], "CROUCH", "key"], [["WEST"], "JAB", "pad"], [["NORTH"], "BIG PUNCH", "pad"], [["SOUTH"], "KICK", "pad"], [["EAST"], "BIG KICK", "pad"], [["RB"], "SPECIAL", "pad"],
+  [["D-PAD"], "MOVE", "pad"], [["▲"], "JUMP", "key"], [["▼"], "CROUCH", "key"], [["Y"], "JAB", "fixed"], [["X"], "BIG PUNCH", "fixed"], [["A"], "KICK", "fixed"], [["B"], "BIG KICK", "fixed"], [["L1", "L2", "R1", "R2"], "SPECIAL", "pad"], [["START"], "PAUSE", "pad"],
 ];
+const HOWTO_PAD_COMBOS = "DOWN + PUNCH = UPPERCUT · DOWN + KICK = LOW SWEEP · JUMP + PUNCH/KICK = AIR ATTACK";
 function renderHowToMoves(mode) {
   const isPad = mode === "gamepad";
   const rows = isPad ? HOWTO_PAD : HOWTO_KB;
@@ -68,7 +72,7 @@ function renderHowToMoves(mode) {
     : `${glyph("A")}<em>▸</em>${glyph("Z")}<em>▸</em>${glyph("X")}`;
   return `<h3 class="ts-sub">${sub}</h3>
     <ul>${rows.map(([g, t, kind]) => `<li><span>${g.map((x) => glyph(x, kind || "key")).join("")}</span><b>${t}</b></li>`).join("")}</ul>
-    <p class="ts-combo"><span>${combo}</span><b class="px-jy">COMBO!</b></p>`;
+    ${isPad ? `<p class="ts-combo ts-combo-pad"><b class="px-jy">${HOWTO_PAD_COMBOS}</b></p>` : `<p class="ts-combo"><span>${combo}</span><b class="px-jy">COMBO!</b></p>`}`;
 }
 
 export function mountHome({ root, startHost, sound = () => {}, loadFighter = null }) {
@@ -184,6 +188,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
         </ol>
         <p class="ts-meter"><i></i><b>FULL = SPECIAL</b></p>
       </div>
+      <div class="htp-controls" data-howto-pad hidden></div>
       <button type="button" class="ts-back px-plate" data-back aria-label="Back"><b>◀</b> BACK</button>
     </section>
 
@@ -232,6 +237,14 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     for (const d of ts.querySelectorAll(".ts-keys [data-for]")) d.innerHTML = set[d.dataset.for] || "";
     const movesEl = $("[data-howto-moves]");
     if (movesEl) movesEl.innerHTML = renderHowToMoves(mode);
+    // Gamepad: show the SN30 Pro fight-controls diagram. Keyboard / touch keep the command list + PARTY panel.
+    const howto = $(".ts-howto"), padEl = $("[data-howto-pad]");
+    if (howto && padEl) {
+      const pad = mode === "gamepad";
+      howto.classList.toggle("is-pad-diagram", pad);
+      padEl.hidden = !pad;
+      if (pad && !padEl.querySelector("svg")) mountHowToPlayControls(padEl, { fontBase: "/fonts/", menu: false });
+    }
   });
   rotatingBackdrop($(".ts-backdrop"), { dark: 0.42 });
   new LightString($(".ts-lights"));

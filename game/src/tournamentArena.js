@@ -15,6 +15,7 @@ import { padEchoHeld, CONFIRM_KEYS, BACK_KEYS } from "./consoleNav.js";
 import { menuButtonLetters } from "./gamepad.js";
 import { rotatingBackdrop, STAGE_ROTATION, rotationStage, takeRotationStart, saveRotationPos } from "./stageRotation.js";
 import { playMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle, unlockAudioFromGamepad } from "./audio.js";
+import { playStageMusic, preloadStageMusic, pauseStageMusic, resumeStageMusic } from "./stageMusic.js";
 import {
   createTournament,
   getCurrentMatch,
@@ -481,6 +482,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
 
     try {
       const stageEntry = STAGES[stageIdx] || STAGES[0];
+      preloadStageMusic(stageEntry.id);   // buffer this stage's carol while the match loads
       const stageReady = stageEntry.native
         ? game.houseBackdrop.prepare(stageEntry.url).ready
         : stageEntry.id === "fireside"
@@ -514,7 +516,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
       game.stageClockStart = game.time;
 
       hudDraw.setFighters(BY_ID[cur.p1], BY_ID[cur.p2], face);
-      playMusic("fight");
+      playStageMusic(game.stageId);
       beginRound({ wipeIn: true });
     } catch (err) {
       startingFight = false;
@@ -675,6 +677,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (on && screen !== "fight") return;
     paused = on;
     clearControls();
+    if (on) pauseStageMusic(); else resumeStageMusic();
     if (on) {
       const c1 = BY_ID[activeMatch?.p1], c2 = BY_ID[activeMatch?.p2];
       $("[data-pause-match]").textContent = c1 && c2 ? (c1.name + " vs " + c2.name) : "";

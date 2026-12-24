@@ -11,6 +11,8 @@ import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { connect } from "./net.js";
 import { fightAtlas, preloadFightAtlas } from "./fightAtlas.js";
 import { unlockAudio, unlockAudioFromGamepad, playMenuSound, playMusic, sfx, mountMuteToggle, showMuteToggle, silenceDevice } from "./audio.js";
+import "./stageMusic.js";   // registers the Silent Night menu track + per-stage carols
+import { preloadStageMusic, stopStageMusic } from "./stageMusic.js";
 import { PadTracker } from "./gamepad.js";
 import { createMenuStack } from "./menuEngine.js";
 import { BACK_KEYS } from "./consoleNav.js";
@@ -567,6 +569,7 @@ async function host(code) {
     const requested = signature(list), ids = [...new Set(list.map(p => p.char))];
     const stage = STAGES[stageIndex], backdrop = loadStage(stage);
     starting = true; renderLobby(); sfx.vs();
+    preloadStageMusic(STAGES[stageIndex]?.id);   // buffer the stage carol while the VS beat loads fighters
     let timeout;
     try {
       // Drawing and contact use the same decoded sheet from the very first frame.
@@ -760,7 +763,8 @@ async function host(code) {
       if (returning.has(p.pid)) { p.ready = false; p.sitting = false; game.releaseInput(p.pid); }
     }
     $("#arena").classList.add("hidden"); $("#lobby").classList.remove("hidden");
-    playMusic("select"); showMuteToggle(true);
+    stopStageMusic();   // a match that ended without a K.O. stinger
+    playMusic("select"); showMuteToggle(true);   // menu carol again (the lobby used to stay silent after a K.O.)
     renderLobby(); mountHostMenu(); broadcast();
   }
   for (const type of ["click", "pointerdown", "keydown"]) document.addEventListener(type, unlockAudio, { capture: true });

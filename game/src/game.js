@@ -2,7 +2,8 @@
 import { BY_ID, TEAMS, MOVES, AIR_MOVE, CROUCH_MOVE, ROW_FALLBACK } from "./roster.js";
 import { hitZone, flinchPick } from "./flinch.js";   // t222u directional flinches
 import * as fx from "./fx.js";
-import { sfx as liveSfx, playMusic } from "./audio.js";
+import { sfx as liveSfx } from "./audio.js";
+import { playStageMusic } from "./stageMusic.js";   // per-stage Christmas carols
 // The attract demo plays under the title theme, so it stays quiet.
 const quietSfx = new Proxy({}, { get: () => () => {} });
 import { fightAtlas, facingRows, attackFrame, drawFightFrame, rankScale, tipOffset, drawnTipOffset, bodyExtent, fighterScale, fxSheet, drawFxFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
@@ -178,7 +179,7 @@ export class Game {
     }));
     this.finishReason = null;
     this.timer = this.hooks.demo ? 12 : (this.hooks.roundTime ?? ROUND_TIME); this.phase = "intro"; this.introT = ROUND_INTRO; this.lastTick = null;
-    this.sfx.round(); if (!this.hooks.demo) playMusic("fight");
+    this.sfx.round(); if (!this.hooks.demo) playStageMusic(this.stageId);
   }
 
   get(pid) { return this.fighters.find((f) => f.pid === pid); }

@@ -1,0 +1,15 @@
+/* Jingle Brawl - How to Play gamepad diagram (native SVG). Pair with howToPlayControls.js.
+   Uses the game's own fonts (/fonts/jersey25.woff2, /fonts/press-start-2p.woff2), already declared in pixel.css. */
+.htp-controls { display: grid; gap: 12px; width: 100%; }
+.htp-controls svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.htp-controls .htp-fight { aspect-ratio: 1280 / 720; }
+.htp-controls .htp-menu { aspect-ratio: 1280 / 440; }
+
+/* Full-screen gamepad How to Play layout (replaces the two-column .ts-moves + .ts-party on gamepad).
+   The board is 960x540 logical px (.px-board), fight diagram only (menu: false): ~718x404, so 1280->718 scale 0.56. */
+.ts-howto.is-pad-diagram .ts-moves,
+.ts-howto.is-pad-diagram .ts-party { display: none !important; }
+.ts-howto .htp-controls { position: absolute; left: 24px; right: 24px; top: 76px; bottom: 50px; display: grid;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; justify-items: center; align-content: start; gap: 6px; }
+.ts-howto .htp-controls .htp-fight { width: auto; height: 404px; }
+.ts-howto .htp-controls .htp-menu { width: auto; height: 104px; }

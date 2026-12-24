@@ -198,7 +198,13 @@ function pump() {
     seq.i = (seq.i + 1) % t.steps; seq.next += spb;
   }
 }
+const liveHooks = new Set();
+/** File music (stageMusic.js) retries playback whenever the context is running. */
+export function onAudioLive(fn) { liveHooks.add(fn); }
+function notifyLive() { if (ac?.state === "running") for (const fn of liveHooks) { try { fn(); } catch {} } }
+
 function startWanted() {
+  notifyLive();
   if (!wanted || !live() || seq?.name === wanted) return;
   halt();
   seq = { name: wanted, i: 0, next: ac.currentTime + 0.08, timer: setInterval(pump, PUMP_MS) };
@@ -207,14 +213,37 @@ function startWanted() {
 function halt() { if (seq) clearInterval(seq.timer); seq = null; }
 
 /** Ask for a loop ("title", "select", "fight"). It starts after the first gesture. */
-export function playMusic(name) {
+export function playMusic(name, { synth = false } = {}) {
   if (!Object.hasOwn(TRACKS, name) || deviceSilent) return;
+  // synth:true = the file-music fallback asking for the old synthesized loop; it must not be routed back to the file track.
+  if (!synth && (name === "title" || name === "select") && menuTrackHook) {
+    wanted = null; halt();
+    if (globalThis.window?.ShieldBridge) openAndResume();
+    menuTrackHook();
+    return;
+  }
   if (wanted === name && seq?.name === name) return;
   wanted = name;
   if (globalThis.window?.ShieldBridge) openAndResume();
   startWanted();
 }
-export function stopMusic() { wanted = null; halt(); }
+/** Stop only the synthesized sequencer (used by the file-music fallback, which must not stop itself). */
+export function stopSynthMusic() { wanted = null; halt(); }
+export function stopMusic() { wanted = null; halt(); for (const fn of stopHooks) { try { fn(); } catch {} } }
+const stopHooks = new Set();
+/** File music registers here so stopMusic() and the KO/win/VS/game-over stingers stop it too. */
+export function onMusicStop(fn) { stopHooks.add(fn); }
+
+// Hooks for streamed file music (stageMusic.js): same music bus, context and mute state.
+export const musicBus = () => (ac ? musicOut() : null);
+export const audioContext = () => ac;
+export const audioIsLive = () => live();
+export const isDeviceSilent = () => deviceSilent;
+/** Shield WebView: open/resume the context the same way playMusic does. */
+export function wakeAudio() { if (!deviceSilent && globalThis.window?.ShieldBridge) return openAndResume(); }
+let menuTrackHook = null;
+/** Route "title"/"select" to the Silent Night menu file (stageMusic.js). */
+export function setMenuTrackHook(fn) { menuTrackHook = fn; }
 
 // ------------------------------------------------------------------ mute
 export const isMuted = () => muted;
@@ -225,6 +254,7 @@ export function setMuted(on) {
   if (muted) halt(); else startWanted();
   for (const fn of muteListeners) fn(muted);
 }
+export function onMuteChange(fn) { muteListeners.add(fn); }
 export const toggleMuted = () => setMuted(!muted);
 
 const ICON_ON = '<svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10L5 10H2z"/><path fill="currentColor" d="M11 5h1v6h-1zM13 3h1v10h-1z"/></svg>';

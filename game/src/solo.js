@@ -20,6 +20,7 @@ import { createInputGate, stepGrid, NAV_KEYS, CONFIRM_KEYS, BACK_KEYS, padEchoHe
 import { createMenuStack } from "./menuEngine.js";
 import { TEAMS } from "./roster.js";
 import { playMusic, stopMusic, playMenuSound, sfx, mountMuteToggle, showMuteToggle, unlockAudioFromGamepad } from "./audio.js";
+import { preloadStageMusic, pauseStageMusic, resumeStageMusic } from "./stageMusic.js";
 import { recordMatchResult } from "./tournament.js";
 import { rotatingBackdrop } from "./stageRotation.js";
 
@@ -196,11 +197,13 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     <aside class="arc-guide arc-xbox" aria-hidden="true">
       <h3>CONTROLLER</h3>
       <ul>
+        <!-- Positional tokens resolved to the printed letters of the connected pad (inputHint.js resolvePadLabel).
+             SN30 Pro / Shield X-Input: Y (left) Jab, X (top) Big Punch, A (bottom) Kick, B (right) Big Kick. Real Xbox pad: X left, Y top. -->
         <li>${faceBtn("WEST")}<b>JAB</b></li>
         <li>${faceBtn("NORTH")}<b>BIG PUNCH</b></li>
         <li>${faceBtn("SOUTH")}<b>KICK</b></li>
         <li>${faceBtn("EAST")}<b>BIG KICK</b></li>
-        <li><i class="xb xb-t">LB</i><i class="xb xb-t">RB</i><i class="xb xb-t">LT</i><i class="xb xb-t">RT</i><b>SPECIAL</b></li>
+        <li><i class="xb xb-t">L1</i><i class="xb xb-t">L2</i><i class="xb xb-t">R1</i><i class="xb xb-t">R2</i><b>SPECIAL</b></li>
         <li><i class="xb xb-t">▲</i><b>JUMP</b></li>
         <li><i class="xb xb-t">▼</i><b>CROUCH</b></li>
         <li><i class="xb xb-t">L STICK</i><b>MOVE</b></li>
@@ -227,9 +230,10 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     showMuteToggle(name !== 'fight');
     if (name === 'title' || name === 'select') playMusic(name);
     else if (name === 'vs') { sfx.vs(); stopMusic(); }
-    else if (name === 'fight') { if (game?.phase === 'intro' || game?.phase === 'fight') playMusic('fight'); }
+    else if (name === 'fight') { if (game?.phase === 'intro' || game?.phase === 'fight') resumeStageMusic(); }   // back from pause: continue the stage carol
     else if (name === 'results') { if (stats.cleared) sfx.win(); else sfx.gameOver(); stopMusic(); }
-    else stopMusic(); // continue countdown, pause
+    else if (name === 'pause') pauseStageMusic();   // pause keeps the spot; resume continues it
+    else stopMusic(); // continue countdown
   };
   const setScreen = (name) => {
     const was = arc.dataset.screen;
@@ -798,6 +802,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     };
     await go('vs', fill, 'b');
     setTimeout(() => { if (arc.dataset.screen === 'vs' && motionOK()) { kick(arc, 'is-shake'); bigFlash(); } }, 640);
+    preloadStageMusic(stageEntry.id);   // buffer this stage's carol during the VS screen
     const stageReady = stageEntry.native ? game.houseBackdrop.prepare(stageEntry.url).ready : stageEntry.id === 'fireside' ? game.fireside.prepare().ready : villageReady;
     const ids = vsMode ? lineup.map((l) => l.char) : [player.id, rival.id];
     const loads = Promise.race([Promise.allSettled([...ids.map((id) => loadFighter(id, art)), villageReady, stageReady]), wait(6000)]);
@@ -1354,5 +1359,6 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   void board;
 
   mountMuteToggle();
-  if (fromMenu) enterSelect({ instant: true }); else { titleOn(); setScreen('title'); kick($('.arc-logo'), 'is-slam'); $('[data-act=start]').focus({ preventScroll: true }); }
+  if (fromMenu) enterSelect({ instant: true }); else { titleOn(); setScreen('title'); musicFor('title'); kick($('.arc-logo'), 'is-slam'); $('[data-act=start]').focus({ preventScroll: true }); }
+  // musicFor('title') above: the initial screen is already 'title', so setScreen skips musicFor
 }

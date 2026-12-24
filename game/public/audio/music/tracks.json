@@ -1,0 +1,252 @@
+[
+  {
+    "stageId": "village",
+    "title": "Winter Backyard - Jingle Bells",
+    "carol": "Jingle Bells (James Lord Pierpont, 1857)",
+    "file": "village_jingle_bells.ogg",
+    "fileM4a": "village_jingle_bells.m4a",
+    "loopStart": 6.3158,
+    "loopEnd": 94.7368,
+    "bpm": 152,
+    "loopSeconds": 88.421,
+    "mood": "upbeat sleigh-ride snow fight: verse, harmonised chorus, key change up to A major, turnaround in G",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A_verse",
+        "start": 6.316
+      },
+      {
+        "name": "B_chorus",
+        "start": 31.579
+      },
+      {
+        "name": "D_chorus_A",
+        "start": 56.842
+      },
+      {
+        "name": "E_turn",
+        "start": 82.105
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -15.9,
+      "m4a": -16.0
+    },
+    "bytes": {
+      "ogg": 1165046,
+      "m4a": 1440603
+    }
+  },
+  {
+    "stageId": "holiday-house",
+    "title": "Holiday House - We Wish You a Merry Christmas",
+    "carol": "We Wish You a Merry Christmas (English traditional)",
+    "file": "holiday_house_we_wish_you.ogg",
+    "fileM4a": "holiday_house_we_wish_you.m4a",
+    "loopStart": 4.2857,
+    "loopEnd": 88.9286,
+    "bpm": 168,
+    "loopSeconds": 84.643,
+    "mood": "bouncy festive 3/4 outside the decorated house: statement, harmonised repeat, softer minor-coloured bridge, lift to A major, turnaround",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A",
+        "start": 4.286
+      },
+      {
+        "name": "A2",
+        "start": 26.786
+      },
+      {
+        "name": "B_minor",
+        "start": 49.286
+      },
+      {
+        "name": "C_key_A",
+        "start": 62.143
+      },
+      {
+        "name": "D_turn",
+        "start": 84.643
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -15.9,
+      "m4a": -16.0
+    },
+    "bytes": {
+      "ogg": 1096772,
+      "m4a": 1326815
+    }
+  },
+  {
+    "stageId": "fireside",
+    "title": "Fireside Den - Carol of the Bells",
+    "carol": "Carol of the Bells (Mykola Leontovych, 1914; 'Shchedryk', 1904)",
+    "file": "fireside_carol_of_the_bells.ogg",
+    "fileM4a": "fireside_carol_of_the_bells.m4a",
+    "loopStart": 4.8,
+    "loopEnd": 91.2,
+    "bpm": 150,
+    "loopSeconds": 86.4,
+    "mood": "warm and driving minor-key bells: celesta intro, bell ostinato, soft theme over pads, fuller build, high variation, quiet turnaround",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A_ostinato",
+        "start": 4.8
+      },
+      {
+        "name": "B_theme",
+        "start": 24.0
+      },
+      {
+        "name": "C_build",
+        "start": 43.2
+      },
+      {
+        "name": "D_high",
+        "start": 62.4
+      },
+      {
+        "name": "E_turn",
+        "start": 81.6
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -16.0,
+      "m4a": -16.0
+    },
+    "bytes": {
+      "ogg": 1105004,
+      "m4a": 1333775
+    }
+  },
+  {
+    "stageId": "menu",
+    "title": "Menus - Silent Night",
+    "carol": "Silent Night (Franz Xaver Gruber, 1818)",
+    "file": "menu_silent_night.ogg",
+    "fileM4a": "menu_silent_night.m4a",
+    "loopStart": 8.5714,
+    "loopEnd": 85.7143,
+    "bpm": 84,
+    "loopSeconds": 77.143,
+    "mood": "calm music-box for title / select menus",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A",
+        "start": 8.571
+      },
+      {
+        "name": "B_low",
+        "start": 34.286
+      },
+      {
+        "name": "C_return",
+        "start": 60.0
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -15.9,
+      "m4a": -16.0
+    },
+    "bytes": {
+      "ogg": 976813,
+      "m4a": 1222355
+    }
+  },
+  {
+    "stageId": "spare-deck-the-halls",
+    "title": "Spare - Deck the Halls",
+    "carol": "Deck the Halls (Welsh traditional, Nos Galan)",
+    "file": "spare_deck_the_halls.ogg",
+    "fileM4a": "spare_deck_the_halls.m4a",
+    "loopStart": 6.8571,
+    "loopEnd": 116.5714,
+    "bpm": 140,
+    "loopSeconds": 109.714,
+    "mood": "spare track; jolly march",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A",
+        "start": 6.857
+      },
+      {
+        "name": "A2",
+        "start": 34.286
+      },
+      {
+        "name": "B_minor",
+        "start": 61.714
+      },
+      {
+        "name": "C_key_G",
+        "start": 89.143
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -16.0,
+      "m4a": -16.0
+    },
+    "bytes": {
+      "ogg": 1406950,
+      "m4a": 1766872
+    },
+    "spare": true
+  },
+  {
+    "stageId": "spare-o-christmas-tree",
+    "title": "Spare - O Christmas Tree",
+    "carol": "O Christmas Tree / O Tannenbaum (German traditional)",
+    "file": "spare_o_christmas_tree.ogg",
+    "fileM4a": "spare_o_christmas_tree.m4a",
+    "loopStart": 5.2174,
+    "loopEnd": 57.3913,
+    "bpm": 138,
+    "loopSeconds": 52.174,
+    "mood": "spare; warm waltz",
+    "sections": [
+      {
+        "name": "intro",
+        "start": 0.0
+      },
+      {
+        "name": "A",
+        "start": 5.217
+      },
+      {
+        "name": "A2",
+        "start": 31.304
+      }
+    ],
+    "loudnessLufs": {
+      "ogg": -15.9,
+      "m4a": -15.9
+    },
+    "bytes": {
+      "ogg": 643328,
+      "m4a": 838588
+    },
+    "spare": true
+  }
+]

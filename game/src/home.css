@@ -1,3 +1,4 @@
+@import "./howToPlayControls.css";
 /* Title screen + main menu on the arcade board (see pixel.css). All sizes are board pixels. */
 .page-title { overflow: hidden; background: #05030f; }
 .page-title #app { position: fixed; inset: 0; }

@@ -183,6 +183,7 @@ public final class LocalAssetServer {
         if (lower.endsWith(".json")) return "application/json; charset=utf-8";
         if (lower.endsWith(".mp3")) return "audio/mpeg";
         if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".m4a")) return "audio/mp4";
         if (lower.endsWith(".wav")) return "audio/wav";
         return "application/octet-stream";
     }
