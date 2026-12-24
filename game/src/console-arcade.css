@@ -1,0 +1,1118 @@
+/* ==========================================================================
+   SNES 16-BIT MINIMAL CONSOLE PASS ("Less is More" — Street Fighter II SNES)
+   Pure calm royal-blue / midnight-indigo backdrops, crisp floating uppercase
+   pixel typography, hard 1-2px pixel outlines only on portraits/grids,
+   zero nested boxes, zero pill chips, zero starbursts, zero white <kbd> caps,
+   zero default white browser scrollbars.
+   ========================================================================== */
+
+:root {
+  --snes-bg: #080f33;
+  --snes-royal: #0b1648;
+  --snes-ink: #040717;
+  --snes-gold: #ffd23f;
+  --snes-ice: #dce6ff;
+  --snes-muted: #8fa3d9;
+  --snes-blue: #38bdf8;
+  --snes-red: #ff4757;
+  --snes-green: #7dff9b;
+}
+
+/* --------------------------------------------------------------------------
+   1. GLOBAL: Calm backdrops, zero white <kbd> keycaps, clean scrollbars,
+      unobtrusive corner mute button
+   -------------------------------------------------------------------------- */
+
+/* Strip diagonal stripes & noisy starburst rays globally */
+.px-stripes::before,
+.ts-rays,
+.ts-pv-burst,
+.arc-rays {
+  display: none !important;
+}
+
+/* Calm deep SNES indigo bottom — remove bright white snowbank glare on menus */
+.ts:not([data-view="title"]) .ts-ground {
+  background: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  opacity: 0 !important;
+}
+
+/* Calm SNES midnight-royal tint on menu sub-screens & tournament */
+.ts[data-view="menu"] .ts-tint {
+  background: linear-gradient(
+    90deg,
+    rgba(7, 12, 38, 0.90) 0%,
+    rgba(7, 12, 38, 0.78) 54%,
+    rgba(7, 12, 38, 0.56) 100%
+  ) !important;
+}
+
+.ts:not([data-view="title"]):not([data-view="menu"]) .ts-tint,
+.ts:not([data-view="title"]):not([data-view="menu"]) .ts-bg::after {
+  background: rgba(8, 15, 51, 0.92) !important;
+}
+
+.tr-tint {
+  background: rgba(8, 15, 51, 0.90) !important;
+}
+
+/* Minimalist single-line bottom prompts — no dock box, no white <kbd> keycaps */
+.px-prompts {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  gap: 18px !important;
+  font-size: 13px !important;
+  letter-spacing: 1px !important;
+  color: var(--snes-muted) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+
+.px-prompts b,
+.px-prompts span {
+  color: var(--snes-muted) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+
+.px-key {
+  background: none !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 3px 0 0 !important;
+  min-width: auto !important;
+  height: auto !important;
+  color: var(--snes-gold) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+  font-size: inherit !important;
+}
+
+/* Unobtrusive flat pixel mute toggle — never overlaps text */
+.jb-mute {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 0 !important;
+  background: rgba(8, 15, 51, 0.72) !important;
+  border: 1px solid rgba(143, 163, 217, 0.35) !important;
+  box-shadow: none !important;
+  opacity: 0.68 !important;
+  transition: opacity 0.15s ease !important;
+}
+.jb-mute:hover {
+  opacity: 1 !important;
+  border-color: var(--snes-gold) !important;
+}
+.page-title .jb-mute {
+  left: auto !important;
+  bottom: auto !important;
+  right: 12px !important;
+  top: 44px !important;
+}
+.page-solo .jb-mute {
+  left: 118px !important;
+  bottom: auto !important;
+  top: 12px !important;
+}
+.page-tourney .jb-mute {
+  left: auto !important;
+  right: 14px !important;
+  bottom: 10px !important;
+}
+
+/* Kill default white browser scrollbars everywhere */
+.ts-st-list,
+.tr-matches {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(255, 210, 63, 0.42) transparent !important;
+}
+.ts-st-list::-webkit-scrollbar,
+.tr-matches::-webkit-scrollbar {
+  width: 5px !important;
+}
+.ts-st-list::-webkit-scrollbar-track,
+.tr-matches::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+.ts-st-list::-webkit-scrollbar-thumb,
+.tr-matches::-webkit-scrollbar-thumb {
+  background: rgba(255, 210, 63, 0.42) !important;
+  border-radius: 0 !important;
+}
+
+/* Clean unboxed BACK / MENU / RESHUFFLE corner buttons (SNES text style) */
+.ts-back,
+.tr-back,
+.tr-shufbtn,
+.arc-home {
+  background: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 0 6px !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+.ts-back::before,
+.ts-back::after,
+.tr-back::before,
+.tr-back::after,
+.tr-shufbtn::before,
+.tr-shufbtn::after,
+.arc-home::before,
+.arc-home::after {
+  display: none !important;
+}
+.ts-back:hover,
+.ts-back.is-selected,
+.tr-back:hover,
+.tr-back:focus-visible,
+.tr-shufbtn:hover,
+.tr-shufbtn:focus-visible,
+.arc-home:hover,
+.arc-home.is-selected {
+  color: var(--snes-gold) !important;
+  background: none !important;
+}
+.ts-back.is-selected b,
+.tr-back:hover b,
+.arc-home.is-selected b {
+  color: var(--snes-gold) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. MAIN MENU — Pure SNES SF2 floating uppercase pixel list + gold ▶ cursor
+   -------------------------------------------------------------------------- */
+.ts-menu {
+  left: 72px !important;
+  top: 174px !important;
+  width: 440px !important;
+  height: 320px !important;
+}
+
+.ts-item,
+.ts-item.is-small {
+  left: 0 !important;
+  width: auto !important;
+  height: 44px !important;
+  padding: 0 8px 0 30px !important;
+  background: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  transition: transform 0.14s steps(3) !important;
+}
+.ts-item {
+  top: calc(var(--k) * 50px) !important;
+}
+.ts-item.is-small {
+  top: calc(4 * 50px) !important; /* HOW TO PLAY is the 5th (last) row now that DEMO is gone */
+}
+
+.ts-item::before,
+.ts-item::after {
+  display: none !important;
+}
+
+/* Hide noisy 01..06 numbers and BRACKET / 1-2P / WINS / CPU / PHONE / ? pills */
+.ts-item-n,
+.ts-item-tag {
+  display: none !important;
+}
+
+.ts-item-t,
+.ts-item.is-small .ts-item-t {
+  margin-left: 0 !important;
+  padding-top: 0 !important;
+  transform: none !important;
+  font-family: "Jersey 25", "Jersey 10", monospace !important;
+  font-size: 40px !important;
+  line-height: 1 !important;
+  letter-spacing: 2px !important;
+  text-shadow: 2px 2px 0 var(--snes-ink), 3px 3px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+.ts-item.is-selected {
+  transform: translateX(10px) !important;
+}
+
+.ts-item.is-selected .ts-item-t {
+  color: var(--snes-gold) !important;
+  text-shadow: 2px 2px 0 var(--snes-ink), 0 0 12px rgba(255, 210, 63, 0.25) !important;
+}
+
+/* Crisp SNES gold pixel ▶ triangle cursor on the active menu row */
+.ts-item.is-selected::before {
+  display: block !important;
+  content: "" !important;
+  position: absolute !important;
+  left: 2px !important;
+  top: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 0 !important;
+  height: 0 !important;
+  transform: translateY(-50%) !important;
+  background: none !important;
+  clip-path: none !important;
+  animation: none !important;
+  border-top: 8px solid transparent !important;
+  border-bottom: 8px solid transparent !important;
+  border-left: 13px solid var(--snes-gold) !important;
+  filter: drop-shadow(2px 2px 0 var(--snes-ink)) !important;
+}
+
+/* Hide the separate animated cursor sprite so we don't double-render ▶ */
+.ts-cursor {
+  display: none !important;
+}
+
+/* Give the right-hand preview fighter clean breathing room */
+.ts-pv {
+  right: 48px !important;
+  bottom: 42px !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. CHARACTER SELECT (Solo / Arcade) — Authentic SNES SF2 Royal-Blue Grid
+   -------------------------------------------------------------------------- */
+.sel-bg {
+  background: radial-gradient(circle at 50% 35%, #112266 0%, #091342 62%, #060b29 100%) !important;
+}
+
+.arc-select .arc-tint {
+  background: rgba(8, 15, 51, 0.72) !important;
+}
+
+.sel-head h2 {
+  letter-spacing: 3px !important;
+  text-shadow: 2px 2px 0 var(--snes-ink), 3px 3px 0 rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Unboxed crisp gold SNES timer */
+.sel-timer {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.sel-timer b {
+  color: var(--snes-gold) !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+
+/* Crisp flat 2px pixel outer border on the 30-fighter portrait grid */
+.sel-grid {
+  background: #060b26 !important;
+  border: 2px solid #4862b8 !important;
+  box-shadow: 0 0 0 2px var(--snes-ink) !important;
+  border-radius: 0 !important;
+}
+
+.sel-tile {
+  border-radius: 0 !important;
+}
+
+.sel-tile.is-p1::after {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--snes-blue) !important;
+}
+.sel-tile.is-cpu:not(.is-p1)::after {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--snes-red) !important;
+}
+.sel-tile.is-cpu:not(.is-p1)::before {
+  background: var(--snes-red) !important;
+}
+
+/* Clean unskewed 1P / CPU tags */
+.sel-badge {
+  transform: none !important;
+  clip-path: none !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 var(--snes-ink) !important;
+  letter-spacing: 1px !important;
+}
+
+/* Clean unboxed STAGE line & flat crisp FIGHT! callout */
+.sel-stage i {
+  background: none !important;
+  color: var(--snes-gold) !important;
+  box-shadow: none !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+.sel-stage b {
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+
+.sel-go {
+  background: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+.sel-go::before,
+.sel-go::after {
+  display: none !important;
+}
+.sel-go b {
+  transform: none !important;
+  color: var(--snes-gold) !important;
+  letter-spacing: 3px !important;
+  text-shadow: 2px 2px 0 #7a0e1d, 4px 4px 0 var(--snes-ink) !important;
+  border-bottom: 3px solid var(--snes-red) !important;
+  padding: 0 10px 2px !important;
+}
+
+/* Strip web translucent seat cards into clean minimal SNES status lines */
+.sel-seat {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-bottom: 1px solid rgba(143, 163, 217, 0.22) !important;
+}
+.sel-seat i {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. HOW TO PLAY — Authentic SNES Options / Command List (zero heavy boxes)
+   -------------------------------------------------------------------------- */
+.ts-moves,
+.ts-party {
+  background: none !important;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  padding: 12px 18px !important;
+}
+
+.ts-party {
+  border-left: 2px solid rgba(143, 163, 217, 0.22) !important;
+  padding-left: 28px !important;
+}
+
+.ts-sub {
+  font-size: 14px !important;
+  color: var(--snes-gold) !important;
+  letter-spacing: 2px !important;
+  padding-bottom: 8px !important;
+  margin-bottom: 14px !important;
+  border-bottom: 2px solid rgba(255, 210, 63, 0.45) !important;
+}
+
+.ts-moves ul {
+  gap: 6px !important;
+}
+
+.ts-moves li {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  height: 32px !important;
+  gap: 18px !important;
+}
+
+.ts-moves li span {
+  width: 78px !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+}
+
+/* Color-coded SNES button letters instead of white keycaps */
+.ts-moves li .px-key {
+  font-family: "Press Start 2P", monospace !important;
+  font-size: 14px !important;
+  color: var(--snes-gold) !important;
+  padding: 0 2px !important;
+}
+.ts-moves li:nth-child(4) .px-key,
+.ts-moves li:nth-child(5) .px-key {
+  color: var(--snes-blue) !important;
+}
+.ts-moves li:nth-child(6) .px-key,
+.ts-moves li:nth-child(7) .px-key {
+  color: var(--snes-green) !important;
+}
+.ts-moves li:nth-child(8) .px-key {
+  color: var(--snes-red) !important;
+}
+
+.ts-moves li b {
+  font-size: 32px !important;
+  color: #ffffff !important;
+  letter-spacing: 1.5px !important;
+}
+
+/* Clean unboxed COMBO callout */
+.ts-combo {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(143, 163, 217, 0.22) !important;
+  margin-top: 12px !important;
+  padding: 10px 0 0 !important;
+  gap: 14px !important;
+}
+.ts-combo .px-key {
+  font-family: "Press Start 2P", monospace !important;
+  font-size: 13px !important;
+  color: var(--snes-gold) !important;
+}
+.ts-combo b {
+  animation: none !important;
+  color: var(--snes-gold) !important;
+  font-size: 30px !important;
+}
+
+/* Strip nested wireframe sub-cards on Party column */
+.ts-party ol {
+  gap: 18px 16px !important;
+}
+.ts-party li {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 10px 0 4px !important;
+  gap: 12px !important;
+}
+.ts-party li::before {
+  left: 8px !important;
+  top: 2px !important;
+  font-size: 12px !important;
+  color: var(--snes-gold) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. TOURNAMENT ARENA — Clean SNES SF2 VS + Unboxed Ladder
+   -------------------------------------------------------------------------- */
+.tr-title {
+  letter-spacing: 2px !important;
+  text-shadow: 2px 2px 0 var(--snes-ink), 3px 3px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+.tr-pname {
+  letter-spacing: 2px !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+
+/* Strip rounded pill PRESS ENTER buttons into clean SNES prompt text */
+.tr-ctrl {
+  border-radius: 0 !important;
+  gap: 10px !important;
+}
+.tr-flake {
+  width: 44px !important;
+  height: 44px !important;
+}
+.tr-rstat {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 4px !important;
+  font-family: "Press Start 2P", monospace !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  letter-spacing: 1px !important;
+  color: var(--snes-gold) !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+.tr-rstat .px-key {
+  display: none !important;
+}
+.tr-ctrl.is-ready .tr-rstat {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--snes-green) !important;
+}
+
+/* Right side: Unboxed clean SNES UP NEXT ladder */
+.tr-listpanel {
+  background: none !important;
+  border-radius: 0 !important;
+  border-left: 2px solid rgba(143, 163, 217, 0.22) !important;
+  padding: 4px 4px 4px 18px !important;
+  gap: 8px !important;
+}
+
+.tr-list-hd {
+  padding: 0 0 6px !important;
+  border-bottom: 2px solid rgba(255, 210, 63, 0.5) !important;
+}
+.tr-list-hd b {
+  font-size: 24px !important;
+  letter-spacing: 2px !important;
+  color: var(--snes-gold) !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+
+.tr-matches {
+  gap: 2px !important;
+  padding-right: 4px !important;
+}
+
+.tr-mrow {
+  border-radius: 0 !important;
+  background: none !important;
+  border-bottom: 1px solid rgba(143, 163, 217, 0.14) !important;
+  padding: 7px 6px 7px 14px !important;
+  position: relative !important;
+}
+
+.tr-mrow.is-next {
+  background: rgba(255, 210, 63, 0.12) !important;
+  box-shadow: none !important;
+  border-bottom-color: rgba(255, 210, 63, 0.45) !important;
+}
+.tr-mrow.is-next::before {
+  content: "▶" !important;
+  position: absolute !important;
+  left: 2px !important;
+  top: 50% !important;
+  transform: translateY(-52%) !important;
+  font-family: "Press Start 2P", monospace !important;
+  font-size: 10px !important;
+  color: var(--snes-gold) !important;
+}
+.tr-mrow.is-next .tr-mwho b {
+  color: var(--snes-gold) !important;
+}
+
+/* Crisp square 2px-outlined SNES portraits (no rounded corners) */
+.tr-mwho img {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 0 !important;
+  border: 2px solid #4862b8 !important;
+  background: #060b26 !important;
+}
+.tr-mrow.is-next .tr-mwho img {
+  border-color: var(--snes-gold) !important;
+}
+.tr-mwho b {
+  font-size: 23px !important;
+  letter-spacing: 0.5px !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+.tr-mvs {
+  color: var(--snes-muted) !important;
+}
+
+/* Plain clean BYE footer (no rounded chip) */
+.tr-byes {
+  padding-top: 8px !important;
+  border-top: 1px solid rgba(143, 163, 217, 0.2) !important;
+  color: var(--snes-muted) !important;
+}
+.tr-byechip {
+  background: none !important;
+  border-radius: 0 !important;
+  padding: 0 6px 0 0 !important;
+}
+.tr-byechip img {
+  border-radius: 0 !important;
+  border: 1px solid #4862b8 !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. STANDINGS — Pure SNES SF2 High Score / Ranking Table (no cabinet box)
+   -------------------------------------------------------------------------- */
+.ts-st-box {
+  left: 56px !important;
+  right: 56px !important;
+  top: 72px !important;
+  bottom: 42px !important;
+  padding: 0 !important;
+  gap: 10px !important;
+  background: none !important;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: none !important;
+}
+
+.ts-st-top {
+  padding-bottom: 8px !important;
+  border-bottom: 2px solid rgba(255, 210, 63, 0.5) !important;
+}
+
+.ts-st-tabs {
+  gap: 22px !important;
+}
+
+/* Unboxed SNES text tabs with crisp gold underline on active */
+.ts-st-tab,
+.ts-st-reset,
+.ts-st-cancel {
+  background: none !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  height: 28px !important;
+  padding: 0 2px !important;
+  font-size: 13px !important;
+  letter-spacing: 1px !important;
+  color: var(--snes-muted) !important;
+  text-shadow: 2px 2px 0 var(--snes-ink) !important;
+}
+.ts-st-tab::before,
+.ts-st-tab::after,
+.ts-st-reset::before,
+.ts-st-reset::after,
+.ts-st-cancel::before,
+.ts-st-cancel::after {
+  display: none !important;
+}
+.ts-standings button.is-active,
+.ts-standings button.is-selected {
+  color: var(--snes-gold) !important;
+  background: none !important;
+  border-bottom: 2px solid var(--snes-gold) !important;
+}
+.ts-st-reset:hover,
+.ts-st-reset.is-selected {
+  color: var(--snes-red) !important;
+  border-bottom: 2px solid var(--snes-red) !important;
+}
+
+/* Clean aligned SNES high-score columns */
+.ts-st-hdr,
+.ts-st-row {
+  grid-template-columns: 54px 1.6fr 124px 66px 74px 82px 76px !important;
+  padding: 6px 8px !important;
+}
+
+.ts-st-hdr {
+  font-size: 12px !important;
+  color: var(--snes-gold) !important;
+  letter-spacing: 1px !important;
+  border-bottom: 1px solid rgba(143, 163, 217, 0.25) !important;
+}
+
+.ts-st-list {
+  gap: 0 !important;
+  padding-right: 6px !important;
+}
+
+.ts-st-row {
+  font-size: 14px !important;
+  color: #f0f4ff !important;
+  background: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(143, 163, 217, 0.12) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+.ts-st-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.025) !important;
+}
+.ts-st-row.is-top-1 {
+  background: rgba(255, 210, 63, 0.08) !important;
+  color: #fff6cc !important;
+}
+.ts-st-row.is-top-2 {
+  background: rgba(168, 196, 255, 0.06) !important;
+}
+.ts-st-row.is-top-3 {
+  background: rgba(255, 154, 90, 0.06) !important;
+}
+
+.ts-st-who img {
+  width: 30px !important;
+  height: 30px !important;
+  border: 2px solid #4862b8 !important;
+}
+
+/* Strip chunky family rectangle pills into clean color-coded pixel text */
+.ts-st-fam {
+  background: none !important;
+  padding: 0 !important;
+  font-size: 11px !important;
+  letter-spacing: 1px !important;
+  text-align: left !important;
+}
+.ts-st-fam.is-st {
+  color: #ff7b8a !important;
+}
+.ts-st-fam.is-kb {
+  color: #6cb8ff !important;
+}
+.ts-st-fam.is-both {
+  color: #d2a8ff !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. FAMILY BATTLE & JOIN — Clean 2px pixel borders, no skewed slabs
+   -------------------------------------------------------------------------- */
+.ts-fam {
+  background: rgba(11, 22, 72, 0.78) !important;
+  background-image: none !important;
+  border: 2px solid #4862b8 !important;
+  border-radius: 0 !important;
+  border-image: none !important;
+  box-shadow: 0 0 0 2px var(--snes-ink) !important;
+}
+.ts-fam::after {
+  display: none !important;
+}
+.ts-fam.is-selected {
+  border-color: var(--snes-gold) !important;
+}
+.ts-fam-name {
+  transform: none !important;
+}
+.ts-fmode {
+  clip-path: none !important;
+  border-radius: 0 !important;
+}
+
+/* ==========================================================================
+   8. AMBITIOUS 16-BIT HOLIDAY ARCADE MAGIC + GAMEY CONSOLE POLISH
+   Keeps menus clean, unboxed, and SNES-readable while making the night sky,
+   cursor, logo, portraits, and attract atmosphere burst with holiday life!
+   ========================================================================== */
+
+/* Dual-layer virtual 480x270 pixel-art Holiday FX canvases */
+.jb-holiday-fx {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+  image-rendering: pixelated !important;
+  image-rendering: crisp-edges !important;
+}
+
+/* Home (.ts) layering: bg FX behind menus/fighters, fg FX above panels for cameos/sparkles */
+.ts .jb-holiday-fx-bg { z-index: 5 !important; }
+.ts .jb-holiday-fx-fg { z-index: 38 !important; }
+/* Hide legacy sparse single-layer snow since holidayMenuFx renders 3-depth parallax snow */
+.ts .ts-snow,
+.arc .arc-snow,
+.tr .tr-snow {
+  opacity: 0 !important;
+}
+
+/* Solo / Character Select (.arc) layering */
+.arc .jb-holiday-fx-bg { z-index: 2 !important; }
+.arc .jb-holiday-fx-fg { z-index: 55 !important; }
+.arc[data-screen="fight"] .jb-holiday-fx,
+.arc[data-screen="pause"] .jb-holiday-fx,
+.arc[data-screen="vs"] .jb-holiday-fx,
+.arc[data-screen="cont"] .jb-holiday-fx {
+  display: none !important;
+}
+/* Let aurora, sleigh & snow shine through Character Select's royal-blue backdrop */
+.sel-bg {
+  background: radial-gradient(circle at 50% 35%, rgba(17, 34, 102, 0.88) 0%, rgba(9, 19, 66, 0.92) 62%, rgba(6, 11, 41, 0.96) 100%) !important;
+  z-index: 0 !important;
+}
+
+/* Tournament (.tr) layering */
+.tr .jb-holiday-fx-bg { z-index: 5 !important; }
+.tr .jb-holiday-fx-fg { z-index: 29 !important; }
+.tr[data-screen="fight"] .jb-holiday-fx,
+.tr[data-screen="pause"] .jb-holiday-fx {
+  display: none !important;
+}
+
+/* Animated diagonal gold gleam across JINGLE BRAWL logo + subtle festive sparkle */
+.ts-logo {
+  overflow: visible !important;
+}
+.ts-logo .ts-shine {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 38%,
+    rgba(255, 246, 176, 0.36) 48%,
+    rgba(255, 255, 255, 0.52) 50%,
+    rgba(255, 210, 63, 0.28) 53%,
+    transparent 62%,
+    transparent 100%
+  ) !important;
+  background-size: 260% 100% !important;
+  mix-blend-mode: screen !important;
+  animation: jb-logo-gleam 4.6s ease-in-out infinite !important;
+}
+@keyframes jb-logo-gleam {
+  0%, 58% { background-position: 130% 0; opacity: 0; }
+  64% { opacity: 1; }
+  88% { background-position: -30% 0; opacity: 0.95; }
+  94%, 100% { background-position: -30% 0; opacity: 0; }
+}
+
+/* Classic arcade attract badge: FREE PLAY · PRESS START (clean top-right corner on menu) */
+.jb-freeplay {
+  display: none;
+  position: absolute;
+  right: 48px;
+  top: 48px;
+  z-index: 26;
+  margin: 0;
+  font-family: "Press Start 2P", "Neo", monospace;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--snes-gold);
+  text-shadow: 2px 2px 0 var(--snes-ink), 0 0 10px rgba(255, 210, 63, 0.35);
+  pointer-events: none;
+  animation: jb-attract-blink 1.4s steps(2, end) infinite;
+}
+.ts[data-view="menu"] .jb-freeplay {
+  display: block;
+}
+@keyframes jb-attract-blink {
+  0%, 62% { opacity: 1; }
+  63%, 100% { opacity: 0.32; }
+}
+
+/* Gamey bouncing gold pixel cursor on Main Menu */
+.ts-item.is-selected::before {
+  animation: jb-cursor-bounce 0.56s steps(4) infinite !important;
+  filter: drop-shadow(2px 2px 0 var(--snes-ink)) drop-shadow(0 0 6px rgba(255, 210, 63, 0.55)) !important;
+}
+@keyframes jb-cursor-bounce {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(5px, -50%); }
+}
+
+.ts-item.is-selected .ts-item-t {
+  color: var(--snes-gold) !important;
+  text-shadow:
+    2px 2px 0 var(--snes-ink),
+    0 0 14px rgba(255, 210, 63, 0.38) !important;
+}
+
+/* Crisp snowy floor glow under the Main Menu featured fighter (no noisy starburst!) */
+.ts-pv::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 168px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(190, 232, 255, 0.38) 0%, rgba(255, 210, 63, 0.14) 55%, transparent 78%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Character Select: Glowing pulsing 1P (ice-blue) / CPU (crimson) pixel brackets + FIGHT! pulse */
+.sel-tile.is-p1::after {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 0 0 2px var(--snes-blue),
+    0 0 12px rgba(56, 189, 248, 0.65) !important;
+  animation: jb-p1-pulse 0.72s steps(2) infinite !important;
+}
+@keyframes jb-p1-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px #ffffff, 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.75); }
+  50% { box-shadow: inset 0 0 0 2px #fff6b0, 0 0 0 2px #7ce0ff, 0 0 18px rgba(124, 224, 255, 0.9); }
+}
+
+.sel-tile.is-cpu:not(.is-p1)::after {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    0 0 0 2px var(--snes-red),
+    0 0 10px rgba(255, 71, 87, 0.6) !important;
+  animation: jb-cpu-pulse 0.85s steps(2) infinite !important;
+}
+@keyframes jb-cpu-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px #ffffff, 0 0 0 2px #ff4757, 0 0 10px rgba(255, 71, 87, 0.65); }
+  50% { box-shadow: inset 0 0 0 2px #ffd6dc, 0 0 0 2px #ff6b7a, 0 0 14px rgba(255, 107, 122, 0.85); }
+}
+
+.sel-go b {
+  animation: jb-fight-pulse 1.1s steps(3) infinite !important;
+  text-shadow:
+    2px 2px 0 var(--snes-ink),
+    0 0 14px rgba(255, 210, 63, 0.45) !important;
+}
+@keyframes jb-fight-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.06); filter: brightness(1.18); }
+}
+
+/* Tournament Arena: Gamey pulse on active matchup cursor & PRESS ENTER prompts */
+.tr-mrow.is-next::before {
+  animation: jb-cursor-bounce 0.6s steps(4) infinite !important;
+  text-shadow: 0 0 8px rgba(255, 210, 63, 0.7) !important;
+}
+.tr-rstat b {
+  animation: jb-press-pulse 1.2s steps(2) infinite !important;
+}
+@keyframes jb-press-pulse {
+  0%, 100% { opacity: 1; text-shadow: 2px 2px 0 var(--snes-ink), 0 0 10px rgba(255, 210, 63, 0.45); }
+  50% { opacity: 0.76; text-shadow: 2px 2px 0 var(--snes-ink); }
+}
+
+/* Standings: Gleaming gold pixel crown/star accent on #1 rank */
+.ts-st-row:first-child {
+  background: linear-gradient(90deg, rgba(255, 210, 63, 0.14) 0%, rgba(255, 210, 63, 0.04) 65%, transparent 100%) !important;
+  border-bottom-color: rgba(255, 210, 63, 0.35) !important;
+}
+.ts-st-row:first-child .ts-st-rank {
+  color: var(--snes-gold) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink), 0 0 10px rgba(255, 210, 63, 0.6) !important;
+}
+.ts-st-row:first-child .ts-st-rank::after {
+  content: " ★";
+  color: var(--snes-gold);
+  font-size: 11px;
+  animation: jb-star-twinkle 1.4s steps(2) infinite;
+}
+.ts-st-row:first-child .ts-st-who img {
+  border-color: var(--snes-gold) !important;
+  box-shadow: 0 0 8px rgba(255, 210, 63, 0.45) !important;
+}
+@keyframes jb-star-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* --------------------------------------------------------------------------
+   9. VISUAL QA POLISH — bright arcade-gold headings, BACK clearance, BYE row
+   -------------------------------------------------------------------------- */
+
+/* Headings are ALWAYS crisp bright arcade gold (#ffd84d) with a dark pixel
+   drop-shadow. The legacy gradient fill used background-clip:text with a
+   transparent fill; the inherited dark text-shadow on .sel-head h2 then showed
+   THROUGH the glyphs and turned SELECT YOUR FIGHTER dark/hollow. Solid fill
+   on every layer, and the shadow lives only on the outline pseudo behind. */
+.px-title,
+.px-title > span,
+.sel-head h2,
+.sel-head h2 > span,
+.ts-h .px-title,
+.ts-h .px-title > span,
+.tr-title {
+  color: #ffd84d !important;
+  -webkit-text-fill-color: #ffd84d !important;
+}
+.px-title > span,
+.sel-head h2 > span,
+.ts-h .px-title > span {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  text-shadow: none !important;
+}
+.px-title,
+.sel-head h2,
+.ts-h .px-title,
+.tr-title {
+  text-shadow: none !important;
+}
+.px-title::before,
+.sel-head h2.px-title::before,
+.ts-h .px-title::before {
+  text-shadow:
+    1px 0 var(--snes-ink), -1px 0 var(--snes-ink), 0 1px var(--snes-ink), 0 -1px var(--snes-ink),
+    1px 1px var(--snes-ink), -1px -1px var(--snes-ink), 1px -1px var(--snes-ink), -1px 1px var(--snes-ink),
+    2px 2px 0 var(--snes-ink), 3px 3px 0 var(--snes-ink), 3px 2px 0 var(--snes-ink), 2px 3px 0 var(--snes-ink),
+    4px 4px 0 rgba(0, 0, 0, 0.55) !important;
+}
+.tr-title {
+  text-shadow: 2px 2px 0 var(--snes-ink), 3px 3px 0 var(--snes-ink), 4px 4px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+/* BACK on How to Play / Standings: sit clearly below the top fairy-light halos */
+.ts[data-view="howto"] .ts-back,
+.ts[data-view="standings"] .ts-back {
+  top: 28px !important;
+}
+
+/* BYE row: tucked under the UP NEXT list as a matching row — BYE label + portrait
+   line up with the left portrait/name column of the match rows above */
+.tr-byes {
+  margin: 4px 4px 0 0 !important;
+  padding: 7px 6px 7px 14px !important;
+  gap: 8px !important;
+  border-top: 1px solid rgba(143, 163, 217, 0.22) !important;
+  font-size: 11px !important;
+  letter-spacing: 1px !important;
+}
+/* Portrait + name first (aligned with the match rows' left portrait/name column),
+   then a small BYE tag — reads as one intentional row instead of a stray label */
+.tr-byes > span {
+  order: 2 !important;
+  margin-left: 6px !important;
+  padding: 3px 6px 2px !important;
+  border: 1px solid rgba(143, 163, 217, 0.45) !important;
+  color: var(--snes-muted) !important;
+  text-shadow: 1px 1px 0 var(--snes-ink) !important;
+}
+.tr-byechip {
+  order: 1 !important;
+  gap: 8px !important;
+  padding: 0 !important;
+}
+.tr-byechip img {
+  width: 36px !important;
+  height: 36px !important;
+  border: 2px solid #4862b8 !important;
+}
+
+/* --------------------------------------------------------------------------
+   10. MAIN MENU — live blurred CPU-vs-CPU demo brawl behind the menu
+   -------------------------------------------------------------------------- */
+.ts-bgdemo-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.ts[data-view="menu"].has-bgdemo .ts-bgdemo-layer { opacity: 1; }
+.ts-bgdemo-layer .jb-bgdemo {
+  position: absolute;
+  inset: 0;
+}
+.ts-bgdemo-layer .jb-bgdemo canvas {
+  position: absolute;
+  /* zoom 1.25x (full arena width kept in view, fighting floor lifted) so the two
+     brawlers read clearly even through the soft blur; overscan keeps blurred edges off-board */
+  left: 0;
+  top: 0;
+  width: 125% !important;
+  height: 125% !important;
+  transform-origin: 0 0;
+  transform: translate(-10%, -22.4%);
+  display: block;
+  filter: blur(3px) brightness(0.86) saturate(1.18);
+}
+/* Console-style scrim: darker behind the menu list on the left, lighter over the
+   fighters on the right, plus a soft vignette so the menu text stays punchy. */
+.ts-bgdemo-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 62% 58%, transparent 38%, rgba(4, 7, 26, 0.42) 100%),
+    linear-gradient(90deg, rgba(6, 10, 34, 0.76) 0%, rgba(6, 10, 34, 0.60) 36%, rgba(6, 10, 34, 0.26) 62%, rgba(6, 10, 34, 0.22) 100%);
+}
+/* On the Main Menu the old night-sky backdrop + heavy tint step aside for the live demo */
+.ts[data-view="menu"].has-bgdemo .ts-tint {
+  background: transparent !important;
+}
+/* The standalone idle showcase fighter on the right would clash with the live brawl */
+.ts[data-view="menu"].has-bgdemo .ts-pv {
+  visibility: hidden !important;
+}
+
+/* Character Select + Tournament: ~10px more top clearance under the fairy-light garland */
+.arc .arc-select .arc-home { top: 22px !important; }
+.arc .arc-select .sel-timer { top: 16px !important; }
+.tr-hd { padding-top: 20px !important; }

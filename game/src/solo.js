@@ -11,6 +11,7 @@ import { STAGES, DEFAULT_STAGE } from "./stages.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, pixelBackdrop, prompts, glyph, motionOK, UI, fontsReady, preloadUi, fitCanvas, onBoardScale } from "./pixelkit.js";
+import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { makeCpu } from "./cpu.js";
 import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters } from "./gamepad.js";
@@ -254,6 +255,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
   // ------------------------------------------------------------------ board
   const snow = new PixelSnow($('.arc-snow'), { count: 60 });
+  const holidayFx = mountHolidayMenuFx(arc, { isActive: () => arc.dataset.screen === 'title' || arc.dataset.screen === 'select' || arc.dataset.screen === 'results', showGarland: true, showTopHalos: false, hearthGlow: false, cameoEnabled: true, safeMarginX: 40, cameoSide: 'right', cameoX: 356, cameoSink: 4, sleighYMin: 18, sleighYRange: 14 });
   const hudDraw = new ArcadeHud(hudCv);
   onBoardScale((bs) => { hudDraw.resize(bs.k); if (arc.dataset.screen === 'fight') syncHud(0); });
   const board = mountBoard(arc, { onChange: (o, w, h) => { snow.resize(w, h); hudDraw.layout(o); if (arc.dataset.screen === 'select') requestAnimationFrame(() => moveCursor(cursor, { sound: false })); } });
@@ -352,7 +354,15 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     kick($('.sel-p1'), 'is-swap');
     if (c) p1Big.set(c.id, 'idle'); else { p1Big.art = null; p1Big.draw(0); }
     if (document.activeElement !== tiles[cursor] && arc.dataset.screen === 'select') tiles[cursor].focus({ preventScroll: true });
-    if (sound) playMenuSound('focus');
+    if (sound) {
+      playMenuSound('focus');
+      if (onSel && tiles[cursor]) {
+        const t = tiles[cursor];
+        const col = cursor % 11;
+        const row = Math.floor(cursor / 11);
+        holidayFx.emitSparkle(216 + col * 50 + 24, 70 + row * 50 + 24, '#38bdf8', 10);
+      }
+    }
     paintSeats();
   }
   function moveCpu(i) {

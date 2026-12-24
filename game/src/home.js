@@ -11,6 +11,7 @@ import { padEchoHeld } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI, fitCanvas } from "./pixelkit.js";
+import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { getStandings, getTopLeaders, resetWinTracker } from "./tournament.js";
 import { rotatingBackdrop } from "./stageRotation.js";
 import { watchInputHintMode } from "./inputHint.js";
@@ -26,7 +27,6 @@ const MENU = [
   { key: "family", label: "Family Battle", aria: "Family Battle Tournament", tag: "BRACKET", pose: "wave" },
   { key: "arcade", label: "Arcade", aria: "Arcade 1P or 2P", tag: "1-2P", href: "/solo?arcade", pose: "hp" },
   { key: "standings", label: "Standings", aria: "Family Win Tracker", tag: "WINS", pose: "wave" },
-  { key: "demo", label: "Demo", aria: "Demo", tag: "CPU", href: "/demo", pose: "hk" },
   { key: "join", label: "Join", aria: "Join with Code", tag: "PHONE", pose: "jump" },
   { key: "howto", label: "How to Play", aria: "How to Play", tag: "?", pose: "lp", small: true },
 ];
@@ -104,6 +104,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   root.innerHTML = `<div class="px-stage ts-stage">
   <div class="px-board ts" data-view="title">
     <div class="ts-bg" aria-hidden="true"><canvas class="ts-backdrop"></canvas><i class="ts-tint"></i><canvas class="ts-rays"></canvas></div>
+    <div class="ts-bgdemo-layer" data-bgdemo aria-hidden="true"></div>
     <canvas class="ts-lights" aria-hidden="true"></canvas>
     <i class="ts-ground" aria-hidden="true"></i>
     <canvas class="ts-fighter ts-fighter-l" aria-hidden="true"></canvas>
@@ -113,6 +114,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     <button type="button" class="ts-press"><span class="px-blink px-ol">${coarse ? "TAP TO START" : "PRESS START"}</span></button>
     <p class="ts-copy" aria-hidden="true">©2026 STASYUK FAMILY</p>
     <p class="ts-free" aria-hidden="true">FREE PLAY</p>
+    <p class="jb-freeplay" aria-hidden="true">FREE PLAY · PRESS START</p>
 
     <button type="button" class="ts-leaders px-frame" data-open-standings aria-label="Open Family Win Tracker"></button>
     <div class="ts-pv" aria-hidden="true"><canvas class="ts-pv-burst"></canvas><canvas class="ts-pv-spr"></canvas></div>
@@ -222,6 +224,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
 
   // ---------------------------------------------------------------- board + layers
   const snow = new PixelSnow($(".ts-snow"), { count: 80 });
+  const holidayFx = mountHolidayMenuFx(ts, { isActive: () => ts.isConnected, showGarland: false, showTopHalos: true, hearthGlow: true, cameoEnabled: true, safeMarginX: 54, cameoSide: "left", sleighYMin: 24, sleighYRange: 20 });
   const board = mountBoard(ts, { onChange: (o, w, h) => { snow.resize(w, h); } });
   watchInputHintMode((mode) => {
     ts.dataset.hint = mode;
@@ -337,6 +340,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     previews.push(new SpritePreview(l, { scale: 2, face: 1 }).start(), new SpritePreview(r, { scale: 2, face: -1 }).start());
     previews[0].set(pick.id); previews[1].set(pick2.id);
     fitCanvas(l); fitCanvas(r);
+    if (loadFighter) { if (view !== "title") previews.forEach((p) => p.stop()); return; } // Main Menu shows the live background demo brawl instead of the idle showcase fighter
     pv = new SpritePreview($(".ts-pv-spr"), { scale: 3, face: -1 });
     if (view === "menu") pv.start();
     if (view !== "title") previews.forEach((p) => p.stop());
@@ -345,14 +349,23 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   }
   setTimeout(bootFighters, 250);
   let poseTimer = 0;
-  function pose() {
+  const IDLE_TAUNTS = ["wave", "lp", "lk", "jump", "hp", "hk"];
+  let tauntIdx = 0;
+  function pose(overridePose = null) {
     if (!pv) return;
     const m = MENU.find((x) => x.key === lastItem) || MENU[0];
+    const p = overridePose || m.pose;
     clearTimeout(poseTimer);
-    pv.play(m.pose, true);
+    pv.play(p, true);
+    if (p === "jump" || p === "hk" || p === "hp") holidayFx.emitSnowPuff(780, 482);
     poseTimer = setTimeout(() => pv.play("idle"), 900);
     kick($(".ts-pv"), "is-pop");
   }
+  setInterval(() => {
+    if (view !== "menu" || !ts.isConnected || !pv) return;
+    const nextPose = IDLE_TAUNTS[tauntIdx++ % IDLE_TAUNTS.length];
+    pose(nextPose);
+  }, 3400);
 
   // ---------------------------------------------------------------- unified menu engine
   const menus = createMenuStack({ onSound: (k) => sound(k) });
@@ -524,7 +537,10 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
           lastItem = el.dataset.key;
           help.textContent = el.getAttribute("aria-label") || "";
           placeCursor(el);
-          if (view === "menu" && !meta?.silent) pose();
+          if (view === "menu" && !meta?.silent) {
+            pose();
+            holidayFx.emitSparkle(84, 174 + el.offsetTop + el.offsetHeight / 2, "#ffd23f", 12);
+          }
         },
         onConfirm: (el) => activateMainMenuItem(el),
         onBack: () => { sound("back"); show("title"); },
@@ -650,6 +666,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     if (pv) next === "menu" ? pv.start() : pv.stop();
     if (location.hash !== (next === "title" ? "" : "#" + next)) history.replaceState(null, "", next === "title" || next === "menu" ? location.pathname : "#" + next);
     armAttract();
+    syncBgDemo();
   }
   function show(next, opts = {}) {
     if (!VIEWS.includes(next)) next = "menu";
@@ -689,6 +706,26 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     if (/^[A-Z]{4}$/.test(v)) { flash(); menus.lockNavigation(); location.href = "/join/" + v; }
     else kick($(".ts-slots"), "is-err");
   });
+
+  // ---------------------------------------------------------------- main menu background demo
+  // While the Main Menu is showing, a muted CPU-vs-CPU demo brawl plays live (blurred) behind the menu.
+  // It is torn down the moment the player leaves the Main Menu and restarted when they come back.
+  const bgDemoLayer = $("[data-bgdemo]");
+  const bgDemoRoster = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()];
+  let stopBgDemo = null;
+  function syncBgDemo() {
+    const want = view === "menu" && !!loadFighter && ts.isConnected;
+    if (want && !stopBgDemo) {
+      ts.classList.add("has-bgdemo");
+      stopBgDemo = mountDemo({ parent: bgDemoLayer, roster: bgDemoRoster, loadFighter, background: true });
+    } else if (!want && stopBgDemo) {
+      const stop = stopBgDemo;
+      stopBgDemo = null;
+      stop();
+      ts.classList.remove("has-bgdemo");
+    }
+  }
+  addEventListener("pagehide", () => { if (stopBgDemo) { stopBgDemo(); stopBgDemo = null; } });
 
   // ---------------------------------------------------------------- attract mode
   let attractTimer = 0, attractEnd = 0, stopDemo = null;

@@ -26,17 +26,19 @@ const queues=new Map();
 const queueFor=(ids)=>{const k=ids.join("|");if(!queues.has(k))queues.set(k,createPairQueue(ids));return queues.get(k);};
 window.__demoSeq=window.__demoSeq||[];
 
-export function mountDemo({parent, roster, loadFighter, onExit}) {
+// background:true mounts the same muted CPU-vs-CPU demo as a passive layer behind the Main Menu:
+// no HUD, no Exit button, no input/focus/wake-lock handling, and it lives inside the 960x540 board.
+export function mountDemo({parent, roster, loadFighter, onExit, background=false}) {
   const view=document.createElement("section");
-  view.className="arena attract";
-  view.setAttribute("aria-label","Automatic fight demo");
-  view.innerHTML='<canvas width="'+W+'" height="'+H+'"></canvas><canvas class="attract-hud" aria-hidden="true"></canvas><button type="button" class="btn btn-gold attract-exit">← Exit Demo</button>';
+  view.className=background?"jb-bgdemo":"arena attract";
+  if(background) view.setAttribute("aria-hidden","true"); else view.setAttribute("aria-label","Automatic fight demo");
+  view.innerHTML='<canvas width="'+W+'" height="'+H+'"></canvas>'+(background?'':'<canvas class="attract-hud" aria-hidden="true"></canvas><button type="button" class="btn btn-gold attract-exit">← Exit Demo</button>');
   const [canvas,hudCv,exit]=view.children;
-  const hud=new ArcadeHud(hudCv);
+  const hud=background?{hideStars:true,pair:[],reset(){},setFighters(){},combo(){},callout(){},resize(){},draw(){}}:new ArcadeHud(hudCv);
   hud.hideStars=true; // demo fights are single exhibitions: no round pips
   hud.pair=["demo-a","demo-b"];
   parent.append(view);
-  exit.focus();
+  if(!background) exit.focus();
   const art={sprites:{},faces:{},stage:null};
   const game=new DemoGame(canvas,art,{demo:true,onCombo:(pid,n)=>{const side=game.fighters.findIndex(f=>f.pid===pid);if(side>=0)hud.combo(side,n);}});
   game.reduceStageMotion=motion;
@@ -50,6 +52,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
   const nextPair=queueFor(pool.map(c=>c.id).sort());
   const setView=(v)=>view.dataset.phase=v;
   function resize() {
+    if(background)return; // CSS stretches the canvas over the board
     const s=Math.min(innerWidth/W,innerHeight/H);
     canvas.style.width=W*s+"px";canvas.style.height=H*s+"px";
     hud.resize(boardScale.k);
@@ -57,7 +60,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     hudCv.style.width=W*s+"px";hudCv.style.height=H*s+"px";
   }
   addEventListener("resize",resize);resize();
-  Promise.resolve(navigator.wakeLock?.request("screen")).then(w=>{
+  if(!background) Promise.resolve(navigator.wakeLock?.request("screen")).then(w=>{
     if(stopped) w?.release(); else wake=w;
   }).catch(()=>{});
   function finish() {
@@ -67,7 +70,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     wake?.release().catch(()=>{});
     view.remove();onExit?.();
   }
-  exit.onclick=finish;
+  if(exit) exit.onclick=finish;
   // Exit from keyboard or gamepad on the direct /demo page and the lobby demo (the title attract
   // overlay handles its own input in home.js and hides the Exit button, so leave that path alone).
   const ownExit=()=>!view.closest(".ts-attract");
@@ -75,7 +78,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     if(!ownExit()||e.repeat)return;
     if(["Escape","Backspace","Enter"," ","b","B"].includes(e.key)){e.preventDefault();finish();}
   }
-  addEventListener("keydown",onKey);
+  if(!background) addEventListener("keydown",onKey);
   const pads=new PadTracker();
   // Seed with the current pad state so a button still held from opening the demo doesn't exit it at once.
   try{pads.poll(navigator.getGamepads?Array.from(navigator.getGamepads()):[],0);}catch{}
@@ -87,7 +90,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     }
     requestAnimationFrame(padLoop);
   }
-  requestAnimationFrame(padLoop);
+  if(!background) requestAnimationFrame(padLoop);
   addEventListener("pagehide",finish,{once:true});
   async function next() {
     setView("loading");
@@ -151,7 +154,7 @@ export function mountDemo({parent, roster, loadFighter, onExit}) {
     syncCalls();
     if(game.phase==="over"&&!endAt) {
       if(game.winner<0) {game.winner=tieSide;game.score[tieSide]=1;}
-      endAt=Math.max(16.8,sceneClock+3.5);
+      endAt=Math.max(background?15.6:16.8,sceneClock+(background?2.4:3.5));
       view.dataset.winner=game.fighters[game.winner].char;
       setView("over");
     } else if(game.phase==="fight")setView("fight");

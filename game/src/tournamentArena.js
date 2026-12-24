@@ -8,6 +8,7 @@ import { directionInput } from "./directionInput.js";
 import { PadTracker, FIGHT_BUTTONS, BTN } from "./gamepad.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { mountBoard, wipe, PixelSnow, LightString, glyph, motionOK, UI, fitCanvas, onBoardScale, boardScale } from "./pixelkit.js";
+import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { watchInputHintMode, isShieldApp } from "./inputHint.js";
 import { createMenuStack } from "./menuEngine.js";
 import { padEchoHeld, CONFIRM_KEYS, BACK_KEYS } from "./consoleNav.js";
@@ -211,6 +212,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
   rotatingBackdrop($(".tr-backdrop"), { dark: 0.48 });
   new LightString($(".tr-lights"));
   new PixelSnow($(".tr-snow"), { count: 48 });
+  mountHolidayMenuFx(tr, { isActive: () => tr.dataset.screen !== "fight" && tr.dataset.screen !== "pause", showGarland: false, showTopHalos: true, hearthGlow: true, cameoEnabled: true, safeMarginX: 42, cameoSide: "left", cameoX: 3, cameoSink: 6, sleighYMin: 22, sleighYRange: 16 });
   const champSpr = new SpritePreview($(".tr-champspr"), { scale: 3, face: 1 });
   fitCanvas($(".tr-champspr"));
 

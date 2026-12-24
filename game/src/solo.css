@@ -1,5 +1,6 @@
 /* ARCADE 1P on the arcade board. Built to public/solo.css (npm run build). All sizes are board pixels. */
 @import "./pixel.css";
+@import "./console-arcade.css";
 
 .page-solo { overflow: hidden; background: #05030f; }
 .page-solo #app { position: fixed; inset: 0; }
