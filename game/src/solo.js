@@ -810,7 +810,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (!(await villageReady)) { msg.textContent = 'Could not load the arena. Retrying…'; villageReady = new Promise((res) => { const im = new Image(); im.src = STAGES[0].url + '?retry=' + (++stageRetry); im.decode().then(() => { village.src = im.src; res(true); }).catch(() => res(false)); }); await villageReady; }
     msg.textContent = '';
     art.stage = village;
-    game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded ? stageEntry.id : stageEntry.id === 'fireside' && game.fireside.load?.decoded ? 'fireside' : STAGES[0].id;
+    game.stageId = stageEntry.native && game.houseBackdrop.load?.decoded ? stageEntry.id : stageEntry.id === 'fireside' && game.fireside.load?.decoded ? 'fireside' : STAGES[0].id; game.stagePicked = true;
     game.stageClockStart = game.time;
     if (token !== vsToken) return;
     startMatch(rival, () => { vsL.stop(); vsR.stop(); });
@@ -1149,7 +1149,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   // Single-mode hints: keyboard on PC, gamepad buttons on Shield/controllers, nothing on touch.
   const SOLO_HINTS = {
     title: { keyboard: [["↵", "START"], ["ESC", "MENU"]], gamepad: [["OK", "START", "pad"], ["BK", "MENU", "pad"]] },
-    select: { keyboard: [["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["S", "STAGE"], ["ESC", "BACK"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "SELECT", "pad"], ["RB", "STAGE", "pad"], ["BK", "BACK", "pad"]] },
+    select: { keyboard: [["◀ ▶ ▲ ▼", "MOVE"], ["↵", "SELECT"], ["S", "STAGE"], ["ESC", "BACK"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "SELECT", "pad"], ["BK", "BACK", "pad"]] },
     cont: { keyboard: [["↵", "CONTINUE"], ["ESC", "GIVE UP"]], gamepad: [["OK", "CONTINUE", "pad"], ["BK", "GIVE UP", "pad"]] },
     pause: { keyboard: [["▲ ▼", "SELECT"], ["↵", "OK"], ["ESC", "RESUME"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "RESUME", "pad"]] },
     results: { keyboard: [["◀ ▶", "SELECT"], ["↵", "OK"], ["ESC", "MENU"]], gamepad: [["D-PAD", "MOVE", "pad"], ["OK", "OK", "pad"], ["BK", "MENU", "pad"]] },
@@ -1267,25 +1267,17 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       }
       // On Arcade select, allow an unassigned controller pressing D-pad or stage switch (LB/RB/LT/RT)
       // to claim an open seat (e.g. placeholder P1) and apply the action on the very first press.
-      const stageDir = e.type === 'down'
-        ? (e.button === BTN.RB || e.button === BTN.RT ? 1 : (e.button === BTN.LB || e.button === BTN.LT ? -1 : 0))
-        : 0;
-      if (screen === 'select' && !selectLocked && (e.type === 'nav' || stageDir !== 0)) {
+      // Shoulders/triggers (LB/RB/LT/RT) do nothing in menus: only D-pad/stick, A and B act there.
+      if (screen === 'select' && !selectLocked && e.type === 'nav') {
         // A replacement pad takes back an unplugged seat (e.g. P1) before it can join as a new player.
         if (seats.list.some((s) => !s.connected && !s.soft) && reclaimSeat(source)) {
           i = seats.indexOf(source);
-          if (i >= 0) {
-            if (e.type === 'nav') seatMove(i, e.dir);
-            else cycleStage(stageDir);
-          }
+          if (i >= 0) seatMove(i, e.dir);
           return;
         }
         if (isPlaceholder(seats.at(0)) || !seats.full) {
           i = joinSeat(source);
-          if (i >= 0) {
-            if (e.type === 'nav') seatMove(i, e.dir);
-            else cycleStage(stageDir);
-          }
+          if (i >= 0) seatMove(i, e.dir);
         }
         return;
       }
@@ -1320,8 +1312,6 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const down = e.type === 'down';
     const ok = down && (e.button === BTN.A || e.button === BTN.START);
     const back = down && (e.button === BTN.B || e.button === BTN.BACK);
-    if (screen === 'select' && down && (e.button === BTN.RB || e.button === BTN.RT)) return cycleStage(1);
-    if (screen === 'select' && down && (e.button === BTN.LB || e.button === BTN.LT)) return cycleStage(-1);
     if (!nav && !ok && !back) return;
     if (screen === 'title') { if (ok) startFromTitle(); else if (back) { playMenuSound('back'); menus.lockNavigation(); location.assign('/#menu'); } return; }
     if (screen === 'select') { if (nav) seatMove(i, nav); else if (ok) seatConfirm(i, null); else seatBack(i); return; }

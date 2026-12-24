@@ -6,7 +6,7 @@
 import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
-import { PadTracker, BTN } from "./gamepad.js";
+import { PadTracker, BTN, isShoulderKey } from "./gamepad.js";
 import { padEchoHeld } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
@@ -749,7 +749,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     stop(); stage.classList.remove("is-attract");
     if (toMenu) { flash(); show("menu"); } else armAttract();
   }
-  for (const ev of ["pointerdown", "keydown"]) stage.querySelector(".ts-attract").addEventListener(ev, () => endAttract({ toMenu: true }));
+  for (const ev of ["pointerdown", "keydown"]) stage.querySelector(".ts-attract").addEventListener(ev, (e) => { if (ev === "keydown" && isShoulderKey(e)) return; endAttract({ toMenu: true }); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(attractTimer); else armAttract(); });
 
   function scrollStandingsList(dir) {
@@ -770,7 +770,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
 
   // ---------------------------------------------------------------- single keyboard + gamepad router
   addEventListener("keydown", (e) => {
-    if (stopDemo) { e.preventDefault(); endAttract({ toMenu: true }); return; }
+    if (stopDemo) { e.preventDefault(); if (!isShoulderKey(e)) endAttract({ toMenu: true }); return; }   // shoulders/triggers do nothing in menus
     if (view === "standings" && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       if (padEchoHeld(e.key)) { e.preventDefault(); return; }
       if (scrollStandingsList(e.key === "ArrowDown" ? "down" : "up")) { e.preventDefault(); return; }
@@ -790,7 +790,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     }
     for (const e of pads.poll(list, now / 1000)) {
       if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
-      if (stopDemo && (e.type === "down" || e.type === "nav")) { endAttract({ toMenu: true }); continue; }
+      if (stopDemo && (e.type === "down" || e.type === "nav")) { if (![BTN.LB, BTN.RB, BTN.LT, BTN.RT].includes(e.button)) endAttract({ toMenu: true }); continue; }
       if (view === "standings" && e.type === "nav" && (e.dir === "down" || e.dir === "up") && scrollStandingsList(e.dir)) {
         continue;
       }

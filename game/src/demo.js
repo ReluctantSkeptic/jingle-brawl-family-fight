@@ -104,7 +104,7 @@ export function mountDemo({parent, roster, loadFighter, onExit, background=false
     clearTimeout(loadTimeout);
     if(stopped)return;
     if(stage.native&&!game.houseBackdrop.load?.decoded)stage=STAGES[0];
-    art.stage=village;game.stageId=stage.id;game.stageClockStart=game.time;game.round=0;game.score=[0,0];
+    art.stage=village;game.stageId=stage.id;game.stagePicked=true;game.stageClockStart=game.time;game.round=0;game.score=[0,0];
     game.startRound([{pid:"demo-a",char:a.id,name:a.name,team:0},{pid:"demo-b",char:b.id,name:b.name,team:1}]);
     hud.reset();hud.setFighters(a,b,portraitUrl);lastPhase="";
     sceneClock=0;endAt=0;tieSide=pick([0,1]);lag=0;previous=undefined;

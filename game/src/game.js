@@ -8,7 +8,7 @@ const quietSfx = new Proxy({}, { get: () => () => {} });
 import { fightAtlas, facingRows, attackFrame, drawFightFrame, rankScale, tipOffset, drawnTipOffset, bodyExtent, fighterScale, fxSheet, drawFxFrame, FIGHT_SCALE, FIGHT_TAG_Y } from "./fightAtlas.js";
 import * as pfx from "./pixelFx.js";
 
-import { HouseBackdrop } from "./stages.js";
+import { HouseBackdrop, STAGES } from "./stages.js";
 import { FiresideBackdrop } from "./firesideStage.js";
 import { VillageBackdrop } from "./villageStage.js";
 import { LightingEngine } from "./lightingFx.js";
@@ -227,11 +227,11 @@ export class Game {
   // t195u: guard (the CPU's block mood; no button maps to it). Only while standing still on the ground, not attacking or reeling.
   guard(pid, on) {
     const f = this.get(pid); if (!f) return;
-    f.guard = !!on && !f.ko && !f.atk && !f.mode && !f.cast && f.stun <= 0 && f.y >= GROUND - 1 && this.phase === "fight";
+    f.guard = !!on && !f.ko && !f.atk && !f.mode && !f.cast && f.stun <= 0 && this.standing(f) && this.phase === "fight";
   }
   // A guarded punch or kick from the front: 1 chip, no stun, a small push back. Specials are never blocked (the jump rule).
   blocked(o, f, m, at) {
-    if (m.low || !o.guard || o.face !== -f.face || o.y < GROUND - 1 || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;   // t215u: the low kick goes under a standing guard
+    if (m.low || !o.guard || o.face !== -f.face || !this.standing(o) || o.stun > 0 || o.atk || o.mode || o.inv > 0) return false;   // t215u: the low kick goes under a standing guard
     o.hp = Math.max(1, o.hp - 1); o.vx = f.face * (m.heavy ? 520 : 380); o.guardFlash = 0.18;
     f.hitStopUntil = Math.max(f.hitStopUntil, this.time + HIT_STOP.block); o.hitStopUntil = Math.max(o.hitStopUntil || 0, this.time + HIT_STOP.block); o.hitStopDir = f.face; f.hitStopDir = -f.face; this.sfx.hit?.(false, 1);
     o.blockT = BLOCK_STUN;   // polish r2: blockstun, so a blocked jab cannot be answered on the very next frame
@@ -242,12 +242,12 @@ export class Game {
 
   jump(pid) {
     const f = this.get(pid);
-    if (f && !f.ko && this.phase === "fight" && !f.cast && !f.mode && (f.stun > 0 || f.blockT > 0) && f.y >= GROUND - 1) { f.inBuf = { move: "jump", at: this.time }; return; }
+    if (f && !f.ko && this.phase === "fight" && !f.cast && !f.mode && (f.stun > 0 || f.blockT > 0) && this.standing(f)) { f.inBuf = { move: "jump", at: this.time }; return; }
     if (!f || f.ko || f.blockT > 0 || f.cast || this.recovering(f) || this.phase !== "fight" || f.stun > 0 || f.mode) return;
     // audit 2026-12-15: a grounded punch / kick finishes on the ground (jumping out of it floated the standing art and hitbox);
     // a jump pressed in its last JUMP_BUFFER s fires the moment it ends
-    if (f.atk && f.y >= GROUND - 1) { f.jumpAt = this.time; return; }
-    if (f.y >= GROUND - 1) { f.spPoseT = 0; f.vy = -1250; this.acted(f); this.sfx.jump(); }
+    if (f.atk && this.standing(f)) { f.jumpAt = this.time; return; }
+    if (this.standing(f)) { f.spPoseT = 0; f.vy = -1250; f.plat = false; this.acted(f); this.sfx.jump(); }
   }
 
   // Hold the body actually available on the first cel, including the no-art dummy.
@@ -303,11 +303,11 @@ export class Game {
   // t215u: a button press in the air is the jump punch / jump kick (one per jump), from a crouch the uppercut / low kick
   moveFor(f, move) {
     // audit 2026-12-15: vy < 0 is the takeoff tick (feet still on the floor): that press is already a jump attack
-    if (f.y < GROUND - 1 || f.vy < 0) { if (!AIR_MOVE[move] && !MOVES[move]?.air) return move; if (f.airAtk) return null; f.airAtk = true; return AIR_MOVE[move] || move; }
+    if (!this.standing(f) || f.vy < 0) { if (!AIR_MOVE[move] && !MOVES[move]?.air) return move; if (f.airAtk) return null; f.airAtk = true; return AIR_MOVE[move] || move; }
     if (this.crouching(f) || (f.input?.d && !f.atk && !f.dummy)) return CROUCH_MOVE[move] || move;
     return move;
   }
-  crouching(f) { return !!f.crouch && f.y >= GROUND - 1; }
+  crouching(f) { return !!f.crouch && this.standing(f); }
   // the top of the (size-blind) hurtbox above the feet: crouched (also during the low kick) it is CROUCH_HURT, otherwise HURT_H
   hurtTop(o) { return this.crouching(o) && (!o.atk || o.atk.m.low) ? CROUCH_HURT : HURT_H; }
 
@@ -325,7 +325,7 @@ export class Game {
     if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
     // A hit landing while the target is still reeling from the same team extends the combo.
     const team = src ? src.team : -1;
-    const combo = target.combo && target.combo.team === team && (target.stun > 0 || target.y < GROUND - 2 || (target.freeT || 0) < COMBO_GRACE) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
+    const combo = target.combo && target.combo.team === team && (target.stun > 0 || (target.y < GROUND - 2 && !this.standing(target)) || (target.freeT || 0) < COMBO_GRACE) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
     combo.n++; if (direction) combo.normals++;
     if (direction && combo.normals > 1) dmg = Math.max(1, Math.round(dmg * COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, combo.normals - 1)]));
     const capped = !!direction && combo.normals >= COMBO_CAP;
@@ -378,7 +378,7 @@ export class Game {
     if (capped) this.parts.push({ type: "pburst", x: px, y: py, t: 0, life: 0.3, big: true, dir: direction || 1, cover: (at?.cover || 0) + 20 });
     if (heavy || dmg >= 9) this.shake = Math.max(this.shake, heavy ? 14 : 8);
     // polish r2: a grounded rival skids back on the knockback: a dust kick at the heels (one puff for a light, three for a heavy)
-    if (direction && target.y >= GROUND - 1 && !target.ko) this.dust(target.x - direction * 22, GROUND - 6, direction, heavy ? 3 : 1);
+    if (direction && this.standing(target) && !target.ko) this.dust(target.x - direction * 22, this.surfY(target) - 6, direction, heavy ? 3 : 1);
     this.pops = this.pops.filter((p) => p.text !== "BLOCK!" || Math.abs(p.x - target.x) > 220);
     if ((heavy || dmg >= 9) && !at?.noPop) this.pops.push({ text: POPS[(Math.random() * POPS.length) | 0], x: px, y: py - 60, t: 0, color: TEAMS[src ? src.team : 0].color });
     // FGDF-42 impact juice (visual only, damage untouched): a big hit shakes the rival up/down/side to side with a mild wiggle; a knockdown
@@ -510,7 +510,7 @@ export class Game {
     return id === "projectile" ? p.projectile.dmg : id === "rush" ? p.rush.dmg : id === "vine" ? p.vine.dmg : id === "mat" ? p.mat.dmg : RIDERS[id]?.dmg ?? SPECIAL_HIT[id] ?? SPECIAL_HIT.present;
   }
   sideOf(f, target) { return target ? Math.sign(target.x - f.x) || f.face : f.face; }
-  ruleEnd(dir) { return dir > 0 ? RIGHT + 30 : LEFT - 30; }
+  ruleEnd(dir) { return dir > 0 ? this.rightWallAt(GROUND) + 30 : LEFT - 30; }
   grounded(o) { return GROUND - this.seenY(o) < SPECIAL_RULE.clear; }
   // the first grounded enemy of `f` whose centre is inside the swept span [x0, x1] widened by `half` (nearest to x0 along dir)
   ruleVictim(f, x0, x1, half, dir) {
@@ -534,8 +534,8 @@ export class Game {
   ruleCarry(c, x, dir, gap, dt, hit) {
     const o = c.o, S = SPECIAL_RULE;
     if (o.ko) return true;
-    const wall = dir > 0 ? RIGHT : LEFT;
-    o.x = clamp(x + dir * gap, LEFT, RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
+    const wall = dir > 0 ? this.rightWallAt(GROUND) : LEFT;
+    o.x = clamp(x + dir * gap, LEFT, dir > 0 ? wall : RIGHT); o.y = GROUND; o.vx = 0; o.vy = 0; o.stun = Math.max(o.stun, 0.3); o.atk = null; o.nextAttack = null;
     const at = { x: o.x - dir * 36, y: hit.y };
     if (!c.flashed) { c.flashed = true; o.spFlashT = Math.max(o.spFlashT || 0, 0.045); this.impact = Math.max(this.impact, 0.04); this.superZoomT = 0.38; this.superZoomX = o.x; this.lighting.addFlash(o.x, o.y - 120, o.team === 0 ? [120, 232, 255] : [255, 198, 92], 460, 0.32, 0.95); }
     this.juice(o, 0.1, 1);   // FGDF-42: shoved along, they jitter up/down/side to side
@@ -1437,11 +1437,11 @@ export class Game {
     if (o?.ride?.rule && o.ride.face === -dir && o.ride.t < o.ride.life && (!m.clashed || !o.ride.clashed)) this.entClash(o.ride, f);   // audit 2026-12-15: two rush specials head-on used to push each other in place until the round timed out
     if (m.clashed) {   // spent by a clash: rushes on to the wall, then the usual landing
       f.vx = dir * S.speed; if (p.fire) this.fireTick(f, dir, dt, m);
-      if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) this.endRider(f, m);
+      if ((dir > 0 ? f.x >= this.rightWallAt(GROUND) - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) this.endRider(f, m);
       return;
     }
     if (!q && o && !o.mode?.rule && !o.ride && this.specialBusy(o)) {   // the rival's own special is still out: rush through, never grab a caster mid-special
-      f.vx = dir * S.speed; if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) this.endRider(f, m);
+      f.vx = dir * S.speed; if ((dir > 0 ? f.x >= this.rightWallAt(GROUND) - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) this.endRider(f, m);
       return;
     }
     if (o && o.inv > 0 && m.hold < S.holdMax) { f.vx = 0; m.hold += dt; return; }
@@ -1472,7 +1472,7 @@ export class Game {
       } };
     if (m.carry) { if (p.fireTumble && m.carry.o.burn) m.carry.o.burn.heldT = 0.15; if (this.ruleCarry(m.carry, f.x + f.vx * dt, dir, reach, dt, hit)) end(); return; }   // carrying the rival to the wall
     if (o) { m.carry = { o, dealt: 0, pulseT: 0 }; if (p.fireTumble) this.startBurn(o, dir); if (this.ruleCarry(m.carry, f.x, dir, reach, 0, hit)) end(); return; }
-    if ((dir > 0 ? f.x >= RIGHT - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) end();
+    if ((dir > 0 ? f.x >= this.rightWallAt(GROUND) - 1 : f.x <= LEFT + 1) || m.t > (p.maxT || 6)) end();
   }
 
   // Mars's Fire Breakdance (FGDF-55): floor flames, ember sparks and flame rings stream off him (small and low: they never cover the fight); the carried rival gets a NEW
@@ -1634,6 +1634,53 @@ export class Game {
   snapFighters() { this.tickX = new Map(this.fighters.map((f) => [f, { x: f.x, y: f.y, stun: f.stun, ko: f.ko }])); }
   // was f knocked out of its own special at the start of this pass? (a rival special catching it on the same tick is a trade, not an interrupt)
   seenDown(f) { const s = this.tickX?.get(f); return s ? s.ko || s.stun > 0 : f.ko || f.stun > 0; }
+  // --- Winter Backyard planter wall (stage geometry; inert on stages without STAGES[].geometry) ---
+  stageWall() { return this.stagePicked ? STAGES.find((s) => s.id === this.stageId)?.geometry?.wall || null : null; }   // only once a match has picked its stage
+  // standing surface of the wall top at x (the snowy cedar cap, drawn sloping down toward the camera on the right)
+  wallTop(w, x) { const k = clamp((x - w.x0) / (w.slopeEnd - w.x0), 0, 1); return w.top0 + (w.top1 - w.top0) * k; }
+  onWallTop(w, x) { return x >= w.x0 - 6 && x <= w.x1; }
+  // the surface under a fighter: the wall top while standing on it, otherwise the floor
+  surfY(f) { const w = f.plat ? this.stageWall() : null; return w ? this.wallTop(w, f.x) : GROUND; }
+  // standing on a surface (floor or wall top), not airborne
+  standing(f) { return f.y >= GROUND - 1 || (!!f.plat && !!this.stageWall()); }
+  // the right-hand wall for a body at height y: the planter face for anything below its top, else the arena edge
+  rightWallAt(y) { const w = this.stageWall(); return w && y > w.top1 + 4 ? Math.min(RIGHT, w.face) : RIGHT; }
+  rightWallFor(f) { return f.plat ? RIGHT : this.rightWallAt(f.y); }
+  resolveStageWall(f, prevY) {
+    const w = this.stageWall(); if (!w) return;
+    if (f.plat) {
+      if (f.vy < -1) f.plat = false;                                   // jumped or knocked up off the top
+      else if (!this.onWallTop(w, f.x)) f.plat = false;                // walked / slid off the left end: normal fall
+      else { f.y = this.wallTop(w, f.x); f.vy = 0; return; }
+    }
+    const top = this.wallTop(w, f.x);
+    if (f.vy >= 0 && this.onWallTop(w, f.x) && prevY <= top + 2 && f.y >= top && f.y < GROUND - 1) {
+      if (f.atk?.m.air) { f.atk = null; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }
+      if (prevY < top - 1 && f.vy > CRASH_VY) this.landPuff(f);
+      f.plat = true; f.y = top; f.vy = 0; f.airAtk = false;
+      return;
+    }
+    if (f.x > w.face && f.y > this.wallTop(w, Math.max(f.x, w.face)) + 4) {   // below the top: the planter face is solid
+      const hard = (f.stun > 0 || f.ko) && f.vx > 480;
+      f.x = w.face;
+      if (hard) { f.vx = -Math.abs(f.vx) * 0.45; f.vy = Math.min(f.vy, -380); this.shake = Math.max(this.shake, 10); this.dust(f.x - 24, f.y - 60, -1, 7, true); }
+      else if (f.vx > 0) f.vx = 0;
+    }
+  }
+  // safety net after specials / separation moved bodies: nobody stands inside the planter or floats off its top
+  enforceStageWall() {
+    const w = this.stageWall(); if (!w) return;
+    for (const f of this.fighters) {
+      if (f.ride) continue;
+      if (f.plat) {
+        if (!this.onWallTop(w, f.x)) f.plat = false;
+        else if (f.vy >= 0) { f.y = this.wallTop(w, f.x); f.vy = 0; }
+        continue;
+      }
+      if (f.x > w.face && f.y > this.wallTop(w, Math.max(f.x, w.face)) + 4) { f.x = w.face; if (f.vx > 0) f.vx = 0; }
+    }
+  }
+
   physics(dt, frozenInputs) {
     // polish 2p: three passes. 1) each fighter thinks and moves, seeing the others where they stood at the start of the tick;
     // 2) every active strike is tested against the same moved world; 3) all of them connect at once, then moves end and anims are picked.
@@ -1659,7 +1706,7 @@ export class Game {
       if (f.burn) this.burnStep(f, dt);
       if (f.stinkT > 0) { f.stinkT = Math.max(0, f.stinkT - dt); if (f.ko) f.stinkT = 0; if (!(f.stinkT > 0)) f.input = this.stinkInput(f); }   // t197u: the stink wears off: the stick reads normally again
       if (f.rolling && !f.rollHeld) this.advanceRoll(f, dt, 0);   // finish a leftover 360 after the mat lets go
-      if (f.guard && (f.ko || f.atk || f.mode || f.cast || f.stun > 0 || f.y < GROUND - 1 || axis(f.input))) f.guard = false;
+      if (f.guard && (f.ko || f.atk || f.mode || f.cast || f.stun > 0 || !this.standing(f) || axis(f.input))) f.guard = false;
       f.guardFlash = Math.max(0, (f.guardFlash || 0) - dt);
       f.inv = Math.max(0, f.inv - dt); f.spPoseT = Math.max(0, (f.spPoseT || 0) - dt);
       if (!f.ko && !frozenInputs && !f.dummy) f.meter = Math.min(100, f.meter + dt * 5);
@@ -1668,7 +1715,7 @@ export class Game {
       if (f.ko) {
         f.koT += dt;
         if (f.koSpin) {
-          if (!f.koSpin.landed && f.y < GROUND - 1) f.koSpin.angle = Math.min(f.koSpin.turns * Math.PI * 2, f.koSpin.angle + Math.PI * 2 * 2.8 * dt);
+          if (!f.koSpin.landed && !this.standing(f)) f.koSpin.angle = Math.min(f.koSpin.turns * Math.PI * 2, f.koSpin.angle + Math.PI * 2 * 2.8 * dt);
           else if (f.koSpin.bounceT > 0) f.koSpin.bounceT = Math.max(0, f.koSpin.bounceT - dt);
         }
       }
@@ -1695,13 +1742,13 @@ export class Game {
         }
       }
       // movement
-      if (f.rollLock && !f.rolling && !f.stun && f.y >= GROUND - 1) f.rollLock = false;
+      if (f.rollLock && !f.rolling && !f.stun && this.standing(f)) f.rollLock = false;
       if (f.slide) { const sl = f.slide; sl.t += dt; const k = Math.min(1, sl.t / sl.dur); f.x = sl.x0 + (sl.x1 - sl.x0) * (1 - (1 - k) * (1 - k)); f.vx = 0; if (k >= 1 || f.ko) f.slide = null; }   // FGDF-53: Paul's blunderbuss recoil
       if (f.spLock && f.spPoseT <= 0 && !f.ride) { f.spLock = f.spLand = false; f.spRow = null; }
       if (f.ride && !this.ents.includes(f.ride)) this.dismountRide(f, f.ride);   // polish 2p: never left riding a special that is gone
       if (f.ride) { f.vx = 0; f.vy = 0; f.y = GROUND; f.x = clamp(f.ride.x, LEFT, RIGHT); f.face = f.ride.face || f.face; f.anim = "idle"; continue; }
       const busy = f.ko || f.stun > 0 || f.mode || f.cast || this.recovering(f) || frozenInputs;
-      const onGround = f.y >= GROUND - 1;
+      const onGround = this.standing(f);
       // t215u: hold down to crouch (grounded, free or in a crouch move); a standing move started first finishes standing
       const wasCrouch = f.crouch;
       f.crouch = !busy && !f.dummy && onGround && !!f.input?.d && (!f.atk || f.atk.move === "clk" || f.atk.move === "cup");
@@ -1726,11 +1773,13 @@ export class Game {
         f.vx *= Math.pow(0.02, dt);
       }
       if (f.stun > 0) f.stun -= dt;
-      f.freeT = f.stun <= 0 && f.y >= GROUND - 1 ? (f.freeT || 0) + dt : 0;
+      f.freeT = f.stun <= 0 && this.standing(f) ? (f.freeT || 0) + dt : 0;
       if (f.combo && f.freeT >= COMBO_GRACE) f.combo = null;
       if (!f.mode?.rule) f.vy += 3200 * dt;
-      const airborne = f.y < GROUND - 1;
+      const airborne = !this.standing(f);
+      const prevY = f.y;
       f.x += f.vx * dt; f.y += f.vy * dt;
+      this.resolveStageWall(f, prevY);
       if (f.y >= GROUND) {
         if (airborne && f.vy > CRASH_VY) this.landPuff(f);
         if (airborne && f.ko && f.koSpin && !f.koSpin.landed) {
@@ -1741,11 +1790,11 @@ export class Game {
           this.dust(f.x, GROUND - 6, -Math.sign(f.vx || f.koSpin.dir || 1), 4);
         }
         if (airborne && f.atk?.m.air) { f.atk = null; f.nextAttack = null; f.chainBuffer = null; f.chainQueue = null; }   // t215u: a jump attack ends on landing
-        f.y = GROUND; f.vy = 0; f.airAtk = false;
+        f.y = GROUND; f.vy = 0; f.airAtk = false; f.plat = false;
       }
-      if (f.x < LEFT || f.x > RIGHT) {
+      if (f.x < LEFT || f.x > this.rightWallFor(f)) {
         const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && Math.abs(f.vx) > 480;
-        f.x = side > 0 ? LEFT : RIGHT;
+        f.x = side > 0 ? LEFT : this.rightWallFor(f);
         // A hard knockback bounces off the edge of the arena with a puff of snow.
         if (hard) { f.vx = side * Math.abs(f.vx) * 0.45; f.vy = Math.min(f.vy, -380); this.shake = Math.max(this.shake, 10); this.dust(f.x - side * 30, f.y - 60, side, 7, true); }
         else f.vx = side * Math.abs(f.vx) * 0.3;
@@ -1817,7 +1866,7 @@ export class Game {
       else if (this.phase === "over" && this.winner === f.team) f.anim = "wave";
       else if (this.phase === "over") f.anim = "sad";
       else if (f.stun > 0) f.anim = "sad";
-      else if (f.y < GROUND - 2) f.anim = "jump";
+      else if (f.y < GROUND - 2 && !this.standing(f)) f.anim = "jump";
       else if (Math.abs(f.vx) > 60 && !f.atk) f.anim = f.vx > 0 ? "runR" : "runL";
       else f.anim = "idle";
     }
@@ -1839,6 +1888,7 @@ export class Game {
       else if (mv === "cancel" && f.atk && !f.ko && f.stun <= 0) { f.atk = null; f.chainBuffer = f.chainQueue = f.nextAttack = null; this.acted(f); this.special(f); }
     }
     this.separate(dt);
+    this.enforceStageWall();
   }
 
   // Soft body separation. Pairs of grounded, non-KO fighters outside special modes are
@@ -1857,8 +1907,8 @@ export class Game {
       const side = Math.sign(dx) || Math.sign((b.sepX ?? b.x) - (a.sepX ?? a.x)) || (b.y < a.y ? Math.sign(W / 2 - a.x) : a.y < b.y ? Math.sign(b.x - W / 2) : 0) || (a.atk && !b.atk ? Math.sign(W / 2 - a.x) : b.atk && !a.atk ? Math.sign(a.x - W / 2) : 0) || a.face || 1;
       let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
       if (!wa && !wb) wa = wb = 1;
-      if ((side > 0 && a.x <= LEFT) || (side < 0 && a.x >= RIGHT)) wa = 0;
-      if ((side > 0 && b.x >= RIGHT) || (side < 0 && b.x <= LEFT)) wb = 0;
+      if ((side > 0 && a.x <= LEFT) || (side < 0 && a.x >= this.rightWallFor(a))) wa = 0;
+      if ((side > 0 && b.x >= this.rightWallFor(b)) || (side < 0 && b.x <= LEFT)) wb = 0;
       if (!wa && !wb) wa = wb = 1;
       const amt = Math.min(overlap, PUSH_SPEED * dt);
       a.x = clamp(a.x - side * amt * wa / (wa + wb), LEFT, RIGHT);
@@ -1879,7 +1929,7 @@ export class Game {
         let wa = a.atk ? 0 : 1, wb = b.atk ? 0 : 1;
         if (!wa && !wb) wa = wb = 1;
         if (a.x <= LEFT) wa = 0;
-        if (b.x >= RIGHT) wb = 0;
+        if (b.x >= this.rightWallFor(b)) wb = 0;
         if (!wa && !wb) wa = wb = 1;
         a.x = clamp(a.x - overlap * wa / (wa + wb), LEFT, RIGHT);
         b.x = clamp(b.x + overlap * wb / (wa + wb), LEFT, RIGHT);
@@ -1908,7 +1958,8 @@ export class Game {
       if (e.dmg > 0) {
         for (const o of this.fighters) {
           if (o.team === e.team || o.ko || e.hit.has(o.pid) || (e.sp && o.inv > 0)) continue;
-          const hitting = e.hits ? e.hits(e, o) : this.bodyHit(o, e.x, e.y, e.r || 60);
+          let hitting = e.hits ? e.hits(e, o) : this.bodyHit(o, e.x, e.y, e.r || 60);
+          if (hitting && o.plat && this.stageWall() && e.y > o.y + 40) hitting = false;   // a floor traveller passes under a fighter on the wall top
           if (hitting) {
             e.hit.add(o.pid);
             const dir = e.face || Math.sign(e.vx || o.x - e.x) || 1;
@@ -1918,8 +1969,16 @@ export class Game {
           }
         }
       }
+      const sw = this.stageWall();
+      if (sw && e.life > 0 && e.kind !== "cap") {
+        const face = sw.face, low = e.y >= sw.top1 - 30;
+        if (low && e.face > 0 && e.x + (e.half ?? e.r ?? 40) * 0.5 > face && e.x < face + 260 && !e.carry) {
+          if (e.rule || e.kind === "projectile" || e.vx > 0) { e.life = 0; this.parts.push({ type: "pburst", x: face, y: e.y, t: 0, life: 0.16, big: false, dir: 1, cover: 0, block: true }); this.dust(face - 10, GROUND - 6, -1, 4, true); }
+        }
+      }
       if (e.x < -400 || e.x > W + 400) e.life = 0;
     }
+    this.enforceStageWall();
     this.spCtx = null;
     this.ents = this.ents.filter((e) => e.t < e.life);
   }
@@ -2034,8 +2093,9 @@ export class Game {
     const w = CELL_W * SCALE, h = CELL_H * SCALE;
     // Stepped 16-bit pixel-grid contact shadow (quantized 4px art grid + dithered rim, zero vector bull's-eye)
     const shadowW = f.char && fightAtlas(f.char) ? Math.max(40, 78 * rankScale(fightAtlas(f.char))) : 78;
-    const airK = clamp(1 - (GROUND - f.y) / 760, 0.35, 1);
-    this.drawPixelShadow(c, f.x, GROUND + 4, shadowW * airK, (13 * shadowW / 74) * (0.68 + 0.32 * airK), airK);
+    const surf = this.shadowSurf(f);
+    const airK = clamp(1 - (surf - f.y) / 760, 0.35, 1);
+    this.drawPixelShadow(c, f.x, surf + 4, shadowW * airK, (13 * shadowW / 74) * (0.68 + 0.32 * airK), airK);
     if (f.mode && f.mode.type === "stocking") { fx.stocking(c, f.x, f.y - 10, 1.1, f.mode.t); this.drawTag(f, f.y - 260); return; }
     const showingSpecial = f.cast || f.spPoseT > 0 || !!f.towerE || !!f.mode?.rule || f.mode?.type === "rodeo" || f.mode?.type === "flop";
     const held = f.atk || (showingSpecial ? f.specialArt : null);
@@ -2116,7 +2176,7 @@ export class Game {
       const a = f.atk, req = a.animMove || a.move, name = rows[req] ? req : ROW_FALLBACK[req] || req, r = rows[name];
       if (r) return [name, attackFrame(r.frames.length, at.meta.strike[name], a.m, a.t, r.ms)];
     }
-    if (f.y < GROUND - 2) return ["jump", jumpCel(f)];
+    if (f.y < GROUND - 2 && !this.standing(f)) return ["jump", jumpCel(f)];
     if (f.crouch && rows.crouch) { const r = rows.crouch; return ["crouch", f.crouchT * 1000 < r.ms[0] ? 0 : r.frames.length - 1]; }   // t215u: squat in, then hold
     if (Math.abs(f.vx) > 60) return ["run", Math.floor(f.animT * 12) % rows.run.frames.length];
     return ["idle", Math.floor(f.animT * 6) % rows.idle.frames.length];
@@ -2192,7 +2252,7 @@ export class Game {
           const r = clamp((a.t - m.startup - m.active) / Math.max(1e-4, m.recover), 0, 1);
           c.translate(Math.round(f.face * (m.heavy ? 6 : 4) * (1 - r) * (1 - r)), 0);
         }
-      } else if (f.y >= GROUND - 1 && !f.crouch) {
+      } else if (this.standing(f) && !f.crouch) {
         if (Math.abs(f.vx) > 60) {
           const runDir = Math.sign(f.vx), bob = Math.abs(Math.sin(f.animT * Math.PI * 3));
           c.translate(0, -Math.round(bob * 3));
@@ -2298,12 +2358,21 @@ export class Game {
     this.drawTag(f, f.y + FIGHT_TAG_Y * rankScale(at) - (f.mode && f.mode.type === "rodeo" ? 100 : 0), name);
   }
 
+  // shadow surface: the wall top when standing on it or airborne above it, otherwise the floor
+  shadowSurf(f) {
+    const w = this.stageWall();
+    if (!w || !this.onWallTop(w, f.x)) return GROUND;
+    if (f.plat) return this.wallTop(w, f.x);
+    const top = this.wallTop(w, f.x);
+    return f.x > w.face - 6 && f.y <= top + 2 ? top : GROUND;
+  }
+
   // Stepped 16-bit pixel-grid contact shadow (snapped to 4px art grid, dithered outer rim, solid stance core)
   drawPixelShadow(c, x, y, rx, ry, airK = 1) {
     const P = 4;
     const cx = Math.round(x / P) * P, cy = Math.round(y / P) * P;
     const gx = Math.max(4, Math.round(rx / P)), gy = Math.max(2, Math.round(ry / P));
-    const dark = this.stageId === "village" ? 0.56 : this.stageId === "holiday-house" ? 0.44 : 0.42;
+    const dark = this.stageId === "village" ? 0.44 : this.stageId === "holiday-house" ? 0.44 : 0.42;
     const rim = dark * 0.52;
     c.save();
     for (let dy = -gy; dy <= gy; dy++) {

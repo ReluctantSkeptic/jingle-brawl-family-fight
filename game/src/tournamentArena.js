@@ -510,6 +510,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
         : stageEntry.id === "fireside" && game.fireside.load?.decoded
           ? "fireside"
           : STAGES[0].id;
+      game.stagePicked = true;
       game.stageClockStart = game.time;
 
       hudDraw.setFighters(BY_ID[cur.p1], BY_ID[cur.p2], face);

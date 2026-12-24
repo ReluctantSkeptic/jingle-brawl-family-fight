@@ -1,7 +1,11 @@
 // Lossless editable Holiday House layers. Original pixel colors are registered
 // offline into separately articulated objects; the entire scene is never warped.
 export const STAGES = [
-  { id: "village", label: "Winter Village", url: "/img/stage.webp" },
+  { id: "village", label: "Winter Backyard", url: "/img/stages/winter-backyard.webp", pixel: true,
+    // Winter Backyard level geometry (world px, 1920x1080, art locked at pan 0): the low concrete planter wall on the right.
+    // face = its solid left side where the front-bottom edge meets the floor line; the standable snowy top runs x0..x1 and
+    // follows the cap drawn in perspective (top0 at x0 down to top1 at slopeEnd, then flat). One-way: jump up through it.
+    geometry: { wall: { face: 1726, x0: 1362, x1: 1920, slopeEnd: 1750, top0: 742, top1: 872 } } },
   { id: "holiday-house", label: "Holiday House", native: true, url: "/img/stages/holiday-house.hpx" },
   // Fireside Den: the family's living room as a chunky pixel stage. The url is the still composite (lobby preview and
   // first-frame fallback); the game draws the live parallax layers from /img/stages/fireside-v2.webp (src/firesideStage.js).

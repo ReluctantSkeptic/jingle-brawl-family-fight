@@ -584,7 +584,7 @@ async function host(code) {
     for (const id of ids) if (!fightAtlas(id)) loadFallbackFighter(id, images);
     const stageReady = backdrop.decoded;
     images.stage = stageReady ? backdrop.image : originalStage.image;
-    game.stageId = stageReady ? stage.id : STAGES[0].id;
+    game.stageId = stageReady ? stage.id : STAGES[0].id; game.stagePicked = true;
     $("#arena").dataset.stage = game.stageId;
     game.stageClockStart = game.time;
     if (champion() !== null) { game.round = 0; game.score = [0, 0]; }

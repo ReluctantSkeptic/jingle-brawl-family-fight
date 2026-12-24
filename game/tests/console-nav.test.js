@@ -377,7 +377,7 @@ test("solo.js: controller fight guide updates face-button color classes with res
 
 test("solo.js: replacement controller D-pad/stage press reclaims a disconnected P1 seat before joining as P2", () => {
   const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
-  const start = solo.indexOf("if (screen === 'select' && !selectLocked && (e.type === 'nav' || stageDir !== 0))");
+  const start = solo.indexOf("if (screen === 'select' && !selectLocked && e.type === 'nav')");
   const block = solo.slice(start, solo.indexOf("// A or START on a pad without a seat asks to join.", start));
   const claimIdx = block.indexOf("reclaimSeat(source)");
   const joinIdx = block.indexOf("joinSeat(source)");

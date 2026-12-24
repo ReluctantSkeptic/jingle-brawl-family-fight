@@ -28,15 +28,14 @@ export const STAGE_RIGS = {
     ],
   },
   village: {
-    key: { x: 1540, y: 190, rgb: [128, 192, 255], strength: 0.34, radius: 1950, flicker: 0 },
+    // Winter Backyard: cool overcast Pacific Northwest winter daylight + warm cedar sauna glow on the left
+    key: { x: 960, y: 120, rgb: [185, 215, 245], strength: 0.28, radius: 2100, flicker: 0 },
     lamps: [
-      { x: 353, y: 567, rgb: [255, 208, 112], strength: 0.42, radius: 460 },
-      { x: 1588, y: 545, rgb: [255, 208, 112], strength: 0.42, radius: 480 },
+      { x: 315, y: 635, rgb: [255, 178, 86], strength: 0.46, radius: 680 },
     ],
-    ambient: { rgb: [115, 165, 255], alpha: 0.06 },
+    ambient: { rgb: [175, 205, 240], alpha: 0.05 },
     pools: [
-      { x: 353, y: 985, rx: 190, ry: 28, rgb: [255, 205, 110], alpha: 0.15, flicker: 0.05 },
-      { x: 1588, y: 985, rx: 200, ry: 28, rgb: [255, 205, 110], alpha: 0.15, flicker: 0.05 },
+      { x: 340, y: 985, rx: 240, ry: 30, rgb: [255, 185, 95], alpha: 0.14, flicker: 0.06 },
     ],
   },
   "holiday-house": {
@@ -62,16 +61,10 @@ const STAGE_EMISSIVES = {
     { x: 0.155, y: 0.31, r: 11, col: "rgba(145,195,255,0.28)", flicker: 0 },
   ],
   village: [
-    { x: 0.184, y: 0.525, r: 15, col: "rgba(255,215,120,0.62)", flicker: 0.18 },
-    { x: 0.827, y: 0.505, r: 16, col: "rgba(255,215,120,0.64)", flicker: 0.18 },
-    { x: 0.500, y: 0.258, r: 13, col: "rgba(255,238,140,0.60)", flicker: 0.35 },
-    { x: 0.382, y: 0.703, r: 7, col: "rgba(255,200,105,0.42)", flicker: 0.2 },
-    { x: 0.449, y: 0.728, r: 7, col: "rgba(255,200,105,0.42)", flicker: 0.2 },
-    { x: 0.594, y: 0.728, r: 7, col: "rgba(255,200,105,0.42)", flicker: 0.2 },
-    { x: 0.624, y: 0.706, r: 7, col: "rgba(255,200,105,0.42)", flicker: 0.2 },
-    { x: 0.084, y: 0.453, r: 9, col: "rgba(255,192,98,0.34)", flicker: 0.1 },
-    { x: 0.938, y: 0.455, r: 10, col: "rgba(255,192,98,0.36)", flicker: 0.1 },
-    { x: 0.835, y: 0.185, r: 13, col: "rgba(180,220,255,0.32)", flicker: 0 },
+    // Winter Backyard warm cedar sauna LED strip & interior glass window emissives
+    { x: 0.140, y: 0.540, r: 14, col: "rgba(255,186,88,0.52)", flicker: 0.10 },
+    { x: 0.212, y: 0.585, r: 16, col: "rgba(255,175,78,0.48)", flicker: 0.12 },
+    { x: 0.165, y: 0.610, r: 12, col: "rgba(255,196,105,0.40)", flicker: 0.08 },
   ],
   "holiday-house": [
     { x: 0.22, y: 0.46, r: 9, col: "rgba(255,210,110,0.34)", flicker: 0.25 },

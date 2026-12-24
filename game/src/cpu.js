@@ -73,7 +73,7 @@ export function makeCpu(game, pid, level = () => 0, rng = Math.random) {
       if (this.chain && cpu.atk && cpu.atk.hit.size) { game.attack(pid, this.chain); this.chain = null; }
       if (cpu.atk || cpu.stun > 0 || cpu.mode || cpu.cast) { if (cpu.stun > 0) { game.releaseInput(pid); this.duckT = 0; } return; }
       // t215u: a planned jump attack fires on the way down, once the rival is in reach
-      if (cpu.y < GROUND - 1) { if (this.airPlan && cpu.vy > -150 && dist < 200 && cpu.y > GROUND - 230) { this.airPlan = false; game.attack(pid, rng() < 0.5 ? "lk" : "lp"); } }
+      if (cpu.y < GROUND - 1 && !cpu.plat) { if (this.airPlan && cpu.vy > -150 && dist < 200 && cpu.y > GROUND - 230) { this.airPlan = false; game.attack(pid, rng() < 0.5 ? "lk" : "lp"); } }
       else this.airPlan = false;
       // t215u: ducking (holding down); when it ends, sometimes a crouch attack while still down
       if (this.duckT > 0 && cpu.stinkT > 0) { this.duckT = 0; game.releaseInput(pid); }
@@ -97,9 +97,19 @@ export function makeCpu(game, pid, level = () => 0, rng = Math.random) {
       }
       if (!p.atk) this.seenAtk = null;
       this.reactT -= dt;
-      const air = cpu.y < GROUND - 1;
-      const toWall = (dir) => (dir > 0 ? RIGHT - cpu.x : cpu.x - LEFT);
+      const air = cpu.y < GROUND - 1 && !cpu.plat;
+      const wall = game.stageWall?.();
+      const rWall = wall ? Math.min(RIGHT, wall.face) : RIGHT;
+      const toWall = (dir) => (dir > 0 ? (cpu.plat ? RIGHT : rWall) - cpu.x : cpu.x - LEFT);
       const move = (dir) => game.setInput(pid, { l: dir < 0, r: dir > 0 });
+      // Winter Backyard planter: on the floor below a rival standing on the wall top, jump up onto it (or wait below);
+      // never keep walking into the planter face.
+      if (wall && !air) {
+        const towardWall = side > 0;
+        if (!cpu.plat && p.plat && towardWall && cpu.x > wall.face - 300 && rng() < 3.2 * dt) { game.guard?.(pid, false); move(1); game.jump(pid); this.airPlan = rng() < 0.5; return; }
+        if (!cpu.plat && towardWall && rWall - cpu.x < 30 && p.x > rWall - 10 && rng() < 2.5 * dt) { game.guard?.(pid, false); move(1); game.jump(pid); return; }
+        if (cpu.plat && !p.plat && rng() < 0.9 * dt) { move(p.x < cpu.x ? -1 : 1); return; }   // rival dropped down: follow off the end
+      }
 
       if (this.mood === "block") {   // guard up while the rival is near; right after the rival's swing ends, drop it and counter-poke (after the reaction delay)
         if (this.fireSpecial(cpu, side, dist, L.special * 0.5)) return;
