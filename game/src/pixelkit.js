@@ -69,6 +69,8 @@ export function wipe(board, swap, { color = "a" } = {}) {
   return run;
 }
 
+import { isPerfProfile } from "./lightingFx.js";
+
 // ------------------------------------------------------------------ pixel snow
 // One board-resolution canvas, two parallax layers of square flakes.
 const snows = new Set();
@@ -82,6 +84,7 @@ function snowTick(now) {
 export class PixelSnow {
   constructor(canvas, { count = 70, wind = 8 } = {}) {
     this.cv = canvas; this.ctx = canvas.getContext("2d"); this.count = count; this.wind = wind; this.t = 0;
+    if (isPerfProfile()) { this.flakes = []; this.w = 0; this.h = 0; return; }
     this.resize(); snows.add(this); if (!snowRaf) snowRaf = requestAnimationFrame(snowTick);
   }
   resize(w = this.cv.clientWidth || 960, h = this.cv.clientHeight || 540) {
@@ -94,7 +97,7 @@ export class PixelSnow {
     });
   }
   step(dt) {
-    if (document.hidden) return;
+    if (document.hidden || this.cv.closest?.('[data-screen="fight"]')) return;
     this.t += dt; this.acc = (this.acc || 0) + dt;
     if (this.acc < 1 / 31) return; // 30 fps is plenty for pixel snow
     dt = this.acc; this.acc = 0;
@@ -259,7 +262,9 @@ export class PixelRays {
   constructor(canvas, { size = 280, n = 18, color = "#ffd23f", alpha = 0.22, fps = 12, speed = 0.12 } = {}) {
     Object.assign(this, { cv: canvas, size, n, color, alpha, speed });
     canvas.width = canvas.height = size; this.c = canvas.getContext("2d"); this.a = 0;
-    this.timer = setInterval(() => { if (!canvas.isConnected) return clearInterval(this.timer); if (!document.hidden && canvas.offsetParent) this.draw(); }, 1000 / fps);
+    if (!isPerfProfile()) {
+      this.timer = setInterval(() => { if (!canvas.isConnected) return clearInterval(this.timer); if (!document.hidden && !canvas.closest?.('[data-screen="fight"]') && canvas.offsetParent) this.draw(); }, 1000 / fps);
+    }
     this.draw();
   }
   draw() {

@@ -4,7 +4,31 @@
 // Optimized for Android TV WebView (NVIDIA Shield): cached rim masks, pre-rendered glow/pool sprites,
 // 0.5x offscreen composite buffers, and rAF-aware adaptive governor.
 
+import { isShieldApp } from "./inputHint.js";
+
 const TAU = Math.PI * 2;
+
+// Shield TV / low-end performance profile: turns off heavy lighting/bloom/afterimages/menu FX by default.
+// Respects explicit overrides via window.__jbLightingQuality or localStorage.jb_lighting ("high"|"medium"|"low"|"off").
+export function isPerfProfile(win = globalThis, nav = win?.navigator) {
+  try {
+    const ov = win?.__jbLightingQuality;
+    if (ov === "off") return true;
+    if (ov === "high" || ov === "medium" || ov === "low") return false;
+    const saved = win?.localStorage?.getItem?.("jb_lighting");
+    if (saved === "off") return true;
+    if (saved === "high" || saved === "medium" || saved === "low") return false;
+  } catch {}
+  if (typeof window === "undefined" && win === globalThis) return false;
+  if (isShieldApp(win, nav)) return true;
+  const ua = String(nav?.userAgent || "");
+  if (/Android/i.test(ua)) {
+    const cores = Number(nav?.hardwareConcurrency || 0);
+    const mem = Number(nav?.deviceMemory || 0);
+    if ((cores > 0 && cores <= 4) || (mem > 0 && mem <= 3)) return true;
+  }
+  return false;
+}
 const PX = 4; // 16-bit art pixel grid at 1920x1080
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const quantize = (v, steps = 4) => Math.round(clamp(v, 0, 1) * steps) / steps;
@@ -153,7 +177,8 @@ export class LightingEngine {
     this.emCv = null;
     this.blurCv = null;
     this.flashes = [];
-    this.quality = "high"; // "high" | "medium" | "low"
+    this.perfProfile = isPerfProfile();
+    this.quality = this.perfProfile ? "off" : "high"; // "high" | "medium" | "low" | "off"
     this.emaMs = 6;        // render duration EMA (ms)
     this.emaRafMs = 16.67; // actual rAF frame interval EMA (ms)
     this.lastFrameAt = 0;
@@ -178,6 +203,10 @@ export class LightingEngine {
     return this.quality;
   }
 
+  isOff() {
+    return this.resolveQuality() === "off";
+  }
+
   // Called once per frame with rAF timestamp and render duration (ms).
   // Degrades quickly when real frame interval or render CPU exceeds 60fps budget; recovers with hysteresis.
   recordFrame(nowMs, renderMs) {
@@ -194,6 +223,7 @@ export class LightingEngine {
       this.lastFrameAt = nowMs;
     }
     if (typeof window !== "undefined" && window.__jbLightingQuality) return;
+    if (this.quality === "off") return;
     const isSlow = this.emaRafMs > 22.0 || this.emaMs > 11.0;
     const isFast = this.emaRafMs < 17.5 && this.emaMs < 6.5;
     if (isSlow) {

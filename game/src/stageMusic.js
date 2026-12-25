@@ -50,6 +50,7 @@ let pausedByGame = false;
 let pausedByHide = false;
 let fallbackSynth = null;  // synth loop name used because the file failed
 let ticker = 0;
+let wrapTimer = 0;
 let installed = false;
 
 const canPlay = () => {
@@ -128,10 +129,18 @@ function wrap(p, ended = false) {
 function tick() {
   if (!current) return;
   const p = players.get(current);
-  if (p) wrap(p, p.el.ended);
+  if (!p) return;
+  wrap(p, p.el.ended);
+  const rem = p.t.loopEnd - p.el.currentTime;
+  if (!wrapTimer && rem > 0.03 && rem <= 0.35) {
+    wrapTimer = setTimeout(() => { wrapTimer = 0; if (current === p.key) wrap(p, p.el.ended); }, Math.max(10, Math.round((rem - 0.025) * 1000)));
+  }
 }
-function startTicker() { if (!ticker) ticker = setInterval(tick, 25); }
-function stopTicker() { if (ticker) { clearInterval(ticker); ticker = 0; } }
+function startTicker() { if (!ticker) ticker = setInterval(tick, 250); }
+function stopTicker() {
+  if (ticker) { clearInterval(ticker); ticker = 0; }
+  if (wrapTimer) { clearTimeout(wrapTimer); wrapTimer = 0; }
+}
 
 const shouldAudiblyPlay = () => !!current && !pausedByGame && !pausedByHide && !isMuted() && !isDeviceSilent();
 

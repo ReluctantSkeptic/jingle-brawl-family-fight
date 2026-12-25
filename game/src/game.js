@@ -108,11 +108,13 @@ export const CHAIN = { lp: ["lp", "lk", "hp", "hk"], lk: ["lk", "hp", "hk"], hp:
 export const CROUCH_HURT = 115;
 export const HURT_H = 230;
 export const COMBO_CAP = 5;
-// polish 2p: a combo only ends once the rival has been back on its feet and free this long. Before, it ended on the very tick the
-// stun ran out, so a hit landing that same tick (zero frames to act) started a NEW combo: mashing at the wall never reached the cap's
-// knockdown + invulnerability and kept a rival locked ~3 s for ~47 damage.
-export const COMBO_GRACE = 0.1;
+// Anti lock-in: a combo only resets after the defender has been free for COMBO_GRACE s (prevents Big Kick / slow-mash infinite loops).
+export const COMBO_GRACE = 0.35;
+export const COMBO_TIME_CAP = 1.25;
+export const JUGGLE_CAP = 3;
+export const WAKEUP_INV = 0.75;
 export const COMBO_SCALE = [1, 1, 0.8, 0.65, 0.55];
+export const HITSTUN_SCALE = [1, 0.9, 0.78, 0.64, 0.5];
 export const HIT_STOP = { light: 0.067, heavy: 0.117, finish: 0.2, block: 0.05, counter: 0.033 };   // polish r2: 4 / 7 / 12 frames, both fighters freeze (fighting-game weight)
 // polish r2: presses made while reeling, blocking or landing a special pose are kept INPUT_BUFFER s and fire on the first free frame (a reversal);
 // a special pressed during a light normal that connects cancels into the special (SP_CANCEL), pressed up to SP_CANCEL_BUF s before the hit
@@ -332,17 +334,39 @@ export class Game {
   }
 
   hurt(target, dmg, kbx, kbUp, stun, src, heavy, at, direction = 0) {
-    if (target.ko || target.inv > 0 || this.phase !== "fight") return false;
+    if (target.ko || target.inv > 0 || target.downed || this.phase !== "fight") return false;
     // A hit landing while the target is still reeling from the same team extends the combo.
     const team = src ? src.team : -1;
-    const combo = target.combo && target.combo.team === team && (target.stun > 0 || (target.y < GROUND - 2 && !this.standing(target)) || (target.freeT || 0) < COMBO_GRACE) ? target.combo : { team, n: 0, normals: 0, dmg: 0, by: src };
-    combo.n++; if (direction) combo.normals++;
-    if (direction && combo.normals > 1) dmg = Math.max(1, Math.round(dmg * COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, combo.normals - 1)]));
-    const capped = !!direction && combo.normals >= COMBO_CAP;
-    if (capped) { kbx *= 1.5; kbUp = Math.max(kbUp, 520); stun = Math.max(stun, 0.5); }
+    const airborneTarget = target.y < GROUND - 2 && !this.standing(target);
+    const continuing = target.combo && target.combo.team === team && (target.stun > 0 || airborneTarget || (target.freeT || 0) < COMBO_GRACE);
+    const combo = continuing ? target.combo : { team, n: 0, normals: 0, juggles: 0, dmg: 0, by: src, startedAt: this.time };
+    combo.n++;
+    if (direction) {
+      combo.normals++;
+      if (airborneTarget) combo.juggles = (combo.juggles || 0) + 1;
+    }
+    if (direction && combo.normals > 1) {
+      dmg = Math.max(1, Math.round(dmg * COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, combo.normals - 1)]));
+      stun = stun * HITSTUN_SCALE[Math.min(HITSTUN_SCALE.length - 1, combo.normals - 1)];
+    }
+    const hitDir = direction || Math.sign(kbx) || (src ? src.face : -target.face) || 1;
+    const wallR = this.rightWallFor(target);
+    const atCorner = !!direction && ((hitDir > 0 && target.x >= wallR - 75) || (hitDir < 0 && target.x <= LEFT + 75));
+    const capped = !!direction && (combo.normals >= COMBO_CAP || (combo.juggles || 0) >= JUGGLE_CAP || (combo.n >= 3 && (this.time - (combo.startedAt ?? this.time)) >= COMBO_TIME_CAP));
+    // Corner pushback transfers to the attacker when the defender is pinned at a wall (arena edge or Backyard planter).
+    if (atCorner && src && !src.ko) {
+      const pushBack = capped ? 680 : Math.max(Math.abs(kbx) * 0.85, 360);
+      src.vx = -hitDir * Math.max(Math.abs(src.vx), pushBack);
+      // Grounded attackers have high friction, so also nudge x directly away from the corner.
+      const stepBack = capped ? 90 : heavy ? 42 : 24;
+      src.x = clamp(src.x - hitDir * stepBack, LEFT, this.rightWallFor(src));
+    }
+    if (capped) {
+      if (atCorner) { kbx = 0; kbUp = Math.max(kbUp, 420); stun = Math.min(stun, 0.35); }
+      else { kbx *= 1.5; kbUp = Math.max(kbUp, 520); stun = Math.max(stun, 0.45); }
+    }
     const dealt = Math.min(target.hp, dmg);
     target.hp -= dealt;
-    const hitDir = direction || Math.sign(kbx) || (src ? src.face : -target.face) || 1;
     target.vx = kbx; target.vy = -kbUp; target.stun = Math.max(target.stun, stun); target.atk = null; target.nextAttack = null; target.chainBuffer = null; target.chainQueue = null; target.spPoseT = 0; target.hitFlash = 0.15; target.hitT = 0; target.hitZone = at?.zone || "mid";   // t222u
     target.recoilT = 0.18; target.recoilDur = 0.18; target.recoilDir = hitDir; target.recoilAmp = heavy || capped || target.hp <= 0 ? 1.35 : 1;
     target.squashT = Math.max(target.squashT || 0, heavy || capped || target.hp <= 0 ? 0.14 : 0.1);
@@ -350,8 +374,8 @@ export class Game {
     if (src) src.hitStopDir = -hitDir;
     if (this.spCtx || !direction) target.spFlashT = Math.max(target.spFlashT || 0, 0.045);
     combo.dmg += dealt; target.combo = combo;
-    // The string ends here: a short invulnerability lets the target get back in.
-    if (capped) target.inv = Math.max(target.inv, 0.75);
+    // Lockout breaker: knockdown + cannot be re-hit while downed + free wake-up invulnerability.
+    if (capped) { target.downed = true; target.inv = Math.max(target.inv, WAKEUP_INV); }
     if (target.mode && target.mode.type !== "stocking") target.mode = null;
     target.meter = Math.min(100, target.meter + dmg * 0.9);
     if (src) { src.meter = Math.min(100, src.meter + dmg * 1.4); src.dmgDealt += dealt; this.acted(src); }
@@ -1671,7 +1695,7 @@ export class Game {
       return;
     }
     if (f.x > w.face && f.y > this.wallTop(w, Math.max(f.x, w.face)) + 4) {   // below the top: the planter face is solid
-      const hard = (f.stun > 0 || f.ko) && f.vx > 480;
+      const hard = (f.stun > 0 || f.ko) && !f.downed && f.vx > 480;
       f.x = w.face;
       if (hard) { f.vx = -Math.abs(f.vx) * 0.45; f.vy = Math.min(f.vy, -380); this.shake = Math.max(this.shake, 10); this.dust(f.x - 24, f.y - 60, -1, 7, true); }
       else if (f.vx > 0) f.vx = 0;
@@ -1734,7 +1758,7 @@ export class Game {
           const sl = f.trail[ti];
           if (sl.active) { sl.age += dt; if (sl.age > 0.18) sl.active = false; }
         }
-        const wantsTrail = !f.ko && !this.reduceStageMotion() && (
+        const wantsTrail = !f.ko && !this.reduceStageMotion() && !this.lighting.isOff() && (
           f.mode?.type === "rush" || f.cast || f.spPoseT > 0 || f.spLock ||
           f.tumbleT > 0 || (f.stun > 0 && Math.hypot(f.vx, f.vy) > 420)
         );
@@ -1783,6 +1807,7 @@ export class Game {
         f.vx *= Math.pow(0.02, dt);
       }
       if (f.stun > 0) f.stun -= dt;
+      if (f.downed && f.stun <= 0 && this.standing(f)) { f.downed = false; f.inv = Math.max(f.inv, WAKEUP_INV); f.combo = null; f.freeT = COMBO_GRACE; }
       f.freeT = f.stun <= 0 && this.standing(f) ? (f.freeT || 0) + dt : 0;
       if (f.combo && f.freeT >= COMBO_GRACE) f.combo = null;
       if (!f.mode?.rule) f.vy += 3200 * dt;
@@ -1803,7 +1828,7 @@ export class Game {
         f.y = GROUND; f.vy = 0; f.airAtk = false; f.plat = false;
       }
       if (f.x < LEFT || f.x > this.rightWallFor(f)) {
-        const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && Math.abs(f.vx) > 480;
+        const side = f.x < LEFT ? 1 : -1, hard = (f.stun > 0 || f.ko) && !f.downed && Math.abs(f.vx) > 480;
         f.x = side > 0 ? LEFT : this.rightWallFor(f);
         // A hard knockback bounces off the edge of the arena with a puff of snow.
         if (hard) { f.vx = side * Math.abs(f.vx) * 0.45; f.vy = Math.min(f.vy, -380); this.shake = Math.max(this.shake, 10); this.dust(f.x - side * 30, f.y - 60, side, 7, true); }
@@ -2006,7 +2031,7 @@ export class Game {
   }
 
   updateCamera(dt) {
-    const still = !this.camera || this.reduceStageMotion();
+    const still = !this.camera || this.reduceStageMotion() || this.lighting.isOff();
     let tx = W / 2, tz = 1;
     if (!still) {
       const live = this.fighters.filter((f) => !f.ko || f.koT < 1.5);
@@ -2071,14 +2096,19 @@ export class Game {
     for (const e of this.ents) if (!BEHIND_KINDS.has(e.kind)) this.drawEnt(e);
     if (this.impact > 0) { c.fillStyle = `rgba(8,4,26,${Math.min(0.5, this.impact * 9)})`; c.fillRect(-40, -40, W + 80, H + 80); }
     this.drawParts();
-    this.lighting.drawSelectiveBloom(c, this, W, H, this.reduceStageMotion());
-    if (this.stageId === "fireside") this.fireside.foreground(c, W, H, this.time - this.stageClockStart, this.reduceStageMotion());
+    const perfOff = this.lighting.isOff();
+    if (!perfOff) {
+      this.lighting.drawSelectiveBloom(c, this, W, H, this.reduceStageMotion());
+      if (this.stageId === "fireside") this.fireside.foreground(c, W, H, this.time - this.stageClockStart, this.reduceStageMotion());
+    }
     c.restore();
     // Keep the near flakes soft/sparse and the HUD completely unobscured.
-    if (holidayHouse) {
-      this.houseBackdrop.foreground(c, this.time-this.stageClockStart, W, H, this.reduceStageMotion());
-    } else if (this.stageId !== "fireside") {   // Winter Village crisp 16-bit foreground pixel snow
-      this.villageBackdrop.foreground(c, this, W, H, this.reduceStageMotion());
+    if (!perfOff) {
+      if (holidayHouse) {
+        this.houseBackdrop.foreground(c, this.time-this.stageClockStart, W, H, this.reduceStageMotion());
+      } else if (this.stageId !== "fireside") {   // Winter Village crisp 16-bit foreground pixel snow
+        this.villageBackdrop.foreground(c, this, W, H, this.reduceStageMotion());
+      }
     }
     if (this.whiteout > 0) { c.save(); c.globalAlpha = Math.min(0.55, this.whiteout * 2.6); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.restore(); }
     this.casts.forEach((c, i) => this.drawFlash(c, i));

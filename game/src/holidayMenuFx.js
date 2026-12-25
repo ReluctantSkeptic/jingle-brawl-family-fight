@@ -4,6 +4,7 @@
 // combat stays 100% locked at 60 FPS with zero overhead.
 
 import { motionOK } from "./pixelkit.js";
+import { isPerfProfile } from "./lightingFx.js";
 
 const VW = 480;
 const VH = 270;
@@ -291,7 +292,7 @@ const CAMEOS = [
 ];
 
 export function mountHolidayMenuFx(board, options = {}) {
-  if (typeof document === "undefined" || !board) {
+  if (typeof document === "undefined" || !board || isPerfProfile()) {
     return { emitSparkle() {}, emitSnowPuff() {}, triggerSleigh() {}, triggerCameo() {}, destroy() {} };
   }
 

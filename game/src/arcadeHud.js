@@ -1,3 +1,4 @@
+import { isPerfProfile } from "./lightingFx.js";
 // Pixel HUD + fight callouts for ARCADE 1P, drawn at board resolution on one
 // canvas over the arena (960x540 landscape; 540x400 band+view in portrait).
 // At fractional board scales the canvas renders at k x board px (whole
@@ -39,7 +40,7 @@ export class ArcadeHud {
     this.resize(boardScale.k);
   }
   resize(k = 1) {
-    this.k = Math.max(1, Math.min(3, Math.round(k) || 1));
+    this.k = isPerfProfile() ? 1 : Math.max(1, Math.min(3, Math.round(k) || 1));
     this.cv.width = this.m.W * this.k; this.cv.height = this.m.H * this.k;
     this.cv.style.width = this.m.W + "px"; this.cv.style.height = this.m.H + "px";
   }

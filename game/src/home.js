@@ -13,6 +13,7 @@ import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
 import { mountBoard, wipe, PixelSnow, PixelRays, LightString, pixelBackdrop, prompts, glyph, motionOK, UI, fitCanvas } from "./pixelkit.js";
 import { mountHolidayMenuFx } from "./holidayMenuFx.js";
+import { isPerfProfile } from "./lightingFx.js";
 import { getStandings, getTopLeaders, resetWinTracker } from "./tournament.js";
 import { rotatingBackdrop } from "./stageRotation.js";
 import { watchInputHintMode } from "./inputHint.js";
@@ -728,7 +729,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
   const bgDemoRoster = [...new Map(FAMILY_IDS.flatMap(rosterFor).map((c) => [c.id, c])).values()];
   let stopBgDemo = null;
   function syncBgDemo() {
-    const want = view === "menu" && !!loadFighter && ts.isConnected;
+    const want = !isPerfProfile() && view === "menu" && !!loadFighter && ts.isConnected;
     if (want && !stopBgDemo) {
       ts.classList.add("has-bgdemo");
       stopBgDemo = mountDemo({ parent: bgDemoLayer, roster: bgDemoRoster, loadFighter, background: true });

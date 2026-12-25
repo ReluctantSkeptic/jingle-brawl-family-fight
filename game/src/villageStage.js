@@ -102,7 +102,9 @@ export class VillageBackdrop {
     const sx = (nx) => -pad + ox + nx * dw;
     const sy = (ny) => -pad + ny * dh;
 
+    const perfOff = !!game?.lighting?.isOff?.();
     // 1. Stepped 16-bit warm sauna interior & LED glow halos
+    if (!perfOff) {
     c.save();
     c.globalCompositeOperation = "lighter";
     for (const g of SAUNA_GLOWS) {
@@ -110,6 +112,7 @@ export class VillageBackdrop {
       drawPixelGlow(c, sx(g.x), sy(g.y), g.r, "255,178,76", pulse);
     }
     c.restore();
+    }
 
     // 2. Gentle pixel steam puffs rising from the two sauna rooftop pipes (4px-snapped)
     c.save();

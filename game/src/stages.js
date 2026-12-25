@@ -214,7 +214,7 @@ export class HouseBackdrop {
       const p=this.ctx;
       p.drawImage(this.back,0,0);
       if(pose.tick!==0) lights(p,this.lightRig,pose.t,pose.lightGain);
-      const lowQ = game?.lighting?.resolveQuality?.() === "low";
+      const lowQ = game?.lighting?.resolveQuality?.() === "low" || game?.lighting?.isOff?.();
       for(const part of this.parts) {
         if(pose.tick===0 || lowQ) p.drawImage(part.sprite,part.x,part.y);
         else {
