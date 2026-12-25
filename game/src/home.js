@@ -7,7 +7,7 @@ import { FAMILIES, FAMILY_IDS, rosterFor } from "./roster.js";
 import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { PadTracker, BTN, isShoulderKey } from "./gamepad.js";
-import { onShieldPad } from "./shieldPad.js";
+import { onShieldPad, setRemoteBackHandler, shieldOwnsStart } from "./shieldPad.js";
 import { padEchoHeld } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
 import { mountDemo } from "./demo.js";
@@ -802,6 +802,14 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
     if (stopDemo) { endAttract({ toMenu: true }); return; }
     menus.handlePadEvent({ type: "down", index: ev.index, button: BTN.START, name: "START" });
   });
+  // TV remote Back: title / main menu -> leave the app; attract demo or a sub-screen -> one step back.
+  setRemoteBackHandler(() => {
+    if (!ts.isConnected) return "handled";
+    if (stopDemo) { endAttract({ toMenu: true }); return "handled"; }
+    if (view === "title" || view === "menu") return "exit";
+    menus.handlePadEvent({ type: "down", index: 0, button: BTN.B, name: "B" });
+    return "handled";
+  });
   const padLoop = (now) => {
     if (!ts.isConnected) return;
     let list = [];
@@ -811,6 +819,7 @@ export function mountHome({ root, startHost, sound = () => {}, loadFighter = nul
       syncFamilyMode({ autoSwitch: true });
     }
     for (const e of pads.poll(list, now / 1000)) {
+      if (e.button === BTN.START && shieldOwnsStart()) continue;   // wrapper delivers Start itself
       if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
       if (stopDemo && (e.type === "down" || e.type === "nav")) { if (![BTN.LB, BTN.RB, BTN.LT, BTN.RT].includes(e.button)) endAttract({ toMenu: true }); continue; }
       if (view === "standings" && e.type === "nav" && (e.dir === "down" || e.dir === "up") && scrollStandingsList(e.dir)) {

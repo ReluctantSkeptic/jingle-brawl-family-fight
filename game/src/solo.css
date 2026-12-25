@@ -450,3 +450,14 @@
 .arc.is-2p .sel-mk[data-seat="1"] { box-shadow: 0 0 0 2px #ff2e48; }
 .sel-join { width: 300px; }
 .sel-seat b { overflow: visible; }
+
+/* Quit confirmation (Pause > QUIT, or TV remote Back from the pause menu) */
+.arc-quit { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(4, 2, 16, .84); }
+.arc-quit[hidden] { display: none; }
+.arc-quitbox { width: 680px; max-width: 90%; padding: 32px 34px 28px; display: flex; flex-direction: column; align-items: center; gap: 26px; background: rgba(16, 8, 44, .98); text-align: center; }
+.arc-quit-h { margin: 0; font-size: 52px; line-height: 1.05; color: #ffe25c; letter-spacing: 1px; }
+.arc-quitacts { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+.arc-qbtn { min-width: 260px; height: 64px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.arc-qbtn b { font-size: 32px; }
+.arc-qbtn.is-danger b { color: #ffb3bd; }
+.arc-qbtn.is-selected { transform: scale(1.05); }

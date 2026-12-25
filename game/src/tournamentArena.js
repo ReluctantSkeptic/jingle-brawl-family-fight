@@ -6,7 +6,7 @@ import { portraitUrl } from "./hatch.js";
 import { SpritePreview } from "./spritePreview.js";
 import { directionInput } from "./directionInput.js";
 import { PadTracker, FIGHT_BUTTONS, BTN, isShoulderKey } from "./gamepad.js";
-import { onShieldPad } from "./shieldPad.js";
+import { onShieldPad, setRemoteBackHandler, shieldOwnsStart } from "./shieldPad.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { mountBoard, wipe, PixelSnow, LightString, glyph, motionOK, UI, fitCanvas, onBoardScale, boardScale } from "./pixelkit.js";
 import { mountHolidayMenuFx } from "./holidayMenuFx.js";
@@ -872,6 +872,27 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (act === "pause") { setPaused(true); }
   });
 
+  // TV remote Back (LG remote over HDMI-CEC -> wrapper). Fight -> pause -> quit question -> quit.
+  function confirmQuit() {
+    quitOpen = false;
+    playMenuSound("confirm");
+    menus.lockNavigation();
+    location.assign("/#menu");
+  }
+  function remoteBack() {
+    if (quitOpen) { confirmQuit(); return "handled"; }
+    if (screen === "fight" && !paused) { setPaused(true); return "handled"; }
+    if (screen === "pause") { openQuit(); return "handled"; }
+    if (menus.size() > 0) { menus.handlePadEvent({ type: "down", index: 0, button: BTN.B, name: "B" }); return "handled"; }
+    if (screen === "bracket") {
+      if (startingFight) return "handled";
+      if (ready[0] || ready[1]) { setPlayerReady(0, false); setPlayerReady(1, false); }
+      else openQuit();
+    }
+    return "handled";
+  }
+  setRemoteBackHandler(remoteBack);
+
   // Shield wrapper: shoulders/triggers/Start are caught natively and arrive here (Chromium mislabels them).
   onShieldPad((ev) => {
     let list = [];
@@ -887,6 +908,7 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     if (ev.type === "pause") {
       unlockAudioFromGamepad();
       if (!ev.down) { gate.noteConfirmRelease(); return; }
+      if (screen === "pause" && !quitOpen) { setPaused(false); return; }
       if (menus.size() > 0) { menus.handlePadEvent({ type: "down", index: ev.index, button: BTN.START, name: "START" }); return; }
       if (screen === "fight" && !paused) { setPaused(true); return; }
       if (screen === "bracket") {
@@ -954,6 +976,8 @@ export async function mountTournamentArena({ Game, loadFighter, unlockAudio = ()
     const padIndices = connected.map((g) => g.index);
     const events = pads.poll(list, now / 1000).sort((a, b) => (a.type === "dir" ? 0 : 1) - (b.type === "dir" ? 0 : 1));
     for (const e of events) {
+      // Shield wrapper owns controller Start (it arrives as a 'pause' event).
+      if (e.button === BTN.START && shieldOwnsStart()) { if (e.type === "up") gate.noteConfirmRelease(); continue; }
       if (e.type !== "disconnect") gate.notePadActivity();
       if (e.type === "down" || e.type === "nav" || e.type === "dir") unlockAudioFromGamepad();
       // Active top-of-stack menu/modal ALWAYS owns gamepad input first!

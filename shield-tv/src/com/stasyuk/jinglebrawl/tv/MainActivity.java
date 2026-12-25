@@ -305,12 +305,41 @@ public class MainActivity extends Activity {
         }
 
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) {
-                handleTvBack();
+            // TV remote Back (LG remote over HDMI-CEC arrives as KEYCODE_BACK from a keyboard / d-pad /
+            // HDMI source). Controller B is KEYCODE_BUTTON_B and is handled above; a KEYCODE_BACK that
+            // comes from a gamepad keeps the old Escape behaviour and never runs the remote-Back steps.
+            if (fromGamepad || isGameController(event.getDevice())) {
+                if (event.getAction() == KeyEvent.ACTION_UP) handleTvBack();
+                return true;
             }
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) handleRemoteBack();
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // Back that bypasses dispatchKeyEvent (predictive-back / accessibility paths).
+        handleRemoteBack();
+    }
+
+    /** Ask the page to take one remote-Back step; leave the app only when the page says it is on the title/main menu. */
+    private void handleRemoteBack() {
+        if (webView == null) return;
+        String url = webView.getUrl();
+        if (url == null) url = "";
+        if (url.contains(ONLINE_HOST)) { handleTvBack(); return; }
+        lastHostBackPressMs = 0L;
+        lastExitBackPressMs = 0L;
+        webView.evaluateJavascript(
+                "(function(){try{return window.__jbRemoteBack?String(window.__jbRemoteBack()):'none';}catch(e){return 'none';}})()",
+                value -> {
+                    String v = value == null ? "" : value.replace("\"", "");
+                    if ("exit".equals(v)) finish();
+                    else if (!"handled".equals(v)) handleTvBack();   // page without the Back hook: old behaviour
+                });
     }
 
     private void handleTvBack() {

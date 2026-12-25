@@ -23,6 +23,19 @@ export const shieldPad = {
 const listeners = new Set();
 export function onShieldPad(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
+// TV remote Back (wrapper -> window.__jbRemoteBack()). The mounted screen registers a handler that
+// returns "exit" only when Back should leave the app (title / main menu), otherwise "handled".
+let remoteBackHandler = null;
+export function setRemoteBackHandler(fn) { remoteBackHandler = fn; }
+export function runRemoteBack() {
+  shieldPad.active = true;
+  if (typeof remoteBackHandler !== "function") return "none";
+  try { return remoteBackHandler() === "exit" ? "exit" : "handled"; } catch (err) { console.error(err); return "handled"; }
+}
+// Once the wrapper has spoken, it owns controller Start: the Gamepad API copy of Start (which can
+// arrive a frame later, or mislabeled) must not toggle the pause menu straight back closed.
+export function shieldOwnsStart() { return shieldPad.active || isShieldWrapper(); }
+
 export function isShieldWrapper() {
   try { return !!globalThis.ShieldBridge; } catch { return false; }
 }
@@ -60,6 +73,7 @@ function install() {
   const g = globalThis;
   if (g.__jbPadEventInstalled) return;
   g.__jbPadEventInstalled = true;
+  g.__jbRemoteBack = () => runRemoteBack();
   g.__jbPadEvent = (ev) => {
     if (!ev || typeof ev !== "object") return false;
     shieldPad.active = true;
@@ -70,7 +84,7 @@ function install() {
     if (ev.type === "special") { if (down) shieldPad.specialDown.add(index); else shieldPad.specialDown.delete(index); }
     shieldPad.log.push({ ...ev, index, t: Date.now() });
     if (shieldPad.log.length > 40) shieldPad.log.shift();
-    const e = { type: ev.type, down, index, device: ev.device };
+    const e = { type: ev.type, down, index, device: ev.device, source: ev.source };
     for (const fn of listeners) { try { fn(e); } catch (err) { console.error(err); } }
     return true;
   };

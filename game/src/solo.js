@@ -15,7 +15,7 @@ import { mountHolidayMenuFx } from "./holidayMenuFx.js";
 import { ArcadeHud } from "./arcadeHud.js";
 import { makeCpu } from "./cpu.js";
 import { PadTracker, Seats, FIGHT_BUTTONS, PAD_LEGEND, BTN, padSource, isPad, buildLineup, teamsReady, TEAM_SHORT, PORT_COLORS, menuButtonLetters, isShoulderKey } from "./gamepad.js";
-import { onShieldPad } from "./shieldPad.js";
+import { onShieldPad, setRemoteBackHandler, shieldOwnsStart } from "./shieldPad.js";
 import { isShieldApp, watchInputHintMode, resolvePadLabel } from "./inputHint.js";
 import { createInputGate, stepGrid, NAV_KEYS, CONFIRM_KEYS, BACK_KEYS, padEchoHeld, isPadKey } from "./consoleNav.js";
 import { createMenuStack } from "./menuEngine.js";
@@ -192,9 +192,15 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
 
     <section class="arc-screen arc-pause" aria-labelledby="pause-h">
       <h2 id="pause-h" class="pause-h px-title" data-t="Paused"><span>Paused</span></h2>
-      <div class="arc-btns is-col"><button type="button" class="arc-btn px-plate" data-act="resume"><b class="px-jy">RESUME</b></button><button type="button" class="arc-btn px-plate" data-act="restart"><b class="px-jy">RESTART</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><a class="arc-btn px-plate" href="/#menu"><b class="px-jy">QUIT</b></a></div>
+      <div class="arc-btns is-col"><button type="button" class="arc-btn px-plate" data-act="resume"><b class="px-jy">RESUME</b></button><button type="button" class="arc-btn px-plate" data-act="restart"><b class="px-jy">RESTART</b></button><button type="button" class="arc-btn px-plate" data-act="reselect"><b class="px-jy">NEW FIGHTER</b></button><button type="button" class="arc-btn px-plate" data-act="quit"><b class="px-jy">QUIT</b></button></div>
       <p class="px-prompts pause-hints" data-solo-hints="pause" aria-hidden="true"></p>
     </section>
+    <div class="arc-quit" data-quit hidden role="dialog" aria-modal="true" aria-labelledby="arc-quit-h">
+      <div class="arc-quitbox px-frame">
+        <h2 class="arc-quit-h px-jy px-ol" id="arc-quit-h">QUIT TO MENU?</h2>
+        <div class="arc-quitacts"><button type="button" class="px-plate arc-qbtn" data-quit-no><b class="px-jy">NO, KEEP PLAYING</b></button><button type="button" class="px-plate arc-qbtn is-danger" data-quit-yes><b class="px-jy">YES, QUIT</b></button></div>
+      </div>
+    </div>
     <aside class="arc-guide arc-xbox" aria-hidden="true">
       <h3>CONTROLLER</h3>
       <ul>
@@ -478,6 +484,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     if (act === 'again' && mode === 'versus') { rematch(); return; }
     if (act === 'again') { stage = 0; buildLadder(); Object.assign(stats, { wins: 0, rounds: 0, lost: 0, perfects: 0, best: 0, specials: 0, cleared: false, continues: 0, started: performance.now() }); versus(() => resSpr.stop()); return; }
     if (act === 'reselect') { resSpr.stop(); roundToken++; paused = false; arc.classList.remove('is-fighting'); game.phase = 'idle'; enterSelect(); return; }
+    if (act === 'quit') { openQuit(); return; }
     if (el.href) { menus.lockNavigation(); location.assign(el.href); }
   }
   function syncSoloMenu(name) {
@@ -1008,11 +1015,61 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   // ------------------------------------------------------------------ pause
   function pause(on) {
     if (on && (arc.dataset.screen !== 'fight')) return;
+    if (!on && quitOpen) { quitOpen = false; $('.arc-quit').hidden = true; }
     paused = on;
     clearControls();
     if (on) { setScreen('pause'); }
     else { setScreen('fight'); previous = undefined; }
   }
+
+  // ------------------------------------------------------------------ single quit confirmation
+  // Pause > QUIT asks once ("QUIT TO MENU?", NO selected first). Never opens straight from a live fight.
+  let quitOpen = false;
+  function openQuit() {
+    if (quitOpen || arc.dataset.screen !== 'pause') return;
+    quitOpen = true; clearControls(); playMenuSound('back');
+    $('.arc-quit').hidden = false;
+    const noBtn = $('[data-quit-no]'), yesBtn = $('[data-quit-yes]');
+    menus.push({
+      id: 'quit', mode: 'toggle', container: $('.arc-quit'), rows: [[noBtn, yesBtn]], initial: noBtn,
+      onConfirm: (el) => { if (el !== yesBtn) { cancelQuit(); return; } quitOpen = false; playMenuSound('confirm'); menus.lockNavigation(); location.assign('/#menu'); },
+      onBack: () => cancelQuit(),
+    });
+  }
+  function cancelQuit() {
+    if (!quitOpen) return;
+    quitOpen = false; $('.arc-quit').hidden = true; playMenuSound('back'); menus.pop();
+  }
+  function confirmQuit() {
+    quitOpen = false; playMenuSound('confirm'); menus.lockNavigation(); location.assign('/#menu');
+  }
+
+  // Controller Start (wrapper or Gamepad API): pauses a live fight, closes the pause menu, and on the
+  // quit question acts as OK. Works whichever controller pressed it, seated or not.
+  function startPressed() {
+    const screen = arc.dataset.screen;
+    if (quitOpen) { menus.handlePadEvent({ type: 'down', index: 0, button: BTN.A, name: 'A' }); return; }
+    if (screen === 'pause') { pause(false); return; }
+    if (screen === 'fight' && !paused) { pause(true); return; }
+    onPad({ type: 'down', index: startMenuIndex(), button: BTN.START, name: 'START' });
+  }
+  function startMenuIndex() {
+    const s = seats.list.find((x) => isPad(x.source) && x.connected);
+    return s ? Number(s.source.slice(4)) : 0;
+  }
+
+  // TV remote Back (LG remote over HDMI-CEC -> wrapper). Fight -> pause -> "Quit to menu?" -> quit.
+  function remoteBack() {
+    const screen = arc.dataset.screen;
+    if (quitOpen) { confirmQuit(); return 'handled'; }
+    if (screen === 'fight' && !paused) { pause(true); return 'handled'; }
+    if (screen === 'pause') { openQuit(); return 'handled'; }
+    if (menus.size() > 0) { menus.handlePadEvent({ type: 'down', index: 0, button: BTN.B, name: 'B' }); return 'handled'; }
+    if (screen === 'title') { playMenuSound('back'); menus.lockNavigation(); location.assign('/#menu'); return 'handled'; }
+    if (screen === 'select') { seatBack(0); return 'handled'; }
+    return 'handled';   // VS card: nothing to go back to
+  }
+  setRemoteBackHandler(remoteBack);
 
   // ------------------------------------------------------------------ CPU
   const makeAi = (pid) => makeCpu(game, pid, () => (mode === 'versus' ? 2 : stage));
@@ -1081,7 +1138,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     }
     if (menus.size() > 0) {
       if (!down) { menus.handleKeyUp(ev); return; }
-      if (screen === 'pause' && (k === 'p' || k === 'P')) { ev.preventDefault(); if (!ev.repeat) pause(false); return; }
+      if (screen === 'pause' && !quitOpen && (k === 'p' || k === 'P')) { ev.preventDefault(); if (!ev.repeat) pause(false); return; }
       menus.handleKeyDown(ev);
       return;
     }
@@ -1206,7 +1263,11 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       else shoulderKeySpecial();   // pad not matched to a seat: only act when exactly one pad plays
       return;
     }
-    if (ev.type === 'pause') { unlockAudioFromGamepad(); onPad({ type: ev.down ? 'down' : 'up', index: ev.index, button: BTN.START, name: 'START' }); }
+    if (ev.type === 'pause') {
+      if (!ev.down) { gate.noteConfirmRelease(); return; }
+      unlockAudioFromGamepad();
+      startPressed();
+    }
   });
 
   function pollPads(now) {
@@ -1218,7 +1279,12 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
     const events = padT.poll(list, now / 1000);
     // polish 2p: hold the sticks before the buttons, so down + punch pressed on one frame is the uppercut (not a standing jab).
     if (arc.dataset.screen === 'fight' && !paused) syncPadDirs();
-    for (const e of events) { if (e.type === 'down' || e.type === 'nav' || e.type === 'dir') unlockAudioFromGamepad(); onPad(e); }
+    for (const e of events) {
+      if (e.type === 'down' || e.type === 'nav' || e.type === 'dir') unlockAudioFromGamepad();
+      // Shield wrapper owns controller Start (it arrives as a 'pause' event above).
+      if (e.button === BTN.START && shieldOwnsStart()) { if (e.type === 'up') gate.noteConfirmRelease(); continue; }
+      onPad(e);
+    }
   }
   // Held stick / d-pad -> walking, re-read every frame so a direction held across
   // a round start or an unpause keeps walking.
@@ -1264,6 +1330,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       return;
     }
     if (menus.size() > 0) {
+      if (screen === 'pause' && !quitOpen && e.type === 'down' && e.button === BTN.START) { pause(false); return; }
       if (i < 0 && e.type === 'down' && (e.button === BTN.A || e.button === BTN.START) && seats.list.some((s) => !s.connected && !s.soft)) {
         if (gate.padAction('confirm', { padId: e.index })) return;
         if (reclaimSeat(source)) return;
@@ -1278,6 +1345,8 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
       if (e.type === 'down' && (e.button === BTN.B || e.button === BTN.BACK) && gate.padAction('back', { padId: e.index })) return;
     }
     if (e.type === 'up') return;
+    // Any controller's Start pauses a live fight, even one that holds no seat.
+    if (screen === 'fight' && e.type === 'down' && e.button === BTN.START) { pause(true); return; }
     if (i < 0) {
       // Allow an unassigned controller on non-fight menu screens (Title, Select) to trigger Back
       // cleanly without forcing it to join first (Pause, Results, Continue go through menus above).
@@ -1322,7 +1391,7 @@ export async function mountSolo({ Game, loadFighter, unlockAudio = () => {} }) {
   }
   function padFight(i, e) {
     // Only Start pauses an active battle; Back never pauses or quits here.
-    if (e.type === 'down' && e.button === BTN.START) { if (livePid(i)) pause(true); return; }
+    if (e.type === 'down' && e.button === BTN.START) { pause(true); return; }
     const pid = livePid(i);
     if (!pid) return;
     if (e.type === 'dir' && e.dir === 'up' && e.down) action('jump', pid);

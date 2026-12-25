@@ -325,7 +325,7 @@ test("home.js: Shield online handoff recovers by mounting view when startHost fa
 test("solo.js & tournamentArena.js: P pause/resume toggles ignore ev.repeat", () => {
   const solo = fs.readFileSync(new URL("../src/solo.js", import.meta.url), "utf8");
   const soloKey = solo.slice(solo.indexOf("function onKey("), solo.indexOf("const fromMenu ="));
-  assert.match(soloKey, /screen === 'pause' && \(k === 'p' \|\| k === 'P'\)[\s\S]*?if \(!ev\.repeat\) pause\(false\)/);
+  assert.match(soloKey, /screen === 'pause' && !quitOpen && \(k === 'p' \|\| k === 'P'\)[\s\S]*?if \(!ev\.repeat\) pause\(false\)/);
   assert.match(soloKey, /down && \(k === 'p' \|\| k === 'P'\)[\s\S]*?if \(!ev\.repeat\) pause\(true\)/);
 
   const tr = fs.readFileSync(new URL("../src/tournamentArena.js", import.meta.url), "utf8");
